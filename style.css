@@ -313,3 +313,23 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   color: var(--ink-soft);
   white-space: pre-wrap;
 }
+
+/* ------------------------------------------------------------ tag filtering
+   A clicked tag narrows the list. It is a filter, not a folder: an item can
+   carry several, nothing is required to have one, and there is no tree. */
+
+.chip[data-tag] { cursor: pointer; }
+.chip[data-tag]:hover { background: var(--accent); color: var(--accent-ink); }
+
+.tagFilter {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tagFilter:hover { opacity: 0.85; }

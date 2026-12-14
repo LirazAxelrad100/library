@@ -26,6 +26,7 @@ const state = {
   open: null,        // the item being read, if any
   pending: null,     // what the add panel has prepared but not saved
   scan: null,        // the vault, as the local server last read it
+  tag: null,         // the one tag being filtered on, if any
 };
 
 const KIND_LABEL = {
@@ -58,6 +59,31 @@ function when(iso) {
 
 function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+/* Where an imported note came from, for the line above its title.
+ *
+ * This is provenance, not structure — the same job the hostname does for a
+ * clipped page. Nothing filters or groups by it and nothing ever should: the
+ * rule against a folder tree stands. But labelling 111 WIKI pages "Thought"
+ * told her nothing about any of them, and "WIKI" or "buddhism" does.
+ *
+ * `raw` is dropped because it is the clipper's dumping ground and says nothing.
+ */
+function vaultFolder(filePath) {
+  const parts = String(filePath || '').split('/');
+  const at = parts.lastIndexOf('Obsidian Vault');
+  if (at === -1) return '';
+  return parts.slice(at + 1, -1)
+    .filter((name) => name && name.toLowerCase() !== 'raw')
+    .join(' / ');
+}
+
+/** The small line above a title: where it came from, and where it was published. */
+function provenance(item) {
+  const where = vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind;
+  const site = host(item.source_url || '');
+  return site ? `${where} · ${site}` : where;
 }
 
 function say(el, message, bad = false) {
@@ -213,17 +239,40 @@ async function loadTags() {
   renderTagHints();
 }
 
+/* What the list shows: the status tab, narrowed by a tag if one is clicked.
+ *
+ * The tag is a filter, not a folder. One item can carry several and often does,
+ * nothing is ever required to have one, and there is no tree — clicking a tag
+ * is a way of asking a question, not of putting things away. That distinction
+ * is the whole lesson of this project and the reason tags may do this while
+ * folders may not.
+ */
+function withTag(rows) {
+  if (!state.tag) return rows;
+  return rows.filter((it) => (state.itemTags?.[it.id] || []).includes(state.tag));
+}
+
 function visible() {
-  return state.status === 'all'
-    ? state.items
-    : state.items.filter((it) => it.status === state.status);
+  const rows = withTag(state.items);
+  return state.status === 'all' ? rows : rows.filter((it) => it.status === state.status);
+}
+
+function setTag(name) {
+  state.tag = state.tag === name ? null : name;   // clicking the same one clears it
+  closeReader();
+  renderList();
 }
 
 // --------------------------------------------------------------- the list
 
 function renderList() {
-  const counts = { inbox: 0, kept: 0, archived: 0, all: state.items.length };
-  for (const it of state.items) counts[it.status] = (counts[it.status] || 0) + 1;
+  const scoped = withTag(state.items);
+  const counts = { inbox: 0, kept: 0, archived: 0, all: scoped.length };
+  for (const it of scoped) counts[it.status] = (counts[it.status] || 0) + 1;
+
+  const pill = $('tagFilter');
+  pill.hidden = !state.tag;
+  if (state.tag) pill.textContent = `${state.tag} ✕`;
   for (const span of document.querySelectorAll('[data-count]')) {
     span.textContent = counts[span.dataset.count] || '';
   }
@@ -238,12 +287,19 @@ function renderList() {
     card.type = 'button';
     const tags = (state.itemTags?.[it.id] || []).filter(Boolean);
     card.innerHTML = `
-      <span class="kind">${esc(KIND_LABEL[it.kind] || it.kind)}${it.source_url ? ` · ${esc(host(it.source_url))}` : ''}</span>
+      <span class="kind">${esc(provenance(it))}</span>
       <h3 dir="auto">${esc(it.title || 'Untitled')}</h3>
       ${it.why ? `<p class="why" dir="auto">${esc(it.why)}</p>` : ''}
-      ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}
+      ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
       <span class="meta">${esc(when(it.created_at))}</span>`;
-    card.addEventListener('click', () => openItem(it.id));
+    card.addEventListener('click', (e) => {
+      // A chip inside the card filters; it does not open what it sits on.
+      // It is a span and not a button on purpose — a button inside a button is
+      // invalid, and the browser quietly does its own thing with it.
+      const chip = e.target.closest('.chip');
+      if (chip) { e.stopPropagation(); setTag(chip.dataset.tag); return; }
+      openItem(it.id);
+    });
     list.appendChild(card);
   }
 
@@ -252,9 +308,11 @@ function renderList() {
   if (nothing) {
     $('empty').textContent = state.query
       ? `Nothing matches “${state.query}”.`
-      : state.status === 'inbox'
-        ? 'Nothing in the inbox. Save something.'
-        : 'Nothing here yet.';
+      : state.tag
+        ? `Nothing tagged “${state.tag}” here. Try Everything.`
+        : state.status === 'inbox'
+          ? 'Nothing in the inbox. Save something.'
+          : 'Nothing here yet.';
   }
 }
 
@@ -272,7 +330,7 @@ async function openItem(id) {
   }
 
   $('rdTitle').textContent = item.title || 'Untitled';
-  const bits = [KIND_LABEL[item.kind] || item.kind];
+  const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
   if (item.author) bits.push(item.author);
   if (item.source_date) bits.push(item.source_date);
   bits.push(`saved ${when(item.created_at)}`);
@@ -782,9 +840,12 @@ function wire() {
   $('importBtn').addEventListener('click', openImport);
   $('importClose').addEventListener('click', () => { $('importPanel').hidden = true; });
   $('importRun').addEventListener('click', runImport);
+  $('tagFilter').addEventListener('click', () => setTag(state.tag));
   $('addClose').addEventListener('click', () => { $('addPanel').hidden = true; });
   $('homeBtn').addEventListener('click', () => {
-    $('addPanel').hidden = true; $('importPanel').hidden = true; closeReader();
+    $('addPanel').hidden = true; $('importPanel').hidden = true;
+    state.tag = null; state.query = ''; $('search').value = '';
+    closeReader(); loadItems();
   });
   $('backBtn').addEventListener('click', closeReader);
   $('fetchBtn').addEventListener('click', fetchUrl);
@@ -872,7 +933,9 @@ function wire() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.open) closeReader();
+    if (e.key !== 'Escape') return;
+    if (state.open) { closeReader(); return; }
+    if (state.tag) setTag(state.tag);
   });
 }
 

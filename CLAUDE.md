@@ -172,6 +172,31 @@ Supabase project.
 **Nothing in the vault is written to.** It is read, and `file_path` records where
 each original still is.
 
+**A card shows the folder it came from, and a tag filters.** Labelling 111 WIKI
+pages "Thought" told her nothing, so the line above a title now reads `WIKI` or
+`BUDDHISM · DHAMMATALKS.ORG` — provenance, the same job the hostname does for a
+clipped page. Nothing groups or filters by it.
+
+**Clicking a tag filters; this is not the folder tree coming back.** She named
+her categories — pm, buddhism, literature, research — and the numbers settled
+how to reach them:
+
+| | As a folder | As a tag |
+|---|---|---|
+| buddhism | 48 | **102** |
+| pm | 16 | **34** |
+| literature | 10 | **23** |
+
+The tag wins every time, because her WIKI pages are *tagged* `buddhism` while
+sitting in `WIKI/` — one page per idea, not one folder per subject. A tag says
+what something is about; a folder says where it happened to be put. One item
+carries several tags, nothing is ever required to have one, and there is no
+tree. That is what makes this a filter and not the thing that killed the vault.
+
+Still open: `pm` is split across `work-pm` (18) and `work-pm-ai` (16), so
+clicking one does not reach all 34. Merging tags is a feature that does not
+exist yet; do not invent a synonym table without asking her.
+
 ## Bugs found while building, and what they taught
 
 Each of these is covered by a test now.
