@@ -1,5 +1,7 @@
 # Library
 
+**Live:** https://library-beta-beryl.vercel.app
+
 A place to save things worth keeping, and — more to the point — *why* I kept them.
 
 Bookmarks hold a URL and nothing else. Keep holds a note and loses the thing. An
@@ -35,7 +37,7 @@ was being written that week.
 
 **2. Deploy.** Push to GitHub and import the repo in Vercel. There is no build
 step and nothing to configure — `config.js` holds only the publishable key, which
-is designed to be public.
+is designed to be public. (Already done: the live site is above.)
 
 **3. Sign in** with the diary's email and password. It is the same account.
 

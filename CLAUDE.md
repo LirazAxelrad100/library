@@ -9,23 +9,54 @@ this is the decisions.
 A place to save web pages, PDFs, images and thoughts, each with the reason it was
 saved. Replaces bookmarks, Google Keep and an Obsidian vault.
 
-Live: not deployed yet.
-Repo: not pushed yet.
+Live: https://library-beta-beryl.vercel.app
+Repo: https://github.com/LirazAxelrad100/library (public)
+Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
+password. There is no separate login for the library.
 
 ## Status — 2026-12-14
 
-Phase 1 **working end to end**. First real save confirmed: a Yahoo Finance
-article stored with title, author, date, a 668-word Markdown snapshot and its
-*why*, and found again by full-text search on both a word and a phrase.
+Phase 1 is built, tested, committed, pushed and deployed.
 
-- `npm test` — 31 tests, passing
-- Not deployed to Vercel yet, and not pushed to GitHub yet
+**Verified working:**
 
-- `npm test` — 28 tests, passing
-- Extractor checked against all 51 saved pages in Downloads: 50 extracted
-  cleanly, the 51st is literally `<p></p>`
-- Interface checked in the browser: list, reader, save panel, Hebrew RTL
-- `/api/extract` refuses unauthenticated calls (verified, returns 401)
+- End to end against the real database, locally: a Yahoo Finance article saved
+  with title, author, date, a 668-word Markdown snapshot and its *why*, then
+  found again by full-text search on both a single word and a phrase.
+- All five tables exist in Supabase with row level security on, confirmed over
+  REST from outside the browser.
+- `npm test` — 31 tests, passing.
+- The extractor against all 51 saved pages in her Downloads: 50 extract cleanly;
+  the 51st is literally `<p></p>`, an empty draft.
+- The live deploy serves every file, `/api/extract` runs there and refuses
+  unauthenticated calls (401), and only the publishable key is shipped — checked
+  because the repo is public.
+- The live sign-in screen loads.
+
+**Not yet verified — start here:**
+
+- **Nothing has been saved through the live site.** Only locally. A 200 from
+  Vercel means the files are served, not that the app works; that distinction
+  cost an hour today (see the Supabase note below). The first job next session is
+  to sign in at the live URL and save something.
+- Never opened on a phone, which is half the reason it is hosted at all.
+- File upload has never been exercised: no PDF or image has been through it, and
+  the `originals` storage bucket has never had anything put in it.
+- Tags work in code but have never been used on a real item.
+
+## Picking this up again
+
+1. `cd ~/Documents/projects/library && npm run dev` → http://127.0.0.1:4242
+   (or just use the live URL; both talk to the same database).
+2. Sign in with the **diary's** email and password. If it is forgotten again:
+   Chrome's saved passwords under `liraz-diary.vercel.app`, or reset it in
+   Supabase → Authentication → Users.
+3. `npm test` before and after any change to `lib/` or `api/`.
+4. The next real piece of work is **phase 2** (see `docs/spec.md`): drain
+   Downloads — 179 files, 294 MB, 138 of them touched in the last 90 days — and
+   import the Obsidian vault flattened. It needs a small local importer, because
+   a browser is never told where on disk a file actually lives. That is the same
+   reason the clipper has a local helper.
 
 ## Key decisions
 
