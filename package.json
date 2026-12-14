@@ -1,0 +1,10 @@
+{
+  "name": "library",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A place to save things worth keeping, and why.",
+  "scripts": {
+    "test": "node --test",
+    "dev": "node dev.js"
+  }
+}

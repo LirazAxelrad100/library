@@ -1,0 +1,269 @@
+/* Library — one screen to save, one to read.
+   Sans for the interface, serif for anything I actually read. Light and dark
+   both come from the same variables, so there is one place to change a colour. */
+
+:root {
+  --bg:        #faf9f7;
+  --card:      #ffffff;
+  --ink:       #1c1b19;
+  --ink-soft:  #5d5a54;
+  --ink-faint: #8d8880;
+  --line:      #e4e1db;
+  --accent:    #7a5c3e;
+  --accent-ink:#ffffff;
+  --mark:      #f3e6c8;
+  --danger:    #9c3328;
+  --radius: 10px;
+  --wide: 760px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #15140f;
+    --card:      #1e1d18;
+    --ink:       #ece9e2;
+    --ink-soft:  #a8a39a;
+    --ink-faint: #76716a;
+    --line:      #302e27;
+    --accent:    #c9a173;
+    --accent-ink:#1a1813;
+    --mark:      #4a3f26;
+    --danger:    #e07a6c;
+  }
+}
+
+* { box-sizing: border-box; }
+
+/* The `hidden` attribute is how every panel in this app is shown and hidden, and
+   a class that sets `display` beats the browser's own [hidden] rule. Without
+   this line the sign-in overlay (.gate is display:grid) stays on screen after
+   signing in, covering the whole app. Found exactly that way. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.55 'Assistant', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { line-height: 1.25; margin: 0; font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; }
+textarea { resize: vertical; }
+
+/* ------------------------------------------------------------- controls */
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  transition: border-color .15s, background .15s;
+}
+button:hover { border-color: var(--ink-faint); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+button.quiet { background: none; border-color: transparent; color: var(--ink-soft); }
+button.quiet:hover { color: var(--ink); background: var(--card); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: .5; cursor: default; }
+
+input[type=text], input[type=url], input[type=email], input[type=password],
+input[type=search], textarea, select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+label { display: block; margin: 14px 0 0; color: var(--ink-soft); font-size: 14px; }
+label > input, label > textarea, label > .row, label > select { margin-top: 5px; }
+small.optional { color: var(--ink-faint); font-weight: 400; }
+
+.row { display: flex; gap: 8px; align-items: flex-start; }
+.row > :first-child { flex: 1; }
+.spacer { flex: 1; }
+.state { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); min-height: 1.2em; }
+.state.bad { color: var(--danger); }
+.error { color: var(--danger); font-size: 14px; min-height: 1.2em; margin: 10px 0 0; }
+
+/* ---------------------------------------------------------------- gate */
+
+.gate {
+  position: fixed; inset: 0; z-index: 10;
+  display: grid; place-items: center;
+  background: var(--bg); padding: 24px;
+}
+.loginBox {
+  width: min(360px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 28px;
+}
+.loginBox h1 { font-size: 26px; }
+.loginHint { color: var(--ink-faint); font-size: 14px; margin: 6px 0 4px; }
+.loginBox button { width: 100%; margin-top: 18px; }
+
+/* -------------------------------------------------------------- topbar */
+
+.topbar {
+  display: flex; gap: 10px; align-items: center;
+  padding: 14px max(16px, env(safe-area-inset-left)) 10px;
+  max-width: 1100px; margin: 0 auto;
+  flex-wrap: wrap;
+}
+.logo {
+  border: none; background: none; padding: 0;
+  font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+}
+.search { flex: 1; min-width: 180px; }
+
+.filters {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  padding: 0 16px 12px;
+  max-width: 1100px; margin: 0 auto;
+  border-bottom: 1px solid var(--line);
+}
+.tab { padding: 6px 12px; font-size: 14px; color: var(--ink-soft); border-color: transparent; }
+.tab.is-on { background: var(--card); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.tab .n { color: var(--ink-faint); font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+
+/* --------------------------------------------------------------- panel */
+
+.panel {
+  max-width: var(--wide); margin: 20px auto; padding: 22px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+}
+.panelHead { display: flex; align-items: center; justify-content: space-between; }
+.panelHead h2 { font-size: 19px; }
+.panelFoot { margin-top: 20px; display: flex; align-items: center; gap: 14px; }
+
+.pickKind { display: flex; gap: 6px; margin: 16px 0 4px; }
+.kindTab { font-size: 14px; padding: 6px 12px; color: var(--ink-soft); }
+.kindTab.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.why textarea { border-color: var(--accent); }
+
+.drop {
+  display: grid; place-items: center; gap: 4px;
+  margin-top: 16px; padding: 30px;
+  border: 1.5px dashed var(--line); border-radius: var(--radius);
+  text-align: center; cursor: pointer; color: var(--ink-soft);
+}
+.drop.over { border-color: var(--accent); background: var(--mark); }
+.drop small { color: var(--ink-faint); }
+
+.preview {
+  margin-top: 14px; padding: 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.preview h3 { font-size: 17px; }
+.opening { color: var(--ink-soft); font-size: 14px; margin: 8px 0 0; }
+.meta { color: var(--ink-faint); font-size: 13px; margin: 5px 0 0; }
+
+.tagHints { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-faint); }
+.tagHints button { padding: 2px 8px; font-size: 13px; margin: 3px 4px 0 0; border-radius: 20px; }
+
+/* ---------------------------------------------------------------- list */
+
+.list {
+  max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px;
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; cursor: pointer; text-align: start;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.card:hover { border-color: var(--ink-faint); }
+.card h3 { font-size: 16px; }
+.card .why {
+  font-family: 'Source Serif 4', Georgia, serif;
+  color: var(--ink-soft); font-size: 15px;
+  border-inline-start: 2px solid var(--accent); padding-inline-start: 10px;
+}
+.card .kind {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--ink-faint);
+}
+.card .tagRow { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip {
+  font-size: 12px; padding: 2px 9px; border-radius: 20px;
+  background: var(--mark); color: var(--ink-soft);
+}
+.empty { text-align: center; color: var(--ink-faint); padding: 50px 20px; }
+
+/* -------------------------------------------------------------- reader */
+
+.reader { max-width: var(--wide); margin: 0 auto; padding: 16px 16px 90px; }
+.readerBar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+.readerBar select { width: auto; }
+.readerHead { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 26px; }
+.readerHead h1 { font-size: 28px; letter-spacing: -.01em; }
+
+.whyBox { margin-top: 20px; }
+.whyBox h2, .notes h2 {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--ink-faint); margin-bottom: 7px;
+}
+.whyBox textarea {
+  font-family: 'Source Serif 4', Georgia, serif; font-size: 16px;
+  border-color: var(--accent);
+}
+.notes { margin-top: 22px; }
+.notes ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.notes li {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 10px 12px; font-size: 15px;
+}
+.notes li .when { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 5px; }
+.notes .row button { align-self: stretch; }
+
+/* The saved page itself. Serif, generous measure — this is for reading. */
+.body {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 18px; line-height: 1.7;
+}
+.body > :first-child { margin-top: 0; }
+.body p { margin: 0 0 1.1em; }
+.body h1, .body h2, .body h3 { margin: 1.7em 0 .5em; font-family: 'Assistant', sans-serif; }
+.body h1 { font-size: 24px; } .body h2 { font-size: 21px; } .body h3 { font-size: 18px; }
+.body img { max-width: 100%; height: auto; border-radius: 8px; margin: 1em 0; }
+.body a { color: var(--accent); }
+.body blockquote {
+  margin: 1.2em 0; padding-inline-start: 16px;
+  border-inline-start: 3px solid var(--line); color: var(--ink-soft); font-style: italic;
+}
+.body ul, .body ol { margin: 0 0 1.1em; padding-inline-start: 1.4em; }
+.body li { margin-bottom: .35em; }
+.body pre {
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px; overflow-x: auto; font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+.body hr { border: none; border-top: 1px solid var(--line); margin: 2em 0; }
+.body table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 1.2em 0; }
+.body th, .body td { border: 1px solid var(--line); padding: 7px 10px; text-align: start; }
+
+@media (max-width: 560px) {
+  .topbar { gap: 8px; }
+  .search { order: 3; width: 100%; flex-basis: 100%; }
+  .readerHead h1 { font-size: 23px; }
+  .body { font-size: 17px; }
+}

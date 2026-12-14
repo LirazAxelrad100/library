@@ -1,0 +1,157 @@
+# Library — spec
+
+Draft. Written to be argued with. Nothing here is built yet.
+
+## The problem
+
+Things worth keeping are scattered across bookmarks, Google Keep, an Obsidian
+vault and a pile of folders on disk. None of them hold the part that actually
+matters: *why* I kept it. Bookmarks are a URL and nothing else. The vault turns
+every save into a filing decision. Folders remember nothing.
+
+So the thing to build is not a better bookmark list. It is a place where a saved
+thing and my thinking about it live together, and where the stuff already on my
+disk can be pulled in rather than re-filed by hand.
+
+## What it is
+
+A library of **items**. An item is one thing worth keeping — an article, a PDF, an
+image, a local file, a note I wrote myself — together with:
+
+- **why I saved it** — the comment, in my words. The most important field.
+- **highlights** — the parts of it I care about, each able to carry its own note.
+- **tags** — light labels, not a folder tree.
+- **links** — this item relates to that item, and a reason. Added by me now, and
+  by AI later.
+
+Deliberately no folders. Filing was the thing that made the vault stop working.
+
+## What goes in it
+
+| Kind | Example | What gets stored |
+|---|---|---|
+| `article` | a web page worth reading | a Markdown snapshot + the original URL |
+| `pdf` | a paper, a manual | the file itself |
+| `image` | a PNG of song lyrics, a screenshot, a diagram | the file + any text read out of it |
+| `file` | anything already in my folders | the file, or a pointer to where it lives |
+| `note` | a thought with no source | just the text |
+| `doc` | a Google Doc | a snapshot of the text + the link back |
+
+## Design decisions
+
+**Snapshots, not links.** A saved web page is stored as text on my disk. Links rot,
+sites disappear, paywalls appear. A URL alone is not a save. The snapshot is also
+what makes highlighting and AI possible later — you cannot highlight a link.
+
+**Highlights keep their quote.** Every highlight stores the actual text that was
+selected, not only a position. Positions break when a document is re-saved or
+re-extracted; the quote never does. Worst case a highlight degrades into a
+quotation with a note attached, which is still worth having. This is the single
+most important robustness decision in the spec.
+
+**Originals are never modified.** Files are copied in, or pointed at, never edited
+or moved. If this app is deleted tomorrow, nothing of mine is lost.
+
+**Folders are a source, not a structure.** Measured: Documents holds ~39,000 files
+but is almost entirely code. The actual saved material is one folder — Downloads:
+179 files, 138 of them touched in the last 90 days, 64 PDFs, 51 saved pages, 34
+images, 7 epubs, 294 MB. Plus 23 screenshots on the Desktop. That is not an
+archive to migrate, it is an inbox to drain, and the library's job is to empty it.
+
+**Storage is one replaceable piece.** All reading and writing goes through a single
+storage layer. Today it is SQLite plus a folder on disk. Moving to a hosted
+database later is a change to that layer, not to the app.
+
+**Search comes before cleverness.** Full-text search over everything — titles,
+comments, highlights, and the body text of every item — is worth more than any
+AI feature, and it is the groundwork AI needs anyway.
+
+**No manual organisation at all.** Not reduced — removed. The evidence is in my
+own two attempts: the Obsidian vault made every save a filing decision and I
+stopped using it, and the clipper written to automate that filing spent ~370
+lines and a config file sorting things into four folders I never opened.
+
+So: the **why** is the only thing I am ever asked for, because it is the only
+thing I actually want to write. Tags exist but are never required and are
+*suggested*, never requested. Organisation is **derived** — full-text search now,
+AI links later. The computer does the filing or nobody does.
+
+The trap to avoid is tags becoming folders with extra steps. If a feature needs me
+to be tidy, it will not be used; that is now a measured fact about me, not a
+worry.
+
+## Shape of the data
+
+```
+item       id, kind, title, author, source_url, source_date,
+           file_path, text, why, created_at, status
+highlight  id, item_id, quote, anchor, note, colour, created_at
+tag        id, name
+item_tag   item_id, tag_id
+link       from_item, to_item, reason, made_by (me | ai), created_at
+note       id, item_id, body, created_at      -- thoughts added later, over time
+```
+
+`why` is a field on the item because it is written once, at save time.
+`note` is a table because thinking about something continues after you save it.
+
+`status` is `inbox` or `kept` or `archived` — an unreviewed save is not a failure,
+it is an inbox item.
+
+## Technical approach
+
+Local-first, and following the clipper's rule of no dependencies:
+
+- **Node 24**, which has SQLite built in (`node:sqlite`) — no install, no build step
+- **SQLite + FTS5** for records and full-text search
+- **A folder on disk** for originals, one subfolder per year-month
+- **Plain HTML, CSS and JavaScript** for the interface — no framework
+- **Binds to 127.0.0.1 only**, like the clipper's helper
+
+## Phases
+
+Each phase ends with something usable. Nothing later is needed to get value from
+what came before.
+
+**Phase 1 — the spine.** Store an item and get it back. Add by dropping a file in
+or pasting a URL; write the why; tag it; see everything in a list; search it; open
+it. No highlighting, no AI. The point is to stop using bookmarks.
+
+**Phase 2 — drain the inbox.** Pull in Downloads and the Desktop screenshots, and
+import the Obsidian vault **flattened** — the vault's folder names survive as
+tags at most, never as structure. This is where it starts replacing what it is
+meant to replace.
+
+**Phase 3 — reading and highlighting.** A clean reader view for articles and PDFs.
+Select text, highlight it, attach a note to the highlight. A page listing every
+highlight I have ever made, across everything.
+
+**Phase 4 — the clipper, stripped and repointed.**
+Keep: `extract.js` + `to-markdown.js` (527 lines) — pulling a clean article out of
+a messy page is the genuinely hard part and it already works.
+Drop: `classify.js`, `rules.json`, `inbox.js` and the confirm-the-folder step
+(~370 lines) — folder machinery for folders I never opened.
+The popup then asks one thing: why am I saving this.
+
+**Phase 5 — connections.** AI reads the items, the comments and the highlights,
+and proposes links between them with reasons. Proposals, always — I accept or
+reject. An AI guess silently recorded as fact is worse than no guess.
+
+**Phase 6 — Google Docs and the rest.** Pull in Google Docs, and whatever other
+sources still hold things worth keeping.
+
+## Open questions
+
+- Does the app run only when I open it, or quietly in the background all day?
+- ~~Copy files in, or point at them where they are?~~ Leaning: records and
+  extracted text are stored; the original is pointed at on disk, and uploaded
+  only when small and wanted on the phone. 294 MB in Downloads against Supabase's
+  free 1 GB decides this.
+- Images with text in them (song lyrics, screenshots) need OCR to be searchable.
+  Worth doing, but it is a real piece of work — which phase?
+- Does a phone ever need to reach this, or is a desk app genuinely enough?
+- **Storage, still open.** The strongest argument so far is the diary: it is
+  already a Supabase `entries` table, so putting the library in the same project
+  lets Phase 5 connect what I saved to what I was thinking that week — which is
+  the tool I actually described wanting. Against it: 294 MB of originals versus a
+  free 1 GB. Hence the split above.

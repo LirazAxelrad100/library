@@ -1,0 +1,210 @@
+-- Library — database schema
+-- Run once in Supabase: Project > SQL Editor > New query > paste > Run.
+--
+-- This goes in the SAME Supabase project as the diary, deliberately. The diary's
+-- `entries` table and this `items` table sit side by side under one account, so
+-- a later phase can ask "what did I save the week I wrote this?" without building
+-- a bridge between two databases. That connection is the whole reason the library
+-- is hosted rather than local.
+
+-- ---------------------------------------------------------------------------
+-- items — one saved thing
+-- ---------------------------------------------------------------------------
+create table if not exists items (
+  id           text primary key,            -- made in the browser, so the same
+                                            -- item keeps one id everywhere
+  user_id      uuid not null default auth.uid()
+               references auth.users(id) on delete cascade,
+
+  kind         text not null
+               check (kind in ('article','pdf','image','file','note','doc')),
+
+  title        text not null default '',
+  author       text,
+  source_url   text,                        -- where it came from, if anywhere
+  source_date  date,                         -- when it was published, not saved
+
+  -- Two different homes for the original, and usually only one is filled in.
+  -- file_path  : it stays on my disk, and this is where. Nothing is uploaded.
+  -- storage_path: it was small enough to be worth having on my phone, so a copy
+  --               is in Supabase Storage at this path.
+  -- Both null is normal: a note has no original, and an article's original is
+  -- the snapshot in `body` below.
+  file_path    text,
+  storage_path text,
+
+  body         text not null default '',    -- the snapshot: Markdown for a page,
+                                            -- extracted text for a PDF or image.
+                                            -- This is what search and AI read,
+                                            -- and what highlights anchor into.
+  why          text not null default '',    -- why I saved it. The point.
+
+  status       text not null default 'inbox'
+               check (status in ('inbox','kept','archived')),
+
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  deleted      boolean not null default false   -- tombstone, so a delete on one
+                                                -- device deletes on the other
+);
+
+-- Full-text search over the three things worth searching: what it is called,
+-- why I kept it, and what it says.
+--
+-- 'simple' and not 'english' on purpose. An English stemmer mangles Hebrew, and
+-- a good share of what I save is Hebrew or mixed. 'simple' only lowercases and
+-- splits on word boundaries, which is correct for both languages. The cost is no
+-- stemming in English — searching "running" will not find "run". Worth it.
+alter table items add column if not exists fts tsvector
+  generated always as (
+    to_tsvector('simple',
+      coalesce(title, '') || ' ' || coalesce(why, '') || ' ' || coalesce(body, ''))
+  ) stored;
+
+create index if not exists items_fts     on items using gin (fts);
+create index if not exists items_updated on items (user_id, updated_at desc);
+create index if not exists items_status  on items (user_id, status, created_at desc);
+
+-- ---------------------------------------------------------------------------
+-- notes — thoughts added after the save
+-- ---------------------------------------------------------------------------
+-- `why` is a column on the item because it is written once, at save time.
+-- This is a table because thinking about something carries on afterwards.
+create table if not exists notes (
+  id         text primary key,
+  user_id    uuid not null default auth.uid()
+             references auth.users(id) on delete cascade,
+  item_id    text not null references items(id) on delete cascade,
+  body       text not null,
+  created_at timestamptz not null default now(),
+  deleted    boolean not null default false
+);
+create index if not exists notes_item on notes (item_id, created_at);
+
+-- ---------------------------------------------------------------------------
+-- tags — light labels, never required
+-- ---------------------------------------------------------------------------
+-- Built, but built small. Two attempts at organising by hand (the Obsidian vault
+-- and the clipper's folder rules) both went unused, so nothing here may ever be
+-- compulsory: tags are suggested, never demanded, and an untagged item is normal.
+create table if not exists tags (
+  id      text primary key,
+  user_id uuid not null default auth.uid()
+          references auth.users(id) on delete cascade,
+  name    text not null,
+  unique (user_id, name)
+);
+
+create table if not exists item_tags (
+  item_id text not null references items(id) on delete cascade,
+  tag_id  text not null references tags(id)  on delete cascade,
+  user_id uuid not null default auth.uid()
+          references auth.users(id) on delete cascade,
+  primary key (item_id, tag_id)
+);
+
+-- ---------------------------------------------------------------------------
+-- links — this relates to that, and why
+-- ---------------------------------------------------------------------------
+-- Unused in phase 1. Created now so that when AI starts proposing connections
+-- there is somewhere to put them, and so an AI guess is always a row I can
+-- reject rather than a change to the item itself.
+create table if not exists links (
+  id         text primary key,
+  user_id    uuid not null default auth.uid()
+             references auth.users(id) on delete cascade,
+  from_item  text not null references items(id) on delete cascade,
+  to_item    text not null references items(id) on delete cascade,
+  reason     text not null default '',
+  made_by    text not null default 'me' check (made_by in ('me','ai')),
+  accepted   boolean,                      -- null = proposed and not yet judged
+  created_at timestamptz not null default now(),
+  check (from_item <> to_item)
+);
+create index if not exists links_from on links (from_item);
+create index if not exists links_to   on links (to_item);
+
+-- ---------------------------------------------------------------------------
+-- Row level security — every table, no exceptions
+-- ---------------------------------------------------------------------------
+-- Each row belongs to one account and is invisible to every other account.
+-- Same shape as the diary's `entries` policy.
+alter table items     enable row level security;
+alter table notes     enable row level security;
+alter table tags      enable row level security;
+alter table item_tags enable row level security;
+alter table links     enable row level security;
+
+create policy "own items"     on items     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "own notes"     on notes     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "own tags"      on tags      for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own item_tags" on item_tags;
+create policy "own item_tags" on item_tags for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "own links"     on links     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- With "automatically expose new tables" off, the API role needs explicit access
+-- on top of the RLS policies above. authenticated only, never anon — a signed-out
+-- visitor must not be able to touch these tables at all.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on items, notes, tags, item_tags, links to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Search, as a function
+-- ---------------------------------------------------------------------------
+-- Called from the browser as rpc('search_items', { q: '...' }). Kept server-side
+-- so the ranking rule lives in one place. security invoker means RLS still
+-- applies: this can only ever return my own rows.
+create or replace function search_items(q text)
+returns setof items
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select *
+  from items
+  where deleted = false
+    and (
+      q = ''
+      or fts @@ websearch_to_tsquery('simple', q)
+    )
+  order by
+    case when q = '' then 0
+         else ts_rank(fts, websearch_to_tsquery('simple', q)) end desc,
+    created_at desc
+  limit 500;
+$$;
+
+grant execute on function search_items(text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- File storage — for the small originals only
+-- ---------------------------------------------------------------------------
+-- Run this part too. The bucket is private; files are reached with a signed URL
+-- that the signed-in browser asks for, never a public link.
+insert into storage.buckets (id, name, public)
+values ('originals', 'originals', false)
+on conflict (id) do nothing;
+
+create policy "own files read"   on storage.objects for select to authenticated
+  using (bucket_id = 'originals' and owner = auth.uid());
+create policy "own files write"  on storage.objects for insert to authenticated
+  with check (bucket_id = 'originals' and owner = auth.uid());
+drop policy if exists "own files delete" on storage.objects;
+create policy "own files delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'originals' and owner = auth.uid());
+
+
+-- ---------------------------------------------------------------------------
+-- Proof that it worked
+-- ---------------------------------------------------------------------------
+-- This runs last so the result pane shows what was actually created, instead of
+-- "Success. No rows returned" — which looks the same whether everything ran or
+-- nothing did. Expect six rows: entries (the diary's) plus the five new ones.
+select
+  table_name,
+  has_table_privilege('authenticated', 'public.' || table_name, 'SELECT') as api_can_read
+from information_schema.tables
+where table_schema = 'public'
+  and table_name in ('entries', 'items', 'notes', 'tags', 'item_tags', 'links')
+order by table_name;

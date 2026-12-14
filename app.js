@@ -1,0 +1,633 @@
+/* Library — phase 1.
+ *
+ * Save a thing, say why, find it again. No highlighting and no AI yet; those are
+ * phases 3 and 5, and the shape of the data here is what they will read.
+ *
+ * The browser writes to Supabase directly. That is on purpose: row level
+ * security decides what may be written, so there is no server here to trust and
+ * no secret key anywhere in this file. The one server-side piece is
+ * /api/extract, which exists only because a browser is not allowed to fetch
+ * another site's page.
+ */
+
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+
+// Never call this `supabase` — the CDN library already owns that global.
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const state = {
+  user: null,
+  status: 'inbox',
+  query: '',
+  items: [],
+  tags: [],          // every tag name I have used, for suggestions
+  open: null,        // the item being read, if any
+  pending: null,     // what the add panel has prepared but not saved
+};
+
+const KIND_LABEL = {
+  article: 'Web page', pdf: 'PDF', image: 'Image',
+  file: 'File', note: 'Thought', doc: 'Document',
+};
+
+// ---------------------------------------------------------------- helpers
+
+const esc = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+/** Only addresses a browser should follow. Blocks javascript: and data: URLs. */
+function safeUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!/^(https?:|mailto:)/i.test(value)) return '';
+  return value.replace(/"/g, '%22');
+}
+
+function when(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const days = Math.round((Date.now() - d) / 86400000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 30) return `${days} days ago`;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function host(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+function say(el, message, bad = false) {
+  el.textContent = message;
+  el.classList.toggle('bad', Boolean(bad));
+}
+
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+}
+
+// ------------------------------------------------------- markdown → HTML
+// A small renderer for the snapshots. Everything is escaped *first*, so a saved
+// page cannot inject markup or script into this app — the body text is arbitrary
+// content from the open web and is treated as such throughout.
+
+function inline(text) {
+  return text
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,
+      (m, alt, src) => (safeUrl(src) ? `<img src="${safeUrl(src)}" alt="${alt}" loading="lazy">` : ''))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g,
+      (m, label, href) => (safeUrl(href)
+        ? `<a href="${safeUrl(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : label))
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    .replace(/ {2}$/gm, '<br>');
+}
+
+function renderMarkdown(source) {
+  const lines = esc(source || '').split('\n');
+  const out = [];
+  let i = 0;
+
+  const flushParagraph = (buffer) => {
+    if (buffer.length) out.push(`<p>${inline(buffer.join(' '))}</p>`);
+    buffer.length = 0;
+  };
+  const buffer = [];
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (/^```/.test(line)) {                       // fenced code, kept verbatim
+      flushParagraph(buffer);
+      const code = [];
+      i += 1;
+      while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i += 1; }
+      i += 1;
+      out.push(`<pre><code>${code.join('\n')}</code></pre>`);
+      continue;
+    }
+
+    if (/^\s*$/.test(line)) { flushParagraph(buffer); i += 1; continue; }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      flushParagraph(buffer);
+      const level = Math.min(heading[1].length + 1, 6);   // a snapshot's h1 is an h2 here
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      i += 1; continue;
+    }
+
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
+      flushParagraph(buffer); out.push('<hr>'); i += 1; continue;
+    }
+
+    if (/^\s*&gt;/.test(line)) {                   // blockquote (already escaped)
+      flushParagraph(buffer);
+      const quoted = [];
+      while (i < lines.length && /^\s*&gt;/.test(lines[i])) {
+        quoted.push(lines[i].replace(/^\s*&gt;\s?/, '')); i += 1;
+      }
+      out.push(`<blockquote>${renderMarkdown(unescapeForNest(quoted.join('\n')))}</blockquote>`);
+      continue;
+    }
+
+    if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+      flushParagraph(buffer);
+      const ordered = /^\s*\d+\./.test(line);
+      const items = [];
+      while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''));
+        i += 1;
+        // a wrapped list item continues on an indented line
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+          items[items.length - 1] += ` ${lines[i].trim()}`; i += 1;
+        }
+      }
+      const tag = ordered ? 'ol' : 'ul';
+      out.push(`<${tag}>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</${tag}>`);
+      continue;
+    }
+
+    if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
+      flushParagraph(buffer);
+      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
+      const head = cells(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(cells(lines[i])); i += 1; }
+      out.push(`<table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead>`
+        + `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      continue;
+    }
+
+    buffer.push(line);
+    i += 1;
+  }
+  flushParagraph(buffer);
+  return out.join('\n');
+}
+
+// Blockquote contents are re-rendered, so the one level of escaping already
+// applied has to come back off before the nested pass escapes it again.
+function unescapeForNest(text) {
+  return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+}
+
+// ------------------------------------------------------------------ data
+
+// Everything except `body` and `fts`. The list only needs enough to draw a card,
+// and a few hundred full snapshots is megabytes of text nobody is reading yet —
+// the body is fetched when an item is actually opened.
+const CARD_COLUMNS = 'id, kind, title, author, source_url, source_date, '
+  + 'file_path, storage_path, why, status, created_at';
+
+async function loadItems() {
+  const { data, error } = await db.rpc('search_items', { q: state.query }).select(CARD_COLUMNS);
+  if (error) { console.error(error); return; }
+  state.items = data || [];
+
+  // Tags, for the suggestion row and the cards.
+  const ids = state.items.map((it) => it.id);
+  state.itemTags = {};
+  if (ids.length) {
+    const { data: joins } = await db
+      .from('item_tags').select('item_id, tags(name)').in('item_id', ids);
+    for (const row of joins || []) {
+      if (row.tags?.name) (state.itemTags[row.item_id] ||= []).push(row.tags.name);
+    }
+  }
+  renderList();
+}
+
+async function loadTags() {
+  const { data } = await db.from('tags').select('name').order('name');
+  state.tags = (data || []).map((t) => t.name);
+  renderTagHints();
+}
+
+function visible() {
+  return state.status === 'all'
+    ? state.items
+    : state.items.filter((it) => it.status === state.status);
+}
+
+// --------------------------------------------------------------- the list
+
+function renderList() {
+  const counts = { inbox: 0, kept: 0, archived: 0, all: state.items.length };
+  for (const it of state.items) counts[it.status] = (counts[it.status] || 0) + 1;
+  for (const span of document.querySelectorAll('[data-count]')) {
+    span.textContent = counts[span.dataset.count] || '';
+  }
+
+  const rows = visible();
+  const list = $('list');
+  list.innerHTML = '';
+
+  for (const it of rows) {
+    const card = document.createElement('button');
+    card.className = 'card';
+    card.type = 'button';
+    const tags = (state.itemTags?.[it.id] || []).filter(Boolean);
+    card.innerHTML = `
+      <span class="kind">${esc(KIND_LABEL[it.kind] || it.kind)}${it.source_url ? ` · ${esc(host(it.source_url))}` : ''}</span>
+      <h3 dir="auto">${esc(it.title || 'Untitled')}</h3>
+      ${it.why ? `<p class="why" dir="auto">${esc(it.why)}</p>` : ''}
+      ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</span>` : ''}
+      <span class="meta">${esc(when(it.created_at))}</span>`;
+    card.addEventListener('click', () => openItem(it.id));
+    list.appendChild(card);
+  }
+
+  const nothing = rows.length === 0;
+  $('empty').hidden = !nothing;
+  if (nothing) {
+    $('empty').textContent = state.query
+      ? `Nothing matches “${state.query}”.`
+      : state.status === 'inbox'
+        ? 'Nothing in the inbox. Save something.'
+        : 'Nothing here yet.';
+  }
+}
+
+// ------------------------------------------------------------- the reader
+
+async function openItem(id) {
+  const item = state.items.find((it) => it.id === id);
+  if (!item) return;
+  state.open = item;
+
+  // The snapshot was left out of the list query; fetch it now, once.
+  if (item.body === undefined) {
+    const { data } = await db.from('items').select('body').eq('id', id).maybeSingle();
+    item.body = data?.body || '';
+  }
+
+  $('rdTitle').textContent = item.title || 'Untitled';
+  const bits = [KIND_LABEL[item.kind] || item.kind];
+  if (item.author) bits.push(item.author);
+  if (item.source_date) bits.push(item.source_date);
+  bits.push(`saved ${when(item.created_at)}`);
+  const link = safeUrl(item.source_url);
+  $('rdMeta').innerHTML = esc(bits.join(' · '))
+    + (link ? ` · <a href="${link}" target="_blank" rel="noopener noreferrer">${esc(host(link))}</a>` : '');
+
+  $('rdWhy').value = item.why || '';
+  say($('whyState'), '');
+  $('statusPick').value = item.status;
+
+  if (item.body) {
+    $('rdBody').innerHTML = renderMarkdown(item.body);
+  } else if (item.storage_path) {
+    const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
+    const url = data?.signedUrl;
+    $('rdBody').innerHTML = url
+      ? (item.kind === 'image'
+        ? `<img src="${esc(url)}" alt="${esc(item.title)}">`
+        : `<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open the original</a></p>`)
+      : '<p class="meta">The original could not be opened.</p>';
+  } else {
+    $('rdBody').innerHTML = '<p class="meta">No text was stored for this one. '
+      + 'Reading PDFs and images comes in a later phase.</p>';
+  }
+
+  await renderNotes();
+  $('reader').hidden = false;
+  $('list').hidden = true;
+  $('empty').hidden = true;
+  $('addPanel').hidden = true;
+  document.querySelector('.filters').hidden = true;
+  window.scrollTo(0, 0);
+}
+
+function closeReader() {
+  state.open = null;
+  $('reader').hidden = true;
+  $('list').hidden = false;
+  document.querySelector('.filters').hidden = false;
+  renderList();
+}
+
+async function renderNotes() {
+  const { data } = await db.from('notes').select('*')
+    .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
+  $('rdNotes').innerHTML = (data || []).map((n) => `
+    <li dir="auto">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+}
+
+// ----------------------------------------------------------- the add panel
+
+function setKind(kind) {
+  for (const tab of document.querySelectorAll('.kindTab')) {
+    tab.classList.toggle('is-on', tab.dataset.kind === kind);
+  }
+  for (const body of document.querySelectorAll('.kindBody')) {
+    body.hidden = body.dataset.for !== kind;
+  }
+  state.addKind = kind;
+  state.pending = null;
+  $('preview').hidden = true;
+  say($('fetchState'), '');
+  say($('fileState'), '');
+  say($('saveState'), '');
+}
+
+function openAdd() {
+  $('addPanel').hidden = false;
+  $('reader').hidden = true;
+  setKind('link');
+  $('url').value = ''; $('why').value = ''; $('tags').value = '';
+  $('noteTitle').value = ''; $('noteBody').value = '';
+  $('url').focus();
+}
+
+async function fetchUrl() {
+  const url = $('url').value.trim();
+  if (!url) return;
+  $('fetchBtn').disabled = true;
+  say($('fetchState'), 'Reading the page…');
+  $('preview').hidden = true;
+
+  try {
+    const { data: session } = await db.auth.getSession();
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session?.session?.access_token || ''}`,
+      },
+      body: JSON.stringify({ url }),
+    });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || 'That page could not be read');
+
+    state.pending = out;
+    $('pvTitle').textContent = out.title;
+    $('pvMeta').textContent = [out.author, out.source_date, `${out.words} words`]
+      .filter(Boolean).join(' · ');
+    // Strip the Markdown properly rather than just deleting its punctuation.
+    // Deleting brackets turned "[Rani Molla](https://…/rani-molla)" into
+    // "Rani Mollahttps://…/rani-molla" — the name welded to its own link.
+    $('pvOpening').textContent = (out.body || out.description || '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')     // images: drop entirely
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')   // links: keep the words
+      .replace(/[#*_>`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 240);
+    $('preview').hidden = false;
+    say($('fetchState'), out.note || 'Read. Now say why you are saving it.', Boolean(out.note));
+    $('why').focus();
+  } catch (err) {
+    say($('fetchState'), err.message, true);
+  } finally {
+    $('fetchBtn').disabled = false;
+  }
+}
+
+function kindOfFile(file) {
+  const type = file.type || '';
+  if (type.includes('pdf')) return 'pdf';
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('text/') || /\.(md|markdown|txt)$/i.test(file.name)) return 'note';
+  return 'file';
+}
+
+async function takeFile(file) {
+  if (!file) return;
+  const kind = kindOfFile(file);
+  const mb = (file.size / 1048576).toFixed(1);
+
+  state.pending = {
+    kind,
+    title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || file.name,
+    author: null, source_date: null, body: '', file,
+    tooBig: file.size > MAX_UPLOAD_BYTES,
+  };
+
+  // Text and Markdown are read straight into the body, so they are searchable
+  // immediately. A PDF's or an image's text needs real extraction, which is a
+  // later phase; for now the record is saved and the original is kept.
+  if (kind === 'note') {
+    state.pending.body = (await file.text()).slice(0, 200000);
+  }
+
+  say($('fileState'), state.pending.tooBig
+    ? `${file.name} — ${mb} MB, too big to upload. The record will be saved and the file stays on your disk; the phase 2 importer will link it up.`
+    : `${file.name} — ${mb} MB. Now say why you are saving it.`, state.pending.tooBig);
+  $('why').focus();
+}
+
+async function save() {
+  const why = $('why').value.trim();
+  const kind = state.addKind;
+
+  if (kind === 'note') {
+    const body = $('noteBody').value.trim();
+    if (!body && !why) { say($('saveState'), 'Write the thought first.', true); return; }
+    state.pending = {
+      kind: 'note',
+      title: $('noteTitle').value.trim() || body.split('\n')[0].slice(0, 80) || 'A thought',
+      author: null, source_date: null, body,
+    };
+  }
+
+  if (!state.pending) {
+    say($('saveState'), kind === 'link' ? 'Read the page first.' : 'Choose a file first.', true);
+    return;
+  }
+
+  $('saveBtn').disabled = true;
+  say($('saveState'), 'Saving…');
+
+  try {
+    const id = crypto.randomUUID();
+    const p = state.pending;
+    let storagePath = null;
+
+    if (p.file && !p.tooBig) {
+      storagePath = `${state.user.id}/${id}-${p.file.name}`.replace(/\s+/g, '_');
+      const { error } = await db.storage.from('originals')
+        .upload(storagePath, p.file, { contentType: p.file.type || undefined });
+      if (error) throw new Error(`The file would not upload: ${error.message}`);
+    }
+
+    const { error } = await db.from('items').insert({
+      id,
+      kind: p.kind,
+      title: p.title || 'Untitled',
+      author: p.author || null,
+      source_url: p.source_url || null,
+      source_date: p.source_date || null,
+      // Only a hint until the phase 2 importer records a real path: a browser is
+      // never told where on disk the file it was given actually lives.
+      file_path: p.tooBig ? p.file.name : null,
+      storage_path: storagePath,
+      body: p.body || '',
+      why,
+      status: 'inbox',
+    });
+    if (error) throw new Error(error.message);
+
+    await saveTags(id, $('tags').value);
+
+    $('addPanel').hidden = true;
+    state.pending = null;
+    await Promise.all([loadItems(), loadTags()]);
+    say($('saveState'), '');
+  } catch (err) {
+    say($('saveState'), err.message, true);
+  } finally {
+    $('saveBtn').disabled = false;
+  }
+}
+
+async function saveTags(itemId, raw) {
+  const names = [...new Set(raw.split(',').map((t) => t.trim()).filter(Boolean))];
+  if (!names.length) return;
+  for (const name of names) {
+    let { data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle();
+    let tagId = existing?.id;
+    if (!tagId) {
+      tagId = crypto.randomUUID();
+      const { error } = await db.from('tags').insert({ id: tagId, name });
+      if (error) {   // a race with another tab, or already there
+        ({ data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle());
+        tagId = existing?.id;
+      }
+    }
+    if (tagId) await db.from('item_tags').insert({ item_id: itemId, tag_id: tagId });
+  }
+}
+
+function renderTagHints() {
+  const box = $('tagHints');
+  box.innerHTML = '';
+  for (const name of state.tags.slice(0, 12)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      const current = $('tags').value.split(',').map((t) => t.trim()).filter(Boolean);
+      if (!current.includes(name)) current.push(name);
+      $('tags').value = current.join(', ');
+    });
+    box.appendChild(b);
+  }
+}
+
+// ------------------------------------------------------------------ wiring
+
+function wire() {
+  $('addBtn').addEventListener('click', openAdd);
+  $('addClose').addEventListener('click', () => { $('addPanel').hidden = true; });
+  $('homeBtn').addEventListener('click', () => { $('addPanel').hidden = true; closeReader(); });
+  $('backBtn').addEventListener('click', closeReader);
+  $('fetchBtn').addEventListener('click', fetchUrl);
+  $('saveBtn').addEventListener('click', save);
+
+  $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchUrl(); } });
+
+  for (const tab of document.querySelectorAll('.kindTab')) {
+    tab.addEventListener('click', () => setKind(tab.dataset.kind));
+  }
+  for (const tab of document.querySelectorAll('.tab')) {
+    tab.addEventListener('click', () => {
+      state.status = tab.dataset.status;
+      for (const t of document.querySelectorAll('.tab')) t.classList.toggle('is-on', t === tab);
+      renderList();
+    });
+  }
+
+  $('search').addEventListener('input', debounce(async (e) => {
+    state.query = e.target.value.trim();
+    await loadItems();
+  }, 250));
+
+  // File picking and dropping
+  $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
+  const drop = $('drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault(); drop.classList.remove('over');
+    takeFile(e.dataTransfer.files[0]);
+  });
+
+  // The why is saved as it is typed — it is the field that matters, and losing
+  // it to a closed tab would be the worst small failure this app could have.
+  $('rdWhy').addEventListener('input', debounce(async (e) => {
+    if (!state.open) return;
+    const why = e.target.value;
+    const { error } = await db.from('items')
+      .update({ why, updated_at: new Date().toISOString() }).eq('id', state.open.id);
+    if (error) { say($('whyState'), 'Not saved. Check the connection.', true); return; }
+    state.open.why = why;
+    say($('whyState'), 'Saved.');
+  }, 600));
+
+  $('statusPick').addEventListener('change', async (e) => {
+    if (!state.open) return;
+    const status = e.target.value;
+    await db.from('items').update({ status, updated_at: new Date().toISOString() })
+      .eq('id', state.open.id);
+    state.open.status = status;
+  });
+
+  $('addNote').addEventListener('click', async () => {
+    const body = $('newNote').value.trim();
+    if (!body || !state.open) return;
+    await db.from('notes').insert({ id: crypto.randomUUID(), item_id: state.open.id, body });
+    $('newNote').value = '';
+    await renderNotes();
+  });
+
+  $('deleteBtn').addEventListener('click', async () => {
+    if (!state.open) return;
+    if (!confirm(`Delete “${state.open.title}”? This cannot be undone.`)) return;
+    await db.from('items').update({ deleted: true }).eq('id', state.open.id);
+    closeReader();
+    await loadItems();
+  });
+
+  $('signOut').addEventListener('click', async () => {
+    await db.auth.signOut();
+    location.reload();
+  });
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginBtn').disabled = true;
+    say($('loginError'), '');
+    const { error } = await db.auth.signInWithPassword({
+      email: $('email').value.trim(), password: $('password').value,
+    });
+    $('loginBtn').disabled = false;
+    if (error) { say($('loginError'), error.message, true); return; }
+    await start();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.open) closeReader();
+  });
+}
+
+async function start() {
+  const { data } = await db.auth.getSession();
+  const session = data?.session;
+  if (!session) { $('gate').hidden = false; $('shell').hidden = true; return; }
+  state.user = session.user;
+  $('gate').hidden = true;
+  $('shell').hidden = false;
+  await Promise.all([loadItems(), loadTags()]);
+}
+
+wire();
+start();

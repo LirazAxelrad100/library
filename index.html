@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Library</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+
+<!-- Sign-in. Covers everything until there is a session. -->
+<div id="gate" class="gate" hidden>
+  <form id="loginForm" class="loginBox">
+    <h1>Library</h1>
+    <p class="loginHint">The same account as the diary.</p>
+    <label>Email
+      <input id="email" type="email" autocomplete="username" required>
+    </label>
+    <label>Password
+      <input id="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button id="loginBtn" class="primary" type="submit">Sign in</button>
+    <p id="loginError" class="error" role="alert"></p>
+  </form>
+</div>
+
+<div id="shell" hidden>
+
+  <header class="topbar">
+    <button class="logo" id="homeBtn" type="button">Library</button>
+    <input id="search" class="search" type="search" placeholder="Search everything…"
+           autocomplete="off" spellcheck="false">
+    <button id="addBtn" class="primary" type="button">Save something</button>
+    <button id="signOut" class="quiet" type="button" title="Sign out">Sign out</button>
+  </header>
+
+  <nav class="filters" id="filters">
+    <button class="tab is-on" data-status="inbox" type="button">Inbox <span class="n" data-count="inbox"></span></button>
+    <button class="tab" data-status="kept" type="button">Kept <span class="n" data-count="kept"></span></button>
+    <button class="tab" data-status="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
+    <button class="tab" data-status="all" type="button">Everything <span class="n" data-count="all"></span></button>
+  </nav>
+
+  <!-- ---------------------------------------------------------------- add -->
+  <section id="addPanel" class="panel" hidden>
+    <div class="panelHead">
+      <h2>Save something</h2>
+      <button class="quiet" id="addClose" type="button">Cancel</button>
+    </div>
+
+    <div class="pickKind" role="tablist">
+      <button class="kindTab is-on" data-kind="link" type="button">A web page</button>
+      <button class="kindTab" data-kind="file" type="button">A file</button>
+      <button class="kindTab" data-kind="note" type="button">A thought</button>
+    </div>
+
+    <div class="kindBody" data-for="link">
+      <label>Address
+        <div class="row">
+          <input id="url" type="url" placeholder="https://…" autocomplete="off" spellcheck="false">
+          <button id="fetchBtn" type="button">Read it</button>
+        </div>
+      </label>
+      <p id="fetchState" class="state" role="status"></p>
+      <div id="preview" class="preview" hidden>
+        <h3 id="pvTitle" dir="auto"></h3>
+        <p class="meta"><span id="pvMeta"></span></p>
+        <p id="pvOpening" class="opening" dir="auto"></p>
+      </div>
+    </div>
+
+    <div class="kindBody" data-for="file" hidden>
+      <label class="drop" id="drop">
+        <input id="file" type="file" hidden>
+        <span>Choose a file, or drop one here</span>
+        <small>PDF, image, text or Markdown</small>
+      </label>
+      <p id="fileState" class="state" role="status"></p>
+    </div>
+
+    <div class="kindBody" data-for="note" hidden>
+      <label>Title
+        <input id="noteTitle" type="text" placeholder="What is this?" dir="auto">
+      </label>
+      <label>The thought
+        <textarea id="noteBody" rows="6" dir="auto"></textarea>
+      </label>
+    </div>
+
+    <label class="why">Why are you saving this?
+      <textarea id="why" rows="3" dir="auto"
+        placeholder="The thing you will want to remember later. This is the only field that matters."></textarea>
+    </label>
+
+    <label>Tags <small class="optional">optional, and genuinely optional</small>
+      <input id="tags" type="text" placeholder="comma, separated" autocomplete="off" dir="auto">
+      <span id="tagHints" class="tagHints"></span>
+    </label>
+
+    <div class="panelFoot">
+      <button id="saveBtn" class="primary" type="button">Save</button>
+      <p id="saveState" class="state" role="status"></p>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------------- list -->
+  <main id="list" class="list"></main>
+  <p id="empty" class="empty" hidden></p>
+
+  <!-- ------------------------------------------------------------- reader -->
+  <article id="reader" class="reader" hidden>
+    <div class="readerBar">
+      <button class="quiet" id="backBtn" type="button">&larr; Back</button>
+      <span class="spacer"></span>
+      <select id="statusPick" title="Status">
+        <option value="inbox">Inbox</option>
+        <option value="kept">Kept</option>
+        <option value="archived">Archived</option>
+      </select>
+      <button class="quiet danger" id="deleteBtn" type="button">Delete</button>
+    </div>
+
+    <header class="readerHead">
+      <h1 id="rdTitle" dir="auto"></h1>
+      <p class="meta" id="rdMeta"></p>
+      <div class="whyBox">
+        <h2>Why I saved this</h2>
+        <textarea id="rdWhy" rows="3" dir="auto" placeholder="Add the reason…"></textarea>
+        <p class="state" id="whyState" role="status"></p>
+      </div>
+      <div class="notes">
+        <h2>Later thoughts</h2>
+        <ul id="rdNotes"></ul>
+        <div class="row">
+          <textarea id="newNote" rows="2" dir="auto" placeholder="Add a thought…"></textarea>
+          <button id="addNote" type="button">Add</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="rdBody" class="body" dir="auto"></div>
+  </article>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
