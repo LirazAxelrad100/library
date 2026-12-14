@@ -193,9 +193,21 @@ what something is about; a folder says where it happened to be put. One item
 carries several tags, nothing is ever required to have one, and there is no
 tree. That is what makes this a filter and not the thing that killed the vault.
 
-Still open: `pm` is split across `work-pm` (18) and `work-pm-ai` (16), so
-clicking one does not reach all 34. Merging tags is a feature that does not
-exist yet; do not invent a synonym table without asking her.
+**Renaming a tag is also how two become one.** Her vault grew `work-pm` and
+`work-pm-ai` for the same subject, so clicking either missed half of it. Rather
+than a synonym table guessing which names mean the same thing, renaming one to
+the other joins them: if the new name exists the items move onto it, otherwise
+it is simply a rename. One action, both jobs. The old tag row is dropped last,
+after everything is safely on the new one, and no item ever loses a label.
+
+Done for real: `work-pm-ai` → `work-pm`, 18 + 16 = 34, nothing lost, nothing
+added, 217 tags down to 216.
+
+Six other pairs look similar but are **not** merges and must not be merged
+without asking her — `israel` / `israel-gaza-war` and `teaching` /
+`teaching-prep` are different subjects, not two names for one. Only
+`thai-forest` / `thai-forest-tradition` is an obvious pair, and it is hers to
+decide.
 
 ## Bugs found while building, and what they taught
 

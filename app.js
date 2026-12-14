@@ -257,6 +257,75 @@ function visible() {
   return state.status === 'all' ? rows : rows.filter((it) => it.status === state.status);
 }
 
+/* Renaming a tag, which is also how two tags become one.
+ *
+ * Her vault grew `work-pm` and `work-pm-ai` as separate tags for the same
+ * subject, so clicking either missed half of it. Rather than a synonym table
+ * guessing which names mean the same thing, renaming one to the other joins
+ * them: if the new name already exists the items move onto it, and if it does
+ * not, this is simply a rename. One action covers both.
+ *
+ * The old tag row is deleted last, and deleting it takes its `item_tags` rows
+ * with it — so the items are safely on the new tag before anything is dropped.
+ * Nothing is ever removed from an item: a merge only ever moves a label.
+ */
+async function renameTag(from, to) {
+  const target = String(to || '').trim();
+  if (!target || target === from) return { moved: 0, merged: false };
+
+  const { data: oldTag, error: e1 } = await db.from('tags').select('id').eq('name', from).maybeSingle();
+  if (e1 || !oldTag) throw new Error(`No tag called “${from}”.`);
+
+  const { data: existing } = await db.from('tags').select('id').eq('name', target).maybeSingle();
+  const merged = Boolean(existing);
+
+  let targetId = existing?.id;
+  if (!targetId) {
+    targetId = crypto.randomUUID();
+    const { error } = await db.from('tags').insert({ id: targetId, name: target });
+    if (error) throw new Error(`Could not make “${target}”: ${error.message}`);
+  }
+
+  const { data: joins, error: e2 } = await db.from('item_tags').select('item_id').eq('tag_id', oldTag.id);
+  if (e2) throw new Error(`Could not read what is tagged “${from}”: ${e2.message}`);
+
+  const rows = (joins || []).map((j) => ({ item_id: j.item_id, tag_id: targetId }));
+  for (let i = 0; i < rows.length; i += 100) {
+    const { error } = await db.from('item_tags')
+      .upsert(rows.slice(i, i + 100), { onConflict: 'item_id,tag_id', ignoreDuplicates: true });
+    if (error) throw new Error(`Could not move them: ${error.message}`);
+  }
+
+  // Only now, with everything on the new tag, drop the old one.
+  const { error: e3 } = await db.from('tags').delete().eq('id', oldTag.id);
+  if (e3) throw new Error(`Moved, but “${from}” would not go away: ${e3.message}`);
+
+  return { moved: rows.length, merged };
+}
+
+async function askToRenameTag() {
+  const from = state.tag;
+  if (!from) return;
+  const to = prompt(
+    `Rename “${from}” to what?\n\n`
+    + 'If you type the name of a tag you already have, the two become one.',
+    from,
+  );
+  if (to === null) return;
+
+  try {
+    const { moved, merged } = await renameTag(from, to.trim());
+    state.tag = to.trim();
+    await Promise.all([loadItems(), loadTags()]);
+    renderList();
+    alert(merged
+      ? `Done. ${moved} items moved onto “${to.trim()}”, and “${from}” is gone.`
+      : `Done. “${from}” is now “${to.trim()}”.`);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
 function setTag(name) {
   state.tag = state.tag === name ? null : name;   // clicking the same one clears it
   closeReader();
@@ -272,6 +341,7 @@ function renderList() {
 
   const pill = $('tagFilter');
   pill.hidden = !state.tag;
+  $('tagRename').hidden = !state.tag;
   if (state.tag) pill.textContent = `${state.tag} ✕`;
   for (const span of document.querySelectorAll('[data-count]')) {
     span.textContent = counts[span.dataset.count] || '';
@@ -841,6 +911,7 @@ function wire() {
   $('importClose').addEventListener('click', () => { $('importPanel').hidden = true; });
   $('importRun').addEventListener('click', runImport);
   $('tagFilter').addEventListener('click', () => setTag(state.tag));
+  $('tagRename').addEventListener('click', askToRenameTag);
   $('addClose').addEventListener('click', () => { $('addPanel').hidden = true; });
   $('homeBtn').addEventListener('click', () => {
     $('addPanel').hidden = true; $('importPanel').hidden = true;

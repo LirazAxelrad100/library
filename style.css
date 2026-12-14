@@ -333,3 +333,6 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   cursor: pointer;
 }
 .tagFilter:hover { opacity: 0.85; }
+
+/* The rename control, which only appears while a tag is being filtered on. */
+button.small { padding: 4px 10px; font-size: 13px; }
