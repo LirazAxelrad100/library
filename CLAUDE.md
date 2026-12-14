@@ -149,6 +149,18 @@ Blank is honest.
 **Her WIKI pages arrive as `kept`, everything else as `inbox`.** She already
 decided each WIKI page was worth writing; the clippings have never been reviewed.
 
+**Connections are shown in the reader**, grouped as "Links to" and "Linked
+from", each one clickable. Until this they were imported and then invisible —
+1,051 rows nothing displayed. Following one can reach an item the current
+search or tag filter excluded, so `openItem` falls back to fetching by id.
+
+**A card shows when a thing was *written*, not only when it was saved.** 62 of
+the 232 carry a published date and those reach back to **2019**, while every
+saved date starts in August 2026 when the vault did. Showing only the saved
+date made a 2019 essay look like last month's. Both are labelled — "Written
+Aug 2, 2025" or "Saved Oct 8, 2026" — because an unlabelled date here would be
+a quiet lie about which one it is.
+
 **Her `[[wiki links]]` become rows in `links`** — `made_by: 'me'`, `accepted: true`;
 her own connections are not proposals to be judged. 1,051 of them. This matters
 more than it looks: phase 5's AI now starts from her own thinking instead of a
@@ -171,6 +183,15 @@ Supabase project.
 
 **Nothing in the vault is written to.** It is read, and `file_path` records where
 each original still is.
+
+**The raw → WIKI two-step is ending; do not build on it.** The vault's method
+was: clip into `raw/`, then write a page in `WIKI/` about it. 49 pages carry a
+clipping's filename, and in none of those 49 is the text the same — the clipping
+is the article, the page is what she made of it. Pairing them in the importer
+was built and then **deliberately backed out**, at her word: *"i wont keep this
+process, we will create a new one for this — i wont support both."* The 49 pairs
+are history, not a workflow. **Ask her what the new process is before building
+anything that assumes the old one.** This is the open question for phase 4.
 
 **A card shows the folder it came from, and a tag filters.** Labelling 111 WIKI
 pages "Thought" told her nothing, so the line above a title now reads `WIKI` or
@@ -284,6 +305,9 @@ now built into `schema.sql`:
 2. Read in it. 232 items arrived and none have been opened; the inbox is the
    point of the next sitting, not more building.
 3. Phase 3 — reading and highlighting.
-4. Phase 4 — the clipper, stripped and repointed at the library. Until then her
-   clipper still writes new clips into the vault, and **re-running the import is
-   what brings them across** — which is safe, and adds only what is new.
+4. Phase 4 — the clipper, stripped and repointed at the library. **Start by
+   asking her what the new saving process should be.** She has said the vault's
+   raw → WIKI two-step is being replaced and she will not support both, so the
+   shape of phase 4 is hers to decide, not the old clipper's to inherit. Until
+   then her clipper still writes into the vault, and re-running the import is
+   what brings new clips across — safe, and adds only what is new.

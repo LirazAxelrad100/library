@@ -336,3 +336,40 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 
 /* The rename control, which only appears while a tag is being filtered on. */
 button.small { padding: 4px 10px; font-size: 13px; }
+
+/* --------------------------------------------------------------- connections
+   The [[links]] she drew in her vault, finally visible. Phase 5's AI proposals
+   will land in the same place, which is why each one carries a reason. */
+
+.connections { margin-top: 22px; }
+.connections h2 { font-size: 15px; color: var(--ink-soft); font-weight: 600; }
+
+.linkGroup { margin-top: 12px; }
+.linkGroup h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 600;
+}
+.linkGroup ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.linkGroup li button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: start;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.linkGroup li button:hover { background: var(--card); border-color: var(--line); }
+.linkWhere {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.linkTitle { display: block; color: var(--ink); line-height: 1.4; }

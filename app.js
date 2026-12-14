@@ -57,6 +57,23 @@ function when(iso) {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/* The date to show on a card.
+ *
+ * Two different dates exist and they are not interchangeable: `source_date` is
+ * when the thing was written, `created_at` is when she kept it. 62 of the
+ * imported notes carry a published date and those reach back to 2019, while
+ * every saved date starts in August 2026 when the vault did — so showing only
+ * the saved date hides years of history and makes a 2019 essay look like
+ * something from last month.
+ *
+ * Both are labelled, because an unlabelled date here would be a quiet lie.
+ */
+function dateLine(item) {
+  return item.source_date
+    ? `Written ${when(item.source_date)}`
+    : `Saved ${when(item.created_at)}`;
+}
+
 function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
@@ -361,7 +378,7 @@ function renderList() {
       <h3 dir="auto">${esc(it.title || 'Untitled')}</h3>
       ${it.why ? `<p class="why" dir="auto">${esc(it.why)}</p>` : ''}
       ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
-      <span class="meta">${esc(when(it.created_at))}</span>`;
+      <span class="meta">${esc(dateLine(it))}</span>`;
     card.addEventListener('click', (e) => {
       // A chip inside the card filters; it does not open what it sits on.
       // It is a span and not a button on purpose — a button inside a button is
@@ -389,8 +406,14 @@ function renderList() {
 // ------------------------------------------------------------- the reader
 
 async function openItem(id) {
-  const item = state.items.find((it) => it.id === id);
-  if (!item) return;
+  // Usually it is already loaded. Following a connection can reach one that the
+  // current search or tag filter left out, so fall back to fetching it.
+  let item = state.items.find((it) => it.id === id);
+  if (!item) {
+    const { data } = await db.from('items').select('*').eq('id', id).maybeSingle();
+    if (!data) return;
+    item = data;
+  }
   state.open = item;
 
   // The snapshot was left out of the list query; fetch it now, once.
@@ -402,7 +425,7 @@ async function openItem(id) {
   $('rdTitle').textContent = item.title || 'Untitled';
   const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
   if (item.author) bits.push(item.author);
-  if (item.source_date) bits.push(item.source_date);
+  if (item.source_date) bits.push(`written ${when(item.source_date)}`);
   bits.push(`saved ${when(item.created_at)}`);
   const link = safeUrl(item.source_url);
   $('rdMeta').innerHTML = esc(bits.join(' · '))
@@ -427,7 +450,7 @@ async function openItem(id) {
       + 'Reading PDFs and images comes in a later phase.</p>';
   }
 
-  await renderNotes();
+  await Promise.all([renderNotes(), renderLinks()]);
   $('reader').hidden = false;
   $('list').hidden = true;
   $('empty').hidden = true;
@@ -435,6 +458,80 @@ async function openItem(id) {
   $('importPanel').hidden = true;
   document.querySelector('.filters').hidden = true;
   window.scrollTo(0, 0);
+}
+
+/* The connections on an item — the 1,051 [[links]] she drew in the vault,
+ * which until now were imported and then invisible.
+ *
+ * A link has a direction and reads differently from each end, so both ends are
+ * fetched and worded separately. Showing one side only would make half of them
+ * look missing.
+ */
+function sideOfLink(reason, outgoing) {
+  return outgoing ? 'Links to' : 'Linked from';
+}
+
+async function renderLinks() {
+  const box = $('rdLinks');
+  const wrap = $('rdConnections');
+  box.innerHTML = '';
+  wrap.hidden = true;
+  if (!state.open) return;
+
+  const id = state.open.id;
+  const [{ data: out }, { data: into }] = await Promise.all([
+    db.from('links').select('to_item, reason').eq('from_item', id),
+    db.from('links').select('from_item, reason').eq('to_item', id),
+  ]);
+
+  const edges = [
+    ...(out || []).map((l) => ({ other: l.to_item, reason: l.reason, outgoing: true })),
+    ...(into || []).map((l) => ({ other: l.from_item, reason: l.reason, outgoing: false })),
+  ];
+  if (!edges.length) return;
+
+  const { data: others } = await db.from('items')
+    .select('id, title, file_path, status').in('id', [...new Set(edges.map((e) => e.other))]);
+  const byId = new Map((others || []).map((o) => [o.id, o]));
+
+  // Grouped by what the relationship is called from this end, so a page reads
+  // "Written from … / Links to … / Linked from …" rather than one flat pile.
+  const groups = new Map();
+  for (const edge of edges) {
+    const item = byId.get(edge.other);
+    if (!item) continue;                       // the other end is deleted
+    const heading = sideOfLink(edge.reason, edge.outgoing);
+    if (!groups.has(heading)) groups.set(heading, []);
+    groups.get(heading).push(item);
+  }
+  if (!groups.size) return;
+
+  const order = ['Links to', 'Linked from'];
+  for (const heading of order) {
+    const rows = groups.get(heading);
+    if (!rows?.length) continue;
+    const seen = new Set();
+    const list = document.createElement('div');
+    list.className = 'linkGroup';
+    list.innerHTML = `<h3>${esc(heading)}</h3>`;
+    const ul = document.createElement('ul');
+    for (const item of rows.sort((a, b) => a.title.localeCompare(b.title))) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      const li = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dir = 'auto';
+      button.innerHTML = `<span class="linkWhere">${esc(vaultFolder(item.file_path) || '')}</span>`
+        + `<span class="linkTitle">${esc(item.title)}</span>`;
+      button.addEventListener('click', () => openItem(item.id));
+      li.appendChild(button);
+      ul.appendChild(li);
+    }
+    list.appendChild(ul);
+    box.appendChild(list);
+  }
+  wrap.hidden = false;
 }
 
 function closeReader() {
@@ -670,6 +767,10 @@ function renderTagHints() {
  * time is a 7 KB request for one folder and a 684 KB one for another — and the
  * big one is the request that gets refused. 250 KB a time is well under any
  * limit and still only a dozen round trips for the whole vault. */
+/* Why a connection exists. One reason so far: she drew it herself, in the
+ * vault. Phase 5's AI will add its own, which is why `made_by` exists. */
+const LINKED = 'Linked in the vault';
+
 const BATCH_BYTES = 250 * 1024;
 const BATCH_MAX = 25;
 
@@ -873,16 +974,17 @@ async function runImport() {
           id: `link-${it.id.slice(6)}-${to.slice(6)}`,
           from_item: it.id,
           to_item: to,
-          reason: 'Linked in the vault',
+          reason: LINKED,
           made_by: 'me',
           accepted: true,      // her own link, not a proposal to judge
         });
       }
+
     }
     const rows = [...pairs.values()];
     for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await db.from('links')
-        .upsert(rows.slice(i, i + 100), { onConflict: 'id', ignoreDuplicates: true });
+      // Not ignoreDuplicates: a re-run should be able to correct a reason.
+      const { error } = await db.from('links').upsert(rows.slice(i, i + 100), { onConflict: 'id' });
       if (error) throw new Error(`Connections: ${error.message}`);
     }
     logLine(`${rows.length} connections from your own [[links]]`
