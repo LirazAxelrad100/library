@@ -16,33 +16,44 @@ password. There is no separate login for the library.
 
 ## Status — 2026-12-14
 
-Phase 1 is built, tested, committed, pushed and deployed.
+Phases 1 and 2 are built, tested and **run for real**. The vault is in.
 
-**Verified working:**
+**The import, done and checked against the table itself:**
 
-- End to end against the real database, locally: a Yahoo Finance article saved
-  with title, author, date, a 668-word Markdown snapshot and its *why*, then
-  found again by full-text search on both a single word and a phrase.
-- All five tables exist in Supabase with row level security on, confirmed over
-  REST from outside the browser.
-- `npm test` — 31 tests, passing.
-- The extractor against all 51 saved pages in her Downloads: 50 extract cleanly;
-  the 51st is literally `<p></p>`, an empty draft.
-- The live deploy serves every file, `/api/extract` runs there and refuses
-  unauthenticated calls (401), and only the publishable key is shipped — checked
-  because the repo is public.
-- The live sign-in screen loads.
+| | |
+|---|---|
+| Items from the vault | **232** — 111 WIKI pages (`kept`), 121 clippings (`inbox`) |
+| Connections from her `[[wiki links]]` | **1,051**, none dangling, none self-referential |
+| Tags | 217, across 779 items |
+| Dates | 2026-08-16 to 2026-11-29 — **none** stamped with today |
+| Empty titles / empty bodies | 0 / 0 |
+| The vault itself | unchanged |
+
+Search was then checked through the same function the app uses: `satipatthana`
+25 hits, `מיינדפולנס` 22, `jhāna` 8, the phrase `"dependent origination"` 8.
+Hebrew and English both work, which is what the `'simple'` text search
+configuration was chosen for.
+
+**Also verified:**
+
+- `npm test` — **68 tests**, passing.
+- `/api/scan` refuses an unauthenticated call (401), a junk token (401) and a
+  request carrying the deployed site's Host header (403), leaking no vault text.
+- Phase 1, end to end against the real database, locally.
+- All five tables exist with row level security on, confirmed over REST.
+- The extractor against all 51 saved pages in her Downloads: 50 clean, 1 empty.
+- The live deploy serves every file, `/api/extract` refuses unauthenticated
+  calls there, and only the publishable key is shipped.
 
 **Not yet verified — start here:**
 
 - **Nothing has been saved through the live site.** Only locally. A 200 from
-  Vercel means the files are served, not that the app works; that distinction
-  cost an hour today (see the Supabase note below). The first job next session is
-  to sign in at the live URL and save something.
+  Vercel means the files are served, not that the app works.
 - Never opened on a phone, which is half the reason it is hosted at all.
 - File upload has never been exercised: no PDF or image has been through it, and
   the `originals` storage bucket has never had anything put in it.
-- Tags work in code but have never been used on a real item.
+- Nothing has been read in the app yet — 232 items arrived, none have been
+  opened, given a *why*, or moved out of the inbox.
 
 ## Picking this up again
 
@@ -52,11 +63,11 @@ Phase 1 is built, tested, committed, pushed and deployed.
    Chrome's saved passwords under `liraz-diary.vercel.app`, or reset it in
    Supabase → Authentication → Users.
 3. `npm test` before and after any change to `lib/` or `api/`.
-4. The next real piece of work is **phase 2** (see `docs/spec.md`): drain
-   Downloads — 179 files, 294 MB, 138 of them touched in the last 90 days — and
-   import the Obsidian vault flattened. It needs a small local importer, because
-   a browser is never told where on disk a file actually lives. That is the same
-   reason the clipper has a local helper.
+4. To import the vault: `npm run dev`, sign in, then **Import vault** in the top
+   bar. That button only exists on `127.0.0.1` — the deployed copy cannot read a
+   disk and `/api/scan` refuses it anyway.
+5. If an import goes wrong, `docs/undo-import.sql` takes it back out in one
+   statement. Read it before the first run, not after.
 
 ## Key decisions
 
@@ -98,6 +109,69 @@ the better path for login-walled and JavaScript-built pages, which is phase 4.
 **The browser writes to Supabase directly.** RLS decides what may be written, so
 no secret key exists anywhere in the repo and there is no server to trust.
 
+### Phase 2 — importing the vault
+
+**Only the vault.** Downloads was surveyed and dropped: 113 files, and roughly a
+third of it is passport scans, an ID card, an apartment contract, insurance
+forms and a decade of invoices. Her words were "it's full of temp stuff". A
+library of things worth keeping is not where identity documents go, and building
+a classifier to tell them apart would have rebuilt the clipper's `rules.json` —
+the exact ~370 lines this project exists to avoid. The survey is kept in the git
+history; do not redo it.
+
+**Ids are derived from the path inside the vault**, so the import is safe to run
+twice and can be undone in one statement (`docs/undo-import.sql`). This is not a
+nicety. A first run over 260 notes will be wrong about something, and the way
+that gets fixed is editing the mapping and running it again. Anything already
+imported is left completely alone on a re-run, her later edits included.
+
+**The local server reads, the browser writes.** `/api/scan` hands back JSON and
+can do nothing else: no password, no key, no write path. The browser is already
+signed in and inserts the rows itself, exactly as it does when she saves a page
+by hand. `/api/scan` refuses any request that did not arrive on 127.0.0.1, and
+refuses outright when `VERCEL` is set — the file deploys whether or not it does
+anything, so the refusal is written down rather than assumed.
+
+**A title comes from the frontmatter, then the body's first heading, then the
+filename — in that order, and the heading is guarded.** Most WIKI pages carry no
+`title:`, so without the heading 75 of them read as `rob-burbea-freedom-from-\
+fear-and-anxiety` instead of "Freedom from Fear and Anxiety — Rob Burbea". But
+taking the heading blindly is worse than the filename: some pages open with a
+date and some with a bare URL, so `Mindstorms` would have become
+`*December 1, 2004*`. Anything that does not read like a title is refused.
+A plain filename beats a wrong guess — the clipper's lesson, again.
+
+**`why` is left empty on import, deliberately.** Only 12 of 260 notes record why
+they were kept. A clipping's `description:` is the site's own blurb, and writing
+that into the one field the whole library is built around would hollow it out.
+Blank is honest.
+
+**Her WIKI pages arrive as `kept`, everything else as `inbox`.** She already
+decided each WIKI page was worth writing; the clippings have never been reviewed.
+
+**Her `[[wiki links]]` become rows in `links`** — `made_by: 'me'`, `accepted: true`;
+her own connections are not proposals to be judged. 1,051 of them. This matters
+more than it looks: phase 5's AI now starts from her own thinking instead of a
+blank page.
+
+**A bare `[[link]]` resolves to the WIKI page, not the raw clipping.** 54
+basenames appear twice and 44 of those are a WIKI page beside the clipping it
+was written from. The vault's own convention settles it — WIKI pages link to
+each other by bare name and cite their source by full path
+(`Raw: [[raw/Work-PM-AI/…]]`). Without this rule 425 links went unresolved.
+
+**Folder names survive as tags, and only the ones that say something.** `raw`,
+`clippings`, `items`, `import` and `hebrew` are containers and are dropped;
+`buddhism`, `literature`, `wiki` and the rest are kept. `clippings` as a tag is
+dropped for the same reason — every clipping has it.
+
+**Dates come from the vault's own `created:`, not from today**, so the library
+lines up with the diary week by week. That is the whole point of sharing a
+Supabase project.
+
+**Nothing in the vault is written to.** It is read, and `file_path` records where
+each original still is.
+
 ## Bugs found while building, and what they taught
 
 Each of these is covered by a test now.
@@ -114,6 +188,15 @@ Each of these is covered by a test now.
 - **A JavaScript shell is not an article.** SuttaCentral answers a server-side
   fetch with "unsupported browser" — 39 words of real text, so no word count
   catches it. Now detected by phrase and reported honestly instead of saved.
+- **A key written down twice drifted, and the app told a signed-in person to
+  sign in.** `api/scan.js` got a publishable key typed from memory rather than
+  copied, so Supabase was asked "is this session real?" using a key belonging to
+  no project, and answered no. The symptom pointed at the session; the cause was
+  a constant. Both endpoints now read `lib/supabase.js`, which reads `config.js`,
+  and a test fails if a key is ever written down in `api/` again.
+- **A blank `# ` heading reached down and took the next line.** `/^#\s+(.+)$/m`
+  — `\s` matches a newline, so a heading with nothing after it matched the line
+  below. `[ \t]` instead. Found by a test written for something else.
 - **`[hidden]` loses to a class that sets `display`.** `.gate { display: grid }`
   beat the browser's own `[hidden]` rule, so the sign-in overlay would have
   covered the app forever after signing in. `[hidden] { display: none !important }`
@@ -146,10 +229,22 @@ now built into `schema.sql`:
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
 - `clean()` must run before `findContent()`, never after.
+- **`lib/frontmatter.js` is not a YAML parser and must not become one.** It
+  handles the shapes the vault actually contains, which were counted first.
+- **Never write a Supabase URL or key down twice.** `lib/supabase.js` reads them
+  out of `config.js`, which is the file the browser loads, so they cannot drift.
+  A test enforces it. See the bug below.
+- Do not import Downloads. See above.
+- `search_items` returns at most 500 rows. With 232 imported notes that ceiling
+  is now in sight; raising it is a one-line schema change when it starts to bite.
 
 ## Next up
 
-1. Push to GitHub and deploy to Vercel.
-3. Phase 2 — drain Downloads (179 files, 138 touched in the last 90 days) and
-   import the Obsidian vault flattened. Needs a local importer, because a browser
-   is never told where on disk a file actually lives.
+1. Save something through the **live** site, and open it on a phone. Both are
+   still unproven and both are quick.
+2. Read in it. 232 items arrived and none have been opened; the inbox is the
+   point of the next sitting, not more building.
+3. Phase 3 — reading and highlighting.
+4. Phase 4 — the clipper, stripped and repointed at the library. Until then her
+   clipper still writes new clips into the vault, and **re-running the import is
+   what brings them across** — which is safe, and adds only what is new.

@@ -19,8 +19,7 @@ const http = require('node:http');
 const zlib = require('node:zlib');
 
 // Same public values as config.js (the publishable key is not a secret).
-const SUPABASE_URL = 'https://adytbgjgsncylyxzonmk.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_YxNR7MOktLtu4RKu4roxPQ_hsyLXGnq';
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = require('../lib/supabase.js');
 
 const MAX_BYTES = 5 * 1024 * 1024;   // a page bigger than this is not an article
 const MAX_REDIRECTS = 5;

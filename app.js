@@ -25,6 +25,7 @@ const state = {
   tags: [],          // every tag name I have used, for suggestions
   open: null,        // the item being read, if any
   pending: null,     // what the add panel has prepared but not saved
+  scan: null,        // the vault, as the local server last read it
 };
 
 const KIND_LABEL = {
@@ -303,6 +304,7 @@ async function openItem(id) {
   $('list').hidden = true;
   $('empty').hidden = true;
   $('addPanel').hidden = true;
+  $('importPanel').hidden = true;
   document.querySelector('.filters').hidden = true;
   window.scrollTo(0, 0);
 }
@@ -341,6 +343,7 @@ function setKind(kind) {
 
 function openAdd() {
   $('addPanel').hidden = false;
+  $('importPanel').hidden = true;
   $('reader').hidden = true;
   setKind('link');
   $('url').value = ''; $('why').value = ''; $('tags').value = '';
@@ -523,12 +526,266 @@ function renderTagHints() {
   }
 }
 
+// --------------------------------------------------------- importing a vault
+/* Phase 2. The local server reads the Obsidian vault off disk and hands back
+ * JSON; this writes it to Supabase using the session already signed in here.
+ * No password and no key ever go near the importer — it is the same write path
+ * as saving a page by hand, just 260 times.
+ *
+ * Everything below is written to be safe to run twice. Items already in the
+ * library are left untouched, edits and all, so a first run that gets something
+ * wrong can be fixed and run again.
+ */
+
+/* Items are sent in batches sized by how much text they carry, not by how many
+ * they are. The vault's notes run from a few lines to 110 KB, so twenty at a
+ * time is a 7 KB request for one folder and a 684 KB one for another — and the
+ * big one is the request that gets refused. 250 KB a time is well under any
+ * limit and still only a dozen round trips for the whole vault. */
+const BATCH_BYTES = 250 * 1024;
+const BATCH_MAX = 25;
+
+/** Split rows so that no batch carries more than BATCH_BYTES of text. */
+function batched(rows, sizeOf) {
+  const out = [];
+  let current = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = sizeOf(row);
+    if (current.length && (bytes + size > BATCH_BYTES || current.length >= BATCH_MAX)) {
+      out.push(current); current = []; bytes = 0;
+    }
+    current.push(row);
+    bytes += size;
+  }
+  if (current.length) out.push(current);
+  return out;
+}
+
+/** The importer needs the local server; the deployed copy cannot read a disk. */
+function isLocal() {
+  return ['127.0.0.1', 'localhost', '::1'].includes(location.hostname);
+}
+
+function logLine(text) {
+  const box = $('importLog');
+  box.hidden = false;
+  box.textContent += `${text}\n`;
+  box.scrollTop = box.scrollHeight;
+}
+
+async function openImport() {
+  $('importPanel').hidden = false;
+  $('addPanel').hidden = true;
+  $('reader').hidden = true;
+  $('importLog').hidden = true;
+  $('importLog').textContent = '';
+  $('importGroups').innerHTML = '';
+  $('importRun').disabled = true;
+  say($('importState'), '');
+  say($('importRoot'), 'Reading the vault…');
+
+  try {
+    const { data: session } = await db.auth.getSession();
+    const res = await fetch('/api/scan', {
+      headers: { authorization: `Bearer ${session?.session?.access_token || ''}` },
+    });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || 'The vault could not be read');
+
+    state.scan = out;
+    say($('importRoot'), `${out.root} — ${out.items.length} notes`);
+    renderImportGroups();
+  } catch (err) {
+    say($('importRoot'), err.message, true);
+  }
+}
+
+function renderImportGroups() {
+  const box = $('importGroups');
+  box.innerHTML = '';
+
+  for (const g of state.scan.groups) {
+    const row = document.createElement('label');
+    row.className = 'groupRow';
+    // Her own two folders are the point of this. The third is another project's
+    // working copy of material already in the first two, so it starts unticked.
+    const on = g.name === 'WIKI' || g.name === 'raw';
+    row.innerHTML = `
+      <input class="groupPick" type="checkbox" value="${esc(g.name)}" ${on ? 'checked' : ''}>
+      <span class="groupName" dir="auto">${esc(g.name)}</span>
+      <span class="groupWhat">${g.count} notes · ${g.articles} clipped, ${g.notes} your own
+        · ${g.words.toLocaleString()} words</span>`;
+    box.appendChild(row);
+  }
+
+  const skipped = state.scan.skipped.length;
+  if (skipped) {
+    const note = document.createElement('p');
+    note.className = 'state';
+    note.textContent = `${skipped} files left out: Obsidian's own Welcome and cheat sheet, `
+      + "the old clipper's inbox, and empty files.";
+    box.appendChild(note);
+  }
+
+  for (const pick of box.querySelectorAll('.groupPick')) {
+    pick.addEventListener('change', updateImportButton);
+  }
+  updateImportButton();
+}
+
+function chosenItems() {
+  const chosen = new Set([...document.querySelectorAll('.groupPick:checked')].map((c) => c.value));
+  return (state.scan?.items || []).filter((it) => chosen.has(it.group));
+}
+
+function updateImportButton() {
+  const n = chosenItems().length;
+  $('importRun').disabled = n === 0;
+  $('importRun').textContent = n ? `Import ${n} notes` : 'Import';
+}
+
+/** Which of these ids the library already holds. Asked in chunks: 260 ids in
+ *  one query string is a URL long enough to be refused. */
+async function alreadyThere(ids) {
+  const held = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await db.from('items').select('id').in('id', ids.slice(i, i + 100));
+    if (error) throw new Error(`Could not check what is already there: ${error.message}`);
+    for (const row of data || []) held.add(row.id);
+  }
+  return held;
+}
+
+/** Make sure every name exists in `tags`, and give back name → id. */
+async function tagIds(names) {
+  const map = new Map();
+  if (!names.length) return map;
+
+  const { data: existing, error } = await db.from('tags').select('id, name');
+  if (error) throw new Error(`Could not read the tags: ${error.message}`);
+  for (const row of existing || []) map.set(row.name, row.id);
+
+  const missing = names.filter((n) => !map.has(n));
+  for (let i = 0; i < missing.length; i += 50) {
+    const slice = missing.slice(i, i + 50).map((name) => ({ id: crypto.randomUUID(), name }));
+    const { error: bad } = await db.from('tags').insert(slice);
+    if (bad) throw new Error(`Could not add the tags: ${bad.message}`);
+    for (const row of slice) map.set(row.name, row.id);
+  }
+  return map;
+}
+
+async function runImport() {
+  const picked = chosenItems();
+  if (!picked.length) return;
+
+  $('importRun').disabled = true;
+  $('importLog').textContent = '';
+  say($('importState'), 'Working…');
+
+  try {
+    // ---------------------------------------------------------------- items
+    const held = await alreadyThere(picked.map((it) => it.id));
+    const fresh = picked.filter((it) => !held.has(it.id));
+    logLine(`${picked.length} chosen, ${held.size} already in the library, ${fresh.length} to add.`);
+
+    const rowFor = (it) => ({
+      id: it.id,
+      kind: it.kind,
+      title: it.title,
+      author: it.author,
+      source_url: it.source_url,
+      source_date: it.source_date,
+      file_path: it.file_path,
+      body: it.body,
+      why: it.why,
+      status: it.status,
+      created_at: it.created_at,
+    });
+
+    let added = 0;
+    for (const slice of batched(fresh.map(rowFor), (r) => r.body.length + 500)) {
+      const { error } = await db.from('items').insert(slice);
+      if (error) throw new Error(`Around item ${added + 1} of ${fresh.length}: ${error.message}`);
+      added += slice.length;
+      say($('importState'), `Saved ${added} of ${fresh.length}…`);
+    }
+    if (added) logLine(`Added ${added} items.`);
+
+    // ----------------------------------------------------------------- tags
+    const names = [...new Set(fresh.flatMap((it) => it.tags))].sort();
+    const ids = await tagIds(names);
+    const joins = fresh.flatMap((it) => it.tags
+      .map((name) => ({ item_id: it.id, tag_id: ids.get(name) }))
+      .filter((row) => row.tag_id));
+    for (let i = 0; i < joins.length; i += 100) {
+      const { error } = await db.from('item_tags')
+        .upsert(joins.slice(i, i + 100), { onConflict: 'item_id,tag_id', ignoreDuplicates: true });
+      if (error) throw new Error(`Tagging: ${error.message}`);
+    }
+    if (joins.length) logLine(`${names.length} tags across ${joins.length} items.`);
+
+    // ---------------------------------------------------------------- links
+    // Both ends have to exist as rows, so this is worked out after the items
+    // are in and counts only pairs the library actually holds. An id is built
+    // from the two ends, so running the import again re-proposes nothing.
+    const inLibrary = new Set([...held, ...fresh.map((it) => it.id)]);
+    const byName = state.scan.byName || {};
+    const pairs = new Map();
+    let dangling = 0;
+
+    for (const it of picked) {
+      if (!inLibrary.has(it.id)) continue;
+      for (const name of it.links) {
+        const to = byName[String(name).toLowerCase()];
+        if (!to) { dangling += 1; continue; }
+        if (to === it.id || !inLibrary.has(to)) continue;
+        pairs.set(`${it.id}>${to}`, {
+          id: `link-${it.id.slice(6)}-${to.slice(6)}`,
+          from_item: it.id,
+          to_item: to,
+          reason: 'Linked in the vault',
+          made_by: 'me',
+          accepted: true,      // her own link, not a proposal to judge
+        });
+      }
+    }
+    const rows = [...pairs.values()];
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error } = await db.from('links')
+        .upsert(rows.slice(i, i + 100), { onConflict: 'id', ignoreDuplicates: true });
+      if (error) throw new Error(`Connections: ${error.message}`);
+    }
+    logLine(`${rows.length} connections from your own [[links]]`
+      + (dangling ? `, ${dangling} pointing at notes that are not there.` : '.'));
+
+    // ----------------------------------------------------------------- done
+    await Promise.all([loadItems(), loadTags()]);
+    say($('importState'),
+      added ? `Done. ${added} notes are in the library.` : 'Nothing new — it was all there already.');
+    logLine('Your vault was not changed.');
+  } catch (err) {
+    say($('importState'), err.message, true);
+    logLine(`Stopped: ${err.message}`);
+    logLine('What was already saved stays saved. Fix the problem and run it again.');
+  } finally {
+    $('importRun').disabled = false;
+  }
+}
+
 // ------------------------------------------------------------------ wiring
 
 function wire() {
   $('addBtn').addEventListener('click', openAdd);
+  $('importBtn').hidden = !isLocal();
+  $('importBtn').addEventListener('click', openImport);
+  $('importClose').addEventListener('click', () => { $('importPanel').hidden = true; });
+  $('importRun').addEventListener('click', runImport);
   $('addClose').addEventListener('click', () => { $('addPanel').hidden = true; });
-  $('homeBtn').addEventListener('click', () => { $('addPanel').hidden = true; closeReader(); });
+  $('homeBtn').addEventListener('click', () => {
+    $('addPanel').hidden = true; $('importPanel').hidden = true; closeReader();
+  });
   $('backBtn').addEventListener('click', closeReader);
   $('fetchBtn').addEventListener('click', fetchUrl);
   $('saveBtn').addEventListener('click', save);

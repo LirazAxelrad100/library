@@ -1,6 +1,6 @@
 # Library — spec
 
-Draft. Written to be argued with. Nothing here is built yet.
+Phases 1 and 2 are built. The rest is still a draft, written to be argued with.
 
 ## The problem
 
@@ -53,10 +53,14 @@ most important robustness decision in the spec.
 or moved. If this app is deleted tomorrow, nothing of mine is lost.
 
 **Folders are a source, not a structure.** Measured: Documents holds ~39,000 files
-but is almost entirely code. The actual saved material is one folder — Downloads:
-179 files, 138 of them touched in the last 90 days, 64 PDFs, 51 saved pages, 34
-images, 7 epubs, 294 MB. Plus 23 screenshots on the Desktop. That is not an
-archive to migrate, it is an inbox to drain, and the library's job is to empty it.
+but is almost entirely code. Downloads holds 113 files and 362 MB, and the
+Desktop 25 screenshots.
+
+Then the survey was read rather than trusted, and it changed the plan: Downloads
+is not an archive of things worth keeping, it is a download folder. About a third
+of it is passports, invoices and contracts. So the library takes the **vault**
+and leaves Downloads alone. The lesson generalises — measure the folder before
+writing the importer, and expect the measurement to cancel some of the work.
 
 **Storage is one replaceable piece.** All reading and writing goes through a single
 storage layer. Today it is SQLite plus a folder on disk. Moving to a hosted
@@ -117,10 +121,18 @@ what came before.
 or pasting a URL; write the why; tag it; see everything in a list; search it; open
 it. No highlighting, no AI. The point is to stop using bookmarks.
 
-**Phase 2 — drain the inbox.** Pull in Downloads and the Desktop screenshots, and
-import the Obsidian vault **flattened** — the vault's folder names survive as
-tags at most, never as structure. This is where it starts replacing what it is
-meant to replace.
+**Phase 2 — drain the inbox.** *Built.* Import the Obsidian vault **flattened** —
+the folder names survive as tags at most, never as structure. 260 notes and the
+1,051 `[[wiki links]]` between them, which become real connections. Read-only:
+the vault is not moved, changed or deleted, and every original's path is kept.
+
+Downloads and the Desktop screenshots were **dropped from this phase after the
+survey below was checked against the actual folder.** Of 113 files, roughly a
+third are passport scans, an ID card, an apartment contract, insurance forms and
+a decade of invoices — "full of temp stuff", in her words. A library of things
+worth keeping is not where identity documents belong, and writing rules to tell
+the two apart would have rebuilt the clipper's `rules.json`, the exact thing this
+project exists to avoid. The vault was the part worth keeping.
 
 **Phase 3 — reading and highlighting.** A clean reader view for articles and PDFs.
 Select text, highlight it, attach a note to the highlight. A page listing every
