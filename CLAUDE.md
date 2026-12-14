@@ -200,14 +200,16 @@ the other joins them: if the new name exists the items move onto it, otherwise
 it is simply a rename. One action, both jobs. The old tag row is dropped last,
 after everything is safely on the new one, and no item ever loses a label.
 
-Done for real: `work-pm-ai` → `work-pm`, 18 + 16 = 34, nothing lost, nothing
-added, 217 tags down to 216.
+Done for real, both at her word: `work-pm-ai` → `work-pm` (18 + 16 = 34) and
+`thai-forest-tradition` → `thai-forest` (1 + 1 = 2). Nothing lost, nothing
+added, 217 tags down to 215.
 
-Six other pairs look similar but are **not** merges and must not be merged
-without asking her — `israel` / `israel-gaza-war` and `teaching` /
-`teaching-prep` are different subjects, not two names for one. Only
-`thai-forest` / `thai-forest-tradition` is an obvious pair, and it is hers to
-decide.
+Five other pairs look similar but are **not** merges and must not be merged
+without asking her — `israel` / `israel-gaza-war`, `teaching` /
+`teaching-prep`, `facebook` / `facebook-post`, `israel` / `israel-berlin`,
+`work` / `work-pm`. Each is a different subject, not two names for one. A
+shared prefix is not evidence; that is exactly the guess this project keeps
+refusing to make.
 
 ## Bugs found while building, and what they taught
 
