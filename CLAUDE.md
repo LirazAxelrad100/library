@@ -24,8 +24,9 @@ Phases 1 and 2 are built, tested and **run for real**. The vault is in.
 |---|---|
 | Items from the vault | **232** — 111 WIKI pages (`kept`), 121 clippings (`inbox`) |
 | Connections from her `[[wiki links]]` | **1,051**, none dangling, none self-referential |
-| Tags | 217, across 779 items |
+| Tags | **215** after two merges, across 779 items |
 | Dates | 2026-08-16 to 2026-11-29 — **none** stamped with today |
+| Published dates | 62 items carry one, reaching back to **2019** |
 | Empty titles / empty bodies | 0 / 0 |
 | The vault itself | unchanged |
 
@@ -54,6 +55,8 @@ configuration was chosen for.
   the `originals` storage bucket has never had anything put in it.
 - Nothing has been read in the app yet — 232 items arrived, none have been
   opened, given a *why*, or moved out of the inbox.
+- The two items she had saved by hand were deleted by her on purpose, as tests.
+  They are soft-deleted, so the table holds 234 rows and shows 232.
 
 ## Picking this up again
 
@@ -262,6 +265,24 @@ Each of these is covered by a test now.
   covered the app forever after signing in. `[hidden] { display: none !important }`
   is now in `style.css` — do not remove it, every panel depends on it.
 
+## Gotchas that have already cost time
+
+**PostgREST returns 1,000 rows at most unless you ask for a count.** A plain
+`select('*')` on `links` came back with exactly 1,000 of the 1,051 rows, which
+read as missing data and sent me looking for a bug that was not there. For a
+number, use `select('id', { count: 'exact', head: true })`. For the rows
+themselves past 1,000, page with `.range()`.
+
+**`search_items` returns at most 500 rows.** With 232 items that ceiling is in
+sight. Raising it is a one-line schema change, and the schema is safe to re-run.
+
+**Supabase's `gh` is not on the PATH in Claude's sandbox shell.** A check for
+"are these commits on GitHub?" using `gh api` reported NOT FOUND for commits
+that were pushed perfectly well. `git ls-remote origin refs/heads/main` asks
+GitHub directly and is the check to use.
+
+**zsh globs an unquoted `?` in a URL.** Quote any URL passed to a shell command.
+
 ## Running SQL in Supabase — read this before the next schema change
 
 **Supabase shows a confirmation dialog for anything it reads as destructive**
@@ -280,6 +301,23 @@ now built into `schema.sql`:
 - **The schema is safe to re-run** (`if not exists`, `drop policy if exists`,
   `create or replace`), so when in doubt, run it again.
 
+## Known rough edges, not yet fixed
+
+- **The delete dialog overstates itself.** It says "This cannot be undone", but
+  `delete` sets `deleted = true` and the row stays. It can be undone with one
+  update. Either soften the wording or make a second delete really remove it —
+  but decide which, because right now the app is harsher than the truth.
+- **Five tag pairs share a prefix and are not the same subject** — `israel` /
+  `israel-gaza-war`, `teaching` / `teaching-prep`, `facebook` /
+  `facebook-post`, `israel` / `israel-berlin`, `work` / `work-pm`. Leave them.
+  A shared prefix is not evidence.
+- **13 `[[links]]` in the vault point at notes that do not exist.** They are
+  dangling in the vault itself, not lost in the import. Nothing to fix here.
+- **A WIKI page is labelled "Thought" in the reader's kind line** when it has no
+  vault folder to show. Cards show the folder instead; the reader falls back.
+- **No way to see all connections at once** — they are only visible from inside
+  an item. A graph or a list across everything is a phase 5 question.
+
 ## Things to avoid
 
 - **Do not add folders, and do not make tags required.** See above.
@@ -295,8 +333,7 @@ now built into `schema.sql`:
   out of `config.js`, which is the file the browser loads, so they cannot drift.
   A test enforces it. See the bug below.
 - Do not import Downloads. See above.
-- `search_items` returns at most 500 rows. With 232 imported notes that ceiling
-  is now in sight; raising it is a one-line schema change when it starts to bite.
+- See "Gotchas" above before chasing a row count that looks wrong.
 
 ## Next up
 

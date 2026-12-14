@@ -20,15 +20,27 @@ asks where to file anything.
 - **Find it again.** Full-text search across every title, every *why* and the full
   text of every saved page — in English and Hebrew.
 - **Inbox, Kept, Archived.** An unreviewed save is not a failure, it is an inbox.
+- **See the connections.** Every `[[link]]` drawn in the vault is a real
+  connection here — open an item and it lists what it links to and what links
+  back, each one a click away.
+- **Click a tag to filter.** Tags are suggested, never required, and an item can
+  carry several. Renaming a tag onto one that already exists merges the two.
+- **Dates say which date they are.** "Written Aug 2, 2025" where the content
+  carries a published date, "Saved Oct 8, 2026" where it does not.
 
-Tags exist and are never required.
+Tags exist and are never required. There are no folders, and there is no plan
+to add any.
 
 ## Bringing the Obsidian vault in (phase 2)
 
 Run it locally, sign in, and press **Import vault**. It reads
-`~/Documents/Obsidian Vault` and brings 260 notes across — the clippings, the
+`~/Documents/Obsidian Vault` and brings 232 notes across — the clippings, the
 WIKI pages, and the 1,051 `[[wiki links]]` between them, which become real
 connections rather than text.
+
+It arrives as: 111 WIKI pages in **Kept**, 121 clippings in **Inbox**, 215 tags,
+and dates taken from the vault's own records rather than from today — so the
+oldest thing in the library is from 2019, not from the day it was imported.
 
 The vault is **read and left alone**: nothing is moved, changed or deleted, and
 the path of every original is recorded. Folders do not come with it — a folder
@@ -49,9 +61,24 @@ The button only appears when the app is running on your own machine. A browser i
 never told where on disk a file lives, so importing a folder needs the local
 server — and the deployed copy refuses to read anyone's disk.
 
+## What is deliberately *not* here
+
+**Folders.** Not reduced — removed. Two attempts proved the point: the Obsidian
+vault made every save a filing decision and went unused, and the clipper spent
+~370 lines sorting into four folders that were never opened. So the *why* is the
+only field ever asked for, tags are suggested and never demanded, and
+organisation is derived — search now, AI links later.
+
+A card does show which vault folder a note came from, but that is provenance,
+the same job the hostname does for a web page. Nothing groups or filters by it.
+
+**Downloads.** It was surveyed and left alone: of 113 files, about a third are
+passport scans, an ID card, contracts and invoices. A library of things worth
+keeping is not where those belong.
+
 ## Not yet
 
-Highlighting (phase 3), the browser clipper (phase 4), AI connections (phase 5).
+Highlighting (phase 3), a new way of saving (phase 4), AI connections (phase 5).
 `docs/spec.md` has the whole plan and the reasoning behind it.
 
 ## Setting it up

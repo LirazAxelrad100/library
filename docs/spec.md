@@ -134,6 +134,25 @@ worth keeping is not where identity documents belong, and writing rules to tell
 the two apart would have rebuilt the clipper's `rules.json`, the exact thing this
 project exists to avoid. The vault was the part worth keeping.
 
+**What phase 2 actually taught.** Three things, each of which changed the build:
+
+1. *Measure the folder before writing the importer.* Downloads looked like the
+   whole point and turned out to be a third identity documents. The survey
+   cancelled more work than it caused.
+2. *A wrong guess is worse than a plain fallback.* Titles taken blindly from a
+   page's first heading would have renamed `Mindstorms` to `*December 1, 2004*`.
+   Guarding the guess, and falling back to the filename, is the same lesson the
+   clipper learned about folders.
+3. *What she keeps and what she thinks are different things.* The vault's
+   clippings and her WIKI pages share names but never share text — one is the
+   article, the other is what she made of it. The library holds both without
+   deciding that either is a copy of the other.
+
+**Phase 4 is an open question, not a plan.** The spec below assumed the clipper
+would simply be repointed at the library. That assumption no longer holds: the
+vault's clip-then-write-a-page method is being replaced, and both will not be
+supported. What the new saving process should be is hers to decide first.
+
 **Phase 3 — reading and highlighting.** A clean reader view for articles and PDFs.
 Select text, highlight it, attach a note to the highlight. A page listing every
 highlight I have ever made, across everything.
