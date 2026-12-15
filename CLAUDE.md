@@ -20,7 +20,8 @@ password. There is no separate login for the library.
 "The home page, redesigned" below — it is the largest change to how the app
 looks since it was built, and it removed a view, the tab bar and the month
 jump strip. Her verdict on first sight: *"yay, i like it. not final but good
-step forward."* **Not committed.**
+step forward."* **Committed and pushed** as `cc01f97`; the live site is
+serving it.
 
 **Phases 1, 2 and 3 are built and live.** A day's work on top of the import:
 the importer removed, highlighting built, the tabs rethought around what the
