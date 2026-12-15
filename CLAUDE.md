@@ -196,6 +196,9 @@ Blank is honest.
 **Her WIKI pages arrive as `kept`, everything else as `inbox`.** She already
 decided each WIKI page was worth writing; the clippings have never been reviewed.
 
+*Wrong, corrected 2026-12-15: she had read and tagged the clippings. The split
+was really the AI's pages vs her own saves, which is what the tabs now say.*
+
 **Connections are shown in the reader**, grouped as "Links to" and "Linked
 from", each one clickable. Until this they were imported and then invisible —
 1,051 rows nothing displayed. Following one can reach an item the current
@@ -368,8 +371,122 @@ at a glance.
 node in the range is wrapped separately and they share a `data-id`. Wrapped from
 the end backwards, because splitting a node moves everything after it.
 
+**The row shows the `why` where there is one** — one line, clipped, in the
+reader's serif. A row that has a reason should not look like a row that does
+not; that difference is the map of what she has actually thought about. The
+expanded view shows 700 characters of the text, not 400: too little to tell two
+essays apart.
+
+**Navigation is a month strip, not paging.** Only months that have something,
+newest first, click to jump — the diary's own answer to the same problem.
+Nothing is hidden and nothing is paged: 232 rows is nothing for a browser, and
+seeing the shape of her own collecting is the reason this view exists. Revisit
+around a thousand items.
+
 Not built yet, and deliberately: a page listing every highlight across
 everything. The right shape for it depends on what twenty of them look like.
+
+## The tabs, rethought (2026-12-15)
+
+**Time line · Cards · WIKI AI · Archived**, and the time line is what the app
+opens on.
+
+The old Inbox / Kept / Everything made no sense once she said what was actually
+in them: *"kept are all wiki notes, that is, notes made by AI… the notes I
+saved were parked at raw. I am now more interested in the notes I saved and the
+connections are secondary."* Inbox held her clippings, Kept held the 111 pages
+Claude wrote from them — the split was **whose note is this**, wearing the
+labels of a triage queue nobody was running.
+
+- **Time line** and **Cards** hold the same things, drawn differently — her
+  saves and the AI's notes together, at her word: *"timeline keeps all, or both
+  types."* Cards is the old card grid; Time line is the stream.
+- **WIKI AI** is the AI's notes, found by the **`claude-written` tag**, not by a
+  column. The tag is the fact; anything the AI writes later carries it by
+  itself, so nothing needs sorting.
+- **Archived** is the only state she sets by hand, and the only thing `status`
+  still decides. The reader's status dropdown is gone, replaced by one
+  **Archive / Restore** button: the rest of what it offered was filing.
+
+`state.status` is now `state.view`, because it never was a status. The `status`
+column still holds `inbox` / `kept` on old rows; nothing reads them, and
+restoring from archived writes `inbox` as plain "not archived".
+
+**A correction worth keeping:** the import notes said the 121 clippings "have
+never been reviewed", and that was wrong — she clipped, read and tagged them.
+*"old items have no why, but it's not like I am going to go back and add them.
+The why is a new feature coming to life in this new tool."* So an empty `why`
+on an imported item is not a to-do, and nothing should be built that treats it
+as one.
+
+## Time line (2026-12-15)
+
+A fifth tab beside Inbox / Kept / Archived / Everything: everything in one
+column, newest first, a row per item that opens in place — the diary's stream,
+not a wall of cards. Her words: *"a compact version of an item, data visible +
+option to expand (resembling the diary view)."*
+
+**It is a view, not a status.** `visible()` filters by status for the three
+real ones and returns everything for `all` and `timeline`. Nothing was added to
+the `status` column, and nothing should be.
+
+**Sorted and grouped by `created_at`** — when a thing entered the library.
+Every item has one, and for the 232 imported notes it is the vault's own date
+rather than the day of the import, so the timeline runs back to August 2026
+instead of starting at a flat wall of December. Where a page also carries a
+published date and the two differ, the row says *written …* as well. If she
+ever wants it ordered by when things were **written** instead, that is the sort
+key and the grouping to change, in `renderTimeline`.
+
+**A row is one line until asked.** The list query still does not fetch `body`,
+so opening a row fetches that one item's text and keeps it on the object. Only
+one row is open at a time — this is for reading down a list.
+
+## Tags suggested from her own vocabulary (2026-12-15)
+
+When a page is read, or a thought written, the strong matches against her 215
+existing tags are **written into the tag field** for her to keep or delete.
+Her reason: *"even if I have no time there will be some tags, and adding why is
+not mandatory."*
+
+**Her tags are the only training data this needs.** `ajahn-chah`,
+`satipatthana`, `thai-forest` either appear in a text or they do not — no AI,
+no key, no cost. **If a tag is not already hers it is never suggested**, so
+this cannot grow into a classifier. It must not: a rules file here would be the
+clipper's ~370 lines coming back as folders by another name.
+
+- Word boundaries are Unicode-aware (`\p{L}`), which is what stops `ai`
+  matching inside "said" and `pm` inside "important" — both checked.
+- A hyphenated tag also matches its spaced form, since `ajahn-chah` is written
+  "Ajahn Chah" in prose.
+- The title counts twice; four tags at most; most mentions win, and a longer
+  tag breaks a tie (`thai-forest` over `forest`).
+- **It never overwrites what she has typed** — the field is filled only when
+  empty. Checked.
+- `claude-written` is excluded: it is a fact about who wrote a note, not a
+  subject.
+
+**Two fixes after the first real use (same day).** She wrote a note in Hebrew
+that mentioned "AI" once; it came back tagged `ai` and nothing else — the one
+Latin word in it, and wrong about what the note was.
+
+- **One passing mention is not evidence.** A tag of 4 characters or fewer now
+  needs 3 mentions, 5–7 needs 2, 8 or more needs 1. A tag in the **title**
+  always counts, because that is a decision rather than an accident.
+- **Two tags come from what a thing is, not from a word inside it.** Her 215
+  tags contain **no Hebrew at all** (counted), so a Hebrew note can only ever
+  match a stray Latin word. A thought she writes herself is offered
+  `own-writing` (already on 50 of her notes) and a mostly-Hebrew text is
+  offered `hebrew` (already on 2). Both only if the tag is already hers.
+
+That Hebrew note now comes back `own-writing, hebrew`; an English note that
+mentions AI once comes back `own-writing` alone.
+
+Verified against a slice of her real vocabulary: a ProductTalk evals piece came
+back `evals, ai, product-discovery, pm`; a dharma talk `anxiety,
+ajahn-sucitto, satipatthana, thai-forest`; a Hebrew note with Latin terms
+`satipatthana, buddhism`; and a page about nothing in particular, correctly,
+nothing.
 
 ## Gotchas that have already cost time
 

@@ -278,6 +278,88 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   .body { font-size: 17px; }
 }
 
+/* --------------------------------------------------------------- time line
+   Everything in one column, newest first — a stream to read down, not a wall
+   of cards to scan. A row is one line until it is opened. */
+
+.list.stream {
+  display: block;
+  max-width: var(--wide);
+}
+
+.tlMonth {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--ink-faint);
+  margin: 26px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.list.stream > .tlMonth:first-child { margin-top: 4px; }
+
+/* Months that have something in them. Click to jump; nothing is hidden. */
+.tlJump {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 10px 16px 0;
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.tlJump[hidden] { display: none; }
+.tlJump button {
+  padding: 3px 10px; font-size: 12px; border-radius: 20px;
+  color: var(--ink-soft);
+}
+
+.tl { border-bottom: 1px solid var(--line); }
+.tl.is-open { background: var(--card); }
+
+.tlHead {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 10px;
+  border: 0; background: none; border-radius: var(--radius);
+  text-align: start; cursor: pointer;
+}
+.tlHead:hover { background: var(--card); }
+.tlDate {
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink-faint);
+  padding-top: 1px;
+}
+.tlMain { display: grid; gap: 2px; min-width: 0; }
+.tlTitle {
+  font-size: 16px; font-weight: 600; color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* The reason, on the closed row. Serif, because it is her writing and not a
+   label — the same face the reader gives it. */
+.tlLine {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 14px; color: var(--ink-soft);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.tlMeta {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--ink-faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.tlBody { padding: 0 10px 14px 106px; display: grid; gap: 10px; justify-items: start; }
+.tlWhy {
+  margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px;
+  border-left: 3px solid var(--accent); padding-inline-start: 10px;
+}
+.tlWhy.none { border-color: var(--line); color: var(--ink-faint); font-style: italic; }
+.tlText { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
+
+@media (max-width: 620px) {
+  .tlHead { grid-template-columns: 62px 1fr; gap: 8px; padding: 10px 6px; }
+  .tlDate { font-size: 12px; }
+  .tlBody { padding-inline-start: 70px; }
+}
+
 /* -------------------------------------------------------------- highlights
    The mark itself, and the small tooltip that offers to make one. The tooltip
    follows the selection, so it is positioned in page coordinates. */

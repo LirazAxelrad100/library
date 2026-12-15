@@ -19,7 +19,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const state = {
   user: null,
-  status: 'inbox',
+  view: 'timeline',  // which tab: how to look, not a status on the item
   query: '',
   items: [],
   tags: [],          // every tag name I have used, for suggestions
@@ -285,9 +285,29 @@ function withTag(rows) {
   return rows.filter((it) => (state.itemTags?.[it.id] || []).includes(state.tag));
 }
 
+/* Which items a tab shows.
+ *
+ * The tabs are no longer statuses. Time line and Cards are the same things
+ * drawn differently — both hold everything, her clippings and the AI's notes
+ * together. WIKI AI is the 111 notes Claude wrote from her saves, told apart by
+ * the `claude-written` tag rather than by a column, because the tag is the
+ * actual fact and anything the AI writes later carries it by itself. Archived
+ * is the one state she sets by hand, and the only thing `status` still decides.
+ *
+ * The old Inbox / Kept pair tried to be two things at once — whose note is
+ * this, and have I put it away — which is why neither label described what was
+ * in it. Inbox held her clippings; Kept held the AI's pages.
+ */
+function isAiNote(item) {
+  return (state.itemTags?.[item.id] || []).includes('claude-written');
+}
+
 function visible() {
   const rows = withTag(state.items);
-  return state.status === 'all' ? rows : rows.filter((it) => it.status === state.status);
+  if (state.view === 'archived') return rows.filter((it) => it.status === 'archived');
+  const live = rows.filter((it) => it.status !== 'archived');
+  if (state.view === 'wiki') return live.filter(isAiNote);
+  return live;                       // timeline and cards: everything she has
 }
 
 /* Renaming a tag, which is also how two tags become one.
@@ -367,10 +387,137 @@ function setTag(name) {
 
 // --------------------------------------------------------------- the list
 
+/* ------------------------------------------------------------- the timeline
+ * Everything in one column, newest first, the way the diary reads.
+ *
+ * Sorted and grouped by `created_at` — when a thing entered the library. Every
+ * item has one, and for the imported notes it is the vault's own date, not the
+ * day of the import, so this runs back to 2026-08 rather than starting at a
+ * flat wall of December. Where a page also carries a published date and the
+ * two differ, the row says so: a 2019 essay saved last month is both, and
+ * hiding either would be a quiet lie about which date this is.
+ *
+ * A row is one line until it is asked for more. The body is not in the list
+ * query — a few hundred snapshots is megabytes nobody is reading — so opening
+ * a row fetches that one item's text and keeps it.
+ */
+function monthOf(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}`;
+}
+
+function monthName(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+function dayName(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+async function expandRow(item, row, box) {
+  const open = box.hidden;
+  // One at a time: this is for reading down a list, not for opening twenty.
+  for (const other of document.querySelectorAll('.tlBody')) {
+    if (other !== box) { other.hidden = true; other.closest('.tl').classList.remove('is-open'); }
+  }
+  row.classList.toggle('is-open', open);
+  box.hidden = !open;
+  if (!open || box.dataset.filled) return;
+
+  if (item.body === undefined) {
+    const { data } = await db.from('items').select('body').eq('id', item.id).maybeSingle();
+    item.body = data?.body || '';
+  }
+  const tags = (state.itemTags?.[item.id] || []).filter(Boolean);
+  // Enough to judge something by without opening it. 400 was too little to
+  // tell two essays apart; this is roughly a screen.
+  const OPENING = 700;
+  const opening = String(item.body || '').replace(/[#>*_`]/g, '').trim().slice(0, OPENING);
+
+  box.dataset.filled = '1';
+  box.innerHTML = `
+    ${item.why ? `<p class="tlWhy" dir="auto">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
+    ${opening ? `<p class="tlText" dir="auto">${esc(opening)}${item.body.length > OPENING ? '…' : ''}</p>` : ''}
+    ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
+    <button class="quiet tlOpen" type="button">Open</button>`;
+
+  box.querySelector('.tlOpen').addEventListener('click', () => openItem(item.id));
+  for (const chip of box.querySelectorAll('.chip')) {
+    chip.addEventListener('click', () => setTag(chip.dataset.tag));
+  }
+}
+
+/* The months that have something in them, for jumping down a long stream.
+ * The diary's own answer to the same problem: only months with writing, newest
+ * first, tap to jump. Nothing is hidden and nothing is paged — 232 rows is
+ * nothing for a browser, and seeing the shape of her own collecting is the
+ * reason this view exists. */
+function renderMonthJump(months) {
+  const nav = $('tlJump');
+  nav.innerHTML = '';
+  nav.hidden = months.length < 2;
+  for (const m of months) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = m.label;
+    b.addEventListener('click', () => {
+      document.getElementById(m.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    nav.appendChild(b);
+  }
+}
+
+function renderTimeline(rows, list) {
+  const sorted = [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const months = [];
+  let month = '';
+
+  for (const it of sorted) {
+    if (monthOf(it.created_at) !== month) {
+      month = monthOf(it.created_at);
+      const head = document.createElement('h2');
+      head.className = 'tlMonth';
+      head.id = `m-${month}`;
+      head.textContent = monthName(it.created_at);
+      months.push({ id: head.id, label: head.textContent });
+      list.appendChild(head);
+    }
+
+    const row = document.createElement('article');
+    row.className = 'tl';
+    const written = it.source_date && when(it.source_date) !== when(it.created_at)
+      ? `written ${when(it.source_date)}` : '';
+    // The why rides on the closed row, where there is one. It is the field this
+    // library is built around, and a row that has one should not look like a
+    // row that does not — that difference is the map of what she has actually
+    // thought about.
+    row.innerHTML = `
+      <button class="tlHead" type="button">
+        <span class="tlDate">${esc(dayName(it.created_at))}</span>
+        <span class="tlMain">
+          <span class="tlTitle" dir="auto">${esc(it.title || 'Untitled')}</span>
+          ${it.why ? `<span class="tlLine" dir="auto">${esc(it.why)}</span>` : ''}
+          <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
+        </span>
+      </button>
+      <div class="tlBody" hidden></div>`;
+
+    const box = row.querySelector('.tlBody');
+    row.querySelector('.tlHead').addEventListener('click', () => expandRow(it, row, box));
+    list.appendChild(row);
+  }
+
+  renderMonthJump(months);
+}
+
 function renderList() {
   const scoped = withTag(state.items);
-  const counts = { inbox: 0, kept: 0, archived: 0, all: scoped.length };
-  for (const it of scoped) counts[it.status] = (counts[it.status] || 0) + 1;
+  const counts = { mine: 0, wiki: 0, archived: 0 };
+  for (const it of scoped) {
+    if (it.status === 'archived') { counts.archived += 1; continue; }
+    counts.mine += 1;                       // the time line holds both kinds
+    if (isAiNote(it)) counts.wiki += 1;
+  }
 
   const pill = $('tagFilter');
   pill.hidden = !state.tag;
@@ -383,6 +530,15 @@ function renderList() {
   const rows = visible();
   const list = $('list');
   list.innerHTML = '';
+  list.classList.toggle('stream', state.view === 'timeline');
+
+  $('tlJump').hidden = true;
+  if (state.view === 'timeline') {
+    renderTimeline(rows, list);
+    $('empty').hidden = rows.length > 0;
+    if (!rows.length) $('empty').textContent = 'Nothing saved yet.';
+    return;
+  }
 
   for (const it of rows) {
     const card = document.createElement('button');
@@ -412,10 +568,12 @@ function renderList() {
     $('empty').textContent = state.query
       ? `Nothing matches “${state.query}”.`
       : state.tag
-        ? `Nothing tagged “${state.tag}” here. Try Everything.`
-        : state.status === 'inbox'
-          ? 'Nothing in the inbox. Save something.'
-          : 'Nothing here yet.';
+        ? `Nothing tagged “${state.tag}” here. Try the time line.`
+        : state.view === 'archived'
+          ? 'Nothing archived.'
+          : state.view === 'wiki'
+            ? 'No AI notes.'
+            : 'Nothing saved yet.';
   }
 }
 
@@ -450,7 +608,7 @@ async function openItem(id) {
   $('rdWhy').value = item.why || '';
   showWhy(item.why);
   say($('whyState'), '');
-  $('statusPick').value = item.status;
+  $('archiveBtn').textContent = item.status === 'archived' ? 'Restore' : 'Archive';
 
   if (item.body) {
     $('rdBody').innerHTML = renderMarkdown(item.body);
@@ -894,6 +1052,7 @@ async function fetchUrl() {
       .trim()
       .slice(0, 240);
     $('preview').hidden = false;
+    offerTags(out.title || '', out.body || out.description || '');
     say($('fetchState'), out.note || 'Read. Now say why you are saving it.', Boolean(out.note));
     $('why').focus();
   } catch (err) {
@@ -930,6 +1089,7 @@ async function takeFile(file) {
     state.pending.body = (await file.text()).slice(0, 200000);
   }
 
+  offerTags(state.pending.title, state.pending.body);
   say($('fileState'), state.pending.tooBig
     ? `${file.name} — ${mb} MB, too big to upload. The record will be saved and the file stays on your disk; the phase 2 importer will link it up.`
     : `${file.name} — ${mb} MB. Now say why you are saving it.`, state.pending.tooBig);
@@ -1027,6 +1187,102 @@ async function saveTags(itemId, raw) {
  * The last comma-separated word is the one being typed; the ones before it are
  * finished and are never suggested back.
  */
+/* Tags matched from her own vocabulary.
+ *
+ * Her 215 tags are the only training data this needs: they are specific enough
+ * to be decisive — `ajahn-chah`, `satipatthana`, `thai-forest` either appear in
+ * a text or they do not. So when a page has been read, the strong hits are
+ * written into the tag field for her to keep or delete. Suggested, never
+ * required, and never overwriting something she typed.
+ *
+ * This is what makes a hurried save still arrive tagged. It is not a
+ * classifier and must not become one: no rules file, no folders by another
+ * name. If a tag is not already hers, it is not suggested.
+ *
+ * Word boundaries are Unicode-aware, so `ai` does not match inside "said" and
+ * Hebrew tags match Hebrew text. A hyphenated tag also matches its spaced
+ * form, because "ajahn-chah" is written "Ajahn Chah" in prose.
+ */
+function tagMatches(name, haystack) {
+  const forms = [...new Set([name, name.replace(/-/g, ' ')])];
+  let hits = 0;
+  for (const form of forms) {
+    const safe = form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}])${safe}([^\\p{L}\\p{N}]|$)`, 'giu');
+    hits += (haystack.match(re) || []).length;
+  }
+  return hits;
+}
+
+/* How many mentions a tag needs before it is worth suggesting.
+ *
+ * One passing mention is not evidence. A Hebrew note that happened to contain
+ * the word "AI" once came back tagged `ai` and nothing else — technically
+ * present, and wrong about what the note was. The shorter the tag the weaker a
+ * single hit is, because short words turn up by accident; `satipatthana`
+ * appearing once says what a piece is about, `ai` appearing once does not.
+ *
+ * A tag in the title always counts: that is a decision, not an accident.
+ */
+function hitsNeeded(name) {
+  if (name.length <= 4) return 3;
+  if (name.length <= 7) return 2;
+  return 1;
+}
+
+/* Two tags that come from what a thing IS, not from any word inside it.
+ *
+ * Her 215 tags contain **no Hebrew at all**, so a note written in Hebrew can
+ * only ever match a Latin word that happens to appear in it — which is exactly
+ * how one stray "AI" became the only tag on a Hebrew note. These two are the
+ * honest answer, and both are already hers: `own-writing` is on 50 of her
+ * notes, `hebrew` on 2.
+ */
+function contextTags(title, body, { own }) {
+  const has = (name) => state.tags.some((t) => t.name === name);
+  const text = `${title} ${body || ''}`;
+  const hebrew = (text.match(/[\u0590-\u05FF]/g) || []).length;
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+
+  const out = [];
+  if (own && has('own-writing')) out.push('own-writing');
+  if (hebrew > latin && has('hebrew')) out.push('hebrew');
+  return out;
+}
+
+function suggestTags(title, body, opts = {}) {
+  // The title counts twice: what a piece is called says more about it than any
+  // one mention in the middle of it.
+  const hay = `${title} ${title} ${String(body || '').slice(0, 20000)}`;
+  if (!hay.trim()) return [];
+
+  const inTitle = (name) => tagMatches(name, String(title || '')) > 0;
+
+  const scored = [];
+  for (const { name } of state.tags) {
+    if (name.length < 2 || name === 'claude-written') continue;
+    const hits = tagMatches(name, hay);
+    if (!hits) continue;
+    if (!inTitle(name) && hits < hitsNeeded(name)) continue;
+    scored.push({ name, hits });
+  }
+
+  // Most mentions first, and a longer tag wins a tie: `thai-forest` says more
+  // than `forest`.
+  scored.sort((a, b) => b.hits - a.hits || b.name.length - a.name.length);
+  return [...new Set([...contextTags(title, body, opts), ...scored.map((t) => t.name)])]
+    .slice(0, 4);
+}
+
+/* Put them in the field — but only if she has not typed her own. */
+function offerTags(title, body, opts = {}) {
+  if ($('tags').value.trim()) return;
+  const found = suggestTags(title, body, opts);
+  if (!found.length) return;
+  $('tags').value = `${found.join(', ')}, `;
+  renderTagHints();
+}
+
 function renderTagHints() {
   const box = $('tagHints');
   if (!box) return;
@@ -1082,6 +1338,11 @@ function wire() {
   $('fetchBtn').addEventListener('click', fetchUrl);
   $('saveBtn').addEventListener('click', save);
   $('tags').addEventListener('input', renderTagHints);
+  // A thought has no "read it" step, so its suggestions come when she stops
+  // writing it.
+  $('noteBody').addEventListener('blur', () => {
+    offerTags($('noteTitle').value.trim(), $('noteBody').value.trim(), { own: true });
+  });
 
   // --- highlighting. The selection is the browser's; this is only the offer.
   $('hlAdd').addEventListener('click', () => keepSelection(false));
@@ -1120,7 +1381,7 @@ function wire() {
   }
   for (const tab of document.querySelectorAll('.tab')) {
     tab.addEventListener('click', () => {
-      state.status = tab.dataset.status;
+      state.view = tab.dataset.view;
       for (const t of document.querySelectorAll('.tab')) t.classList.toggle('is-on', t === tab);
       renderList();
     });
@@ -1167,12 +1428,18 @@ function wire() {
     say($('whyState'), 'Saved.');
   }, 600));
 
-  $('statusPick').addEventListener('change', async (e) => {
+  /* Archiving is putting something away, which is a real decision. The rest of
+   * what the old dropdown offered — inbox, kept — was filing, and filing is the
+   * one thing this app does not ask for. Restoring returns an item to plain
+   * "not archived"; nothing tells those two apart any more. */
+  $('archiveBtn').addEventListener('click', async (e) => {
     if (!state.open) return;
-    const status = e.target.value;
+    const status = state.open.status === 'archived' ? 'inbox' : 'archived';
     await db.from('items').update({ status, updated_at: new Date().toISOString() })
       .eq('id', state.open.id);
     state.open.status = status;
+    e.target.textContent = status === 'archived' ? 'Restore' : 'Archive';
+    await loadItems();
   });
 
   $('addNote').addEventListener('click', async () => {

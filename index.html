@@ -38,13 +38,17 @@
   </header>
 
   <nav class="filters" id="filters">
-    <button class="tab is-on" data-status="inbox" type="button">Inbox <span class="n" data-count="inbox"></span></button>
-    <button class="tab" data-status="kept" type="button">Kept <span class="n" data-count="kept"></span></button>
-    <button class="tab" data-status="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
-    <button class="tab" data-status="all" type="button">Everything <span class="n" data-count="all"></span></button>
+    <button class="tab is-on" data-view="timeline" type="button">Time line <span class="n" data-count="mine"></span></button>
+    <button class="tab" data-view="cards" type="button">Cards</button>
+    <button class="tab" data-view="wiki" type="button">WIKI AI <span class="n" data-count="wiki"></span></button>
+    <button class="tab" data-view="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
     <button id="tagFilter" class="tagFilter" type="button" hidden></button>
     <button id="tagRename" class="quiet small" type="button" hidden>Rename…</button>
   </nav>
+
+  <!-- The months that have something in them, for jumping down a long stream.
+       Only ever shown on the time line. -->
+  <nav id="tlJump" class="tlJump" hidden></nav>
 
   <!-- ---------------------------------------------------------------- add -->
   <section id="addPanel" class="panel" hidden>
@@ -117,11 +121,7 @@
     <div class="readerBar">
       <button class="quiet" id="backBtn" type="button">&larr; Back</button>
       <span class="spacer"></span>
-      <select id="statusPick" title="Status">
-        <option value="inbox">Inbox</option>
-        <option value="kept">Kept</option>
-        <option value="archived">Archived</option>
-      </select>
+      <button class="quiet" id="archiveBtn" type="button">Archive</button>
       <button class="quiet danger" id="deleteBtn" type="button">Delete</button>
     </div>
 
