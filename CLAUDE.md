@@ -492,6 +492,43 @@ paragraph.
 Checked by drawing her three real rows in a throwaway page against the live
 `style.css`, not by reasoning about it.
 
+## Editing an item after it is saved (2026-12-15)
+
+**Edit** in the reader's top bar turns the title into a field and the text into
+a textarea. Her words: *"option to edit a note after it's saved, from the full
+note view."*
+
+- **What is edited is the stored markdown, not the rendered copy.** A note
+  written as a list comes back as a list; nothing is lost in a round trip
+  through HTML.
+- **Save and Cancel, not save-as-you-type.** The `why` autosaves because it is
+  three lines and losing it would be the worst small failure here. A body is
+  the whole note, and a stray keystroke in a long snapshot should be something
+  she can walk away from — so Cancel is the undo, and leaving with unsaved
+  words asks first.
+- **Highlights survive it.** They are anchored to their quote, so a mark whose
+  sentence is still there is found and re-drawn after a save. One whose text
+  she removed stops drawing, which is how an orphaned highlight has always
+  behaved.
+- **An original with no text of its own has no Edit** (`canEdit`): a PDF or an
+  image shows the file where the text would go, and writing into `body` would
+  quietly replace it on screen.
+- ⌘/Ctrl+Enter saves, Escape cancels; the connections and later thoughts are
+  hidden while editing so Save is not a screen away.
+
+**Later thoughts moved below the text, same day.** She asked whether the
+highlight tooltip had made the box redundant. It has not — a highlight's note
+is tied to a passage, and coming back to a whole piece a month on has no
+passage to select — but it was in the wrong place: an empty form stood above
+the first word of every item. Now it sits under the text, the heading appears
+only when there are some, and the field opens from **+ Add a thought**. If it
+turns out she has written almost none of them, removing it is still the right
+call; that is a count to take before deleting a feature.
+
+**Not verified against the database.** The toggles, layout and shortcuts were
+driven in a browser; the `update` itself needs her signed-in session, so the
+first real save is hers to try.
+
 ## Tags suggested from her own vocabulary (2026-12-15)
 
 When a page is read, or a thought written, the strong matches against her 215

@@ -687,6 +687,7 @@ async function openItem(id) {
   showWhy(item.why);
   say($('whyState'), '');
   $('archiveBtn').textContent = item.status === 'archived' ? 'Restore' : 'Archive';
+  stopEdit();                                  // a reader opens reading
 
   if (item.body) {
     $('rdBody').innerHTML = renderMarkdown(item.body);
@@ -710,6 +711,91 @@ async function openItem(id) {
   $('addPanel').hidden = true;
   document.querySelector('.filters').hidden = true;
   window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------- editing it
+ * A saved item can be rewritten from its full view: the title and the text.
+ *
+ * What is edited is the **markdown that was stored**, not the rendered copy —
+ * so a note written as a list is still a list when she comes back to it, and
+ * nothing is lost in a round trip through HTML.
+ *
+ * Unlike the `why`, this is not saved as it is typed. The why is three lines
+ * and losing it would be the worst small failure here; a body is the whole
+ * note, and an accidental keystroke in a 1,500-word snapshot should be
+ * something she can walk away from. So: Save, Cancel, and a question if she
+ * leaves with words that were never saved.
+ *
+ * Highlights are anchored to their quote, not to a position, so a mark whose
+ * sentence survives the edit is found again and re-drawn. One whose text she
+ * removed stops drawing; the row and its note stay, which is how an orphaned
+ * highlight has always behaved here.
+ */
+function editing() {
+  return !$('rdEdit').hidden;
+}
+
+function dirty() {
+  if (!editing() || !state.open) return false;
+  return $('rdTitleEdit').value !== (state.open.title || '')
+    || $('rdBodyEdit').value !== (state.open.body || '');
+}
+
+function startEdit() {
+  if (!state.open) return;
+  hideTip();
+  $('rdTitleEdit').value = state.open.title || '';
+  $('rdBodyEdit').value = state.open.body || '';
+  $('rdTitle').hidden = true;
+  $('rdTitleEdit').hidden = false;
+  $('rdBody').hidden = true;
+  $('rdEdit').hidden = false;
+  $('editBtn').hidden = true;
+  $('reader').classList.add('editing');
+  say($('editState'), '');
+  $('rdBodyEdit').focus();
+}
+
+function stopEdit() {
+  $('rdTitle').hidden = false;
+  $('rdTitleEdit').hidden = true;
+  $('rdBody').hidden = false;
+  $('rdEdit').hidden = true;
+  $('editBtn').hidden = !canEdit(state.open);
+  $('reader').classList.remove('editing');
+  say($('editState'), '');
+}
+
+/* An original with no text of its own — a PDF or an image — is not editable
+ * yet: the reader shows the file where the text would go, and writing into
+ * `body` would quietly replace it on screen. Everything that has words, has
+ * Edit. */
+function canEdit(item) {
+  return Boolean(item) && (Boolean(item.body) || !item.storage_path);
+}
+
+async function saveEdit() {
+  if (!state.open) return;
+  const title = $('rdTitleEdit').value.trim();
+  const body = $('rdBodyEdit').value;
+  say($('editState'), 'Saving…');
+
+  const { error } = await db.from('items')
+    .update({ title, body, updated_at: new Date().toISOString() })
+    .eq('id', state.open.id);
+  if (error) { say($('editState'), 'Not saved. Check the connection.', true); return; }
+
+  state.open.title = title;
+  state.open.body = body;
+  // The list holds its own copy of the row; keep it in step so Back does not
+  // show the old title, and so the time line's excerpt is the new text.
+  const row = state.items.find((it) => it.id === state.open.id);
+  if (row) { row.title = title; row.body = body; }
+
+  $('rdTitle').textContent = title || 'Untitled';
+  $('rdBody').innerHTML = renderMarkdown(body);
+  stopEdit();
+  await renderHighlights();
 }
 
 /* The why, shown rather than parked in a form field.
@@ -805,6 +891,7 @@ async function renderLinks() {
 
 function closeReader() {
   hideTip();
+  stopEdit();
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
@@ -812,11 +899,25 @@ function closeReader() {
   renderList();
 }
 
+/* A thought about the whole item, written later.
+ *
+ * It moved below the text, and went quiet when there is nothing in it: it used
+ * to open every item with an empty form above the first word, which is the
+ * wrong way round — a later thought is had *after* reading. Her question was
+ * whether the highlight tooltip had replaced it. It has not: a highlight's
+ * note is tied to a passage, and coming back to a whole piece a month on has
+ * no passage to select.
+ */
 async function renderNotes() {
   const { data } = await db.from('notes').select('*')
     .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
-  $('rdNotes').innerHTML = (data || []).map((n) => `
+  const rows = data || [];
+  $('rdNotes').innerHTML = rows.map((n) => `
     <li dir="auto">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+  $('rdNotesHead').hidden = rows.length === 0;
+  $('noteRow').hidden = true;
+  $('noteOpen').hidden = false;
+  $('noteOpen').textContent = rows.length ? '+ Add another' : '+ Add a thought';
 }
 
 // ------------------------------------------------------------- highlighting
@@ -1412,7 +1513,27 @@ function wire() {
     state.tag = null; state.query = ''; $('search').value = '';
     closeReader(); loadItems();
   });
-  $('backBtn').addEventListener('click', closeReader);
+  $('backBtn').addEventListener('click', () => {
+    if (dirty() && !confirm('Leave without saving the changes?')) return;
+    closeReader();
+  });
+
+  $('editBtn').addEventListener('click', startEdit);
+  $('editSave').addEventListener('click', saveEdit);
+  $('editCancel').addEventListener('click', () => {
+    if (dirty() && !confirm('Throw away the changes?')) return;
+    stopEdit();
+  });
+
+  // ⌘/Ctrl+Enter saves, Escape leaves — the two shortcuts a text field is
+  // expected to honour, so she never has to reach for the mouse mid-sentence.
+  $('rdBodyEdit').addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+    if (e.key === 'Escape') { e.preventDefault(); $('editCancel').click(); }
+  });
+  $('rdTitleEdit').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('rdBodyEdit').focus(); }
+  });
   $('fetchBtn').addEventListener('click', fetchUrl);
   $('saveBtn').addEventListener('click', save);
   $('tags').addEventListener('input', renderTagHints);
@@ -1518,6 +1639,12 @@ function wire() {
     state.open.status = status;
     e.target.textContent = status === 'archived' ? 'Restore' : 'Archive';
     await loadItems();
+  });
+
+  $('noteOpen').addEventListener('click', () => {
+    $('noteRow').hidden = false;
+    $('noteOpen').hidden = true;
+    $('newNote').focus();
   });
 
   $('addNote').addEventListener('click', async () => {
