@@ -133,6 +133,37 @@ function autolink(text) {
     (m, before, url) => `${before}[${linkLabel(url)}](${url})`);
 }
 
+/* Which way a block of her writing runs.
+ *
+ * It has to be worked out and written down, not left to dir="auto": the lines
+ * inside are isolated with <bdi>, and an isolate is invisible to the browser's
+ * own guess, so a Hebrew poem would quietly come out aligned left. Decided per
+ * block, so a Hebrew stanza and an English one each sit on their own side.
+ */
+const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+
+function baseDir(text) {
+  const first = String(text || '').match(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|[A-Za-z]/);
+  return first && RTL_CHAR.test(first[0]) ? 'rtl' : 'ltr';
+}
+
+/* Each line, on its own side.
+ *
+ * Her writing puts Hebrew and English in one piece, and a line belongs to the
+ * language it is in: a Hebrew line reads from the right, an English line from
+ * the left, whichever block they share. So a line is its own element with its
+ * own direction, rather than a run inside someone else's paragraph.
+ *
+ * `render` is how a line's text becomes HTML — markdown or already escaped —
+ * and it is passed in because both renderers want this and neither should
+ * know about the other.
+ */
+function lineSpans(lines, render = (l) => l) {
+  return lines
+    .map((line) => `<span class="ln" dir="${baseDir(line)}">${render(line) || '&nbsp;'}</span>`)
+    .join('');
+}
+
 function inline(text) {
   return autolink(text)
     .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,
@@ -153,8 +184,26 @@ function renderMarkdown(source) {
   const out = [];
   let i = 0;
 
+  /* A line break she typed is a line break she meant.
+   *
+   * Standard markdown folds single newlines into one run — correct for a
+   * document, wrong for a library of her own writing, where the first thing
+   * she edited was a poem and it came back as a paragraph.
+   *
+   * Each line is also isolated with <bdi>. Her poem is Hebrew and English
+   * together, and in one joined run the browser reorders the ends of mixed
+   * lines: a Hebrew line ending in an English word puts that word somewhere
+   * she did not write it, which reads as the word having gone missing. <bdi>
+   * gives every line its own direction, worked out from its own text.
+   */
   const flushParagraph = (buffer) => {
-    if (buffer.length) out.push(`<p>${inline(buffer.join(' '))}</p>`);
+    if (buffer.length) {
+      // The direction is written down rather than left to dir="auto" on the
+      // container: that guess cannot see inside the lines' own direction, so a
+      // Hebrew paragraph would come out aligned left. Hebrew never aligns left.
+      const html = buffer.length > 1 ? lineSpans(buffer, inline) : inline(buffer[0]);
+      out.push(`<p dir="${baseDir(buffer.join(' '))}">${html}</p>`);
+    }
     buffer.length = 0;
   };
   const buffer = [];
@@ -295,6 +344,38 @@ function excerpt(body, budget = OPENING) {
 
   const text = kept.join('\n').replace(/\s+$/, '');
   return text && cut ? `${text}…` : text;
+}
+
+/* ----------------------------------------------- her own writing, as typed
+ * A note she wrote is not a document format. She typed a poem, and markdown
+ * folded its lines into a paragraph and read its punctuation as syntax — her
+ * answer was "no markdown". So what she writes is shown exactly as written:
+ * every line break kept, every character a character.
+ *
+ * Two things are still rendered, because their text *is* markdown and showing
+ * it raw would be worse than showing it formatted:
+ *   - a saved web page, whose body the extractor wrote as markdown;
+ *   - an imported vault note (it carries a `file_path`), written as markdown
+ *     before this app existed.
+ * Everything she types here, from now on, is plain.
+ *
+ * <bdi> per line, as above: her writing is Hebrew and English together, and
+ * each line has to work out its own direction or the browser moves words to
+ * the wrong end of a line.
+ */
+function isPlainNote(item) {
+  return Boolean(item) && item.kind === 'note' && !item.file_path;
+}
+
+function renderPlain(source) {
+  return esc(source || '')
+    .split(/\n{2,}/)                                  // a blank line, a new block
+    .map((block) => `<p dir="${baseDir(block)}">${lineSpans(block.split('\n'))}</p>`)
+    .join('\n');
+}
+
+function renderBody(item) {
+  return isPlainNote(item) ? renderPlain(item.body) : renderMarkdown(item.body);
 }
 
 // Blockquote contents are re-rendered, so the one level of escaping already
@@ -515,7 +596,7 @@ async function expandRow(item, row, box) {
   box.dataset.filled = '1';
   box.innerHTML = `
     ${item.why ? `<p class="tlWhy" dir="auto">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
-    ${opening ? `<div class="tlText" dir="auto">${renderMarkdown(opening)}</div>` : ''}
+    ${opening ? `<div class="tlText" dir="auto">${isPlainNote(item) ? renderPlain(opening) : renderMarkdown(opening)}</div>` : ''}
     ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
     <button class="quiet tlOpen" type="button">Open</button>`;
 
@@ -690,7 +771,7 @@ async function openItem(id) {
   stopEdit();                                  // a reader opens reading
 
   if (item.body) {
-    $('rdBody').innerHTML = renderMarkdown(item.body);
+    $('rdBody').innerHTML = renderBody(item);
   } else if (item.storage_path) {
     const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
     const url = data?.signedUrl;
@@ -793,7 +874,7 @@ async function saveEdit() {
   if (row) { row.title = title; row.body = body; }
 
   $('rdTitle').textContent = title || 'Untitled';
-  $('rdBody').innerHTML = renderMarkdown(body);
+  $('rdBody').innerHTML = renderBody(state.open);
   stopEdit();
   await renderHighlights();
 }

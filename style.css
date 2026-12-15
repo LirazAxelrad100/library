@@ -288,6 +288,9 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .body h1 { font-size: 24px; } .body h2 { font-size: 21px; } .body h3 { font-size: 18px; }
 .body img { max-width: 100%; height: auto; border-radius: 8px; margin: 1em 0; }
 .body a { color: var(--accent); }
+/* A line of her own writing: its own block, its own side. A poem that goes
+   Hebrew, Hebrew, English keeps each line where that language belongs. */
+.ln { display: block; }
 .body blockquote {
   margin: 1.2em 0; padding-inline-start: 16px;
   border-inline-start: 3px solid var(--line); color: var(--ink-soft); font-style: italic;

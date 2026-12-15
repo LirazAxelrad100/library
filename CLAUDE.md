@@ -547,6 +547,33 @@ call; that is a count to take before deleting a feature.
 driven in a browser; the `update` itself needs her signed-in session, so the
 first real save is hers to try.
 
+## Her own writing is plain text, not markdown (2026-12-15)
+
+The first thing she edited was a poem, and it came back wrong: the lines folded
+into one paragraph, and a word looked like it had gone missing. Her answer was
+**"no markdown"**.
+
+- **What she types is what she sees.** A note she wrote here (`kind` is `note`
+  and it carries no `file_path`) is rendered line for line, every character a
+  character. `renderPlain`, chosen by `isPlainNote` in `renderBody`.
+- **Two things are still rendered as markdown**, because their text *is*
+  markdown and showing it raw would be worse: a saved web page, whose body the
+  extractor wrote; and an imported vault note, which carries a `file_path`.
+- **The missing word was bidi, not a lost line.** Her poem is Hebrew and
+  English together. Folded into one run, the browser moves an English word to
+  the far end of a Hebrew line — it is on screen, in the wrong place, which
+  reads as gone. Each line is now isolated in `<bdi>`.
+- **Every line is aligned by its own language.** `lineSpans()` makes each line
+  its own block with its own `dir`, so a Hebrew line sits right and an English
+  line sits left *inside the same stanza* — her writing mixes them line by
+  line, and a line belongs to the language it is in. The block keeps a `dir`
+  too (`baseDir()`), because `dir="auto"` cannot work out a direction it is not
+  allowed to see inside. **Hebrew is never aligned left.**
+- **Markdown itself still keeps the line breaks** (`flushParagraph` joins with
+  `<br>`, each line in a `<bdi>`), so a snapshot does not lose its shape either.
+  Checked first that the vault's notes are not hard-wrapped, which is what
+  would have made that change ragged across the 232 imported items.
+
 ## Tags suggested from her own vocabulary (2026-12-15)
 
 When a page is read, or a thought written, the strong matches against her 215
