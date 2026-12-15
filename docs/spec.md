@@ -153,9 +153,10 @@ would simply be repointed at the library. That assumption no longer holds: the
 vault's clip-then-write-a-page method is being replaced, and both will not be
 supported. What the new saving process should be is hers to decide first.
 
-**Phase 3 — reading and highlighting.** A clean reader view for articles and PDFs.
-Select text, highlight it, attach a note to the highlight. A page listing every
-highlight I have ever made, across everything.
+**Phase 3 — reading and highlighting.** *Built 2026-12-15, except the last
+sentence.* Select text, highlight it, attach a note to the highlight. The page
+listing every highlight across everything is still to come — the right shape for
+it depends on what twenty of them look like.
 
 **Phase 4 — the clipper, stripped and repointed.**
 Keep: `extract.js` + `to-markdown.js` (527 lines) — pulling a clean article out of

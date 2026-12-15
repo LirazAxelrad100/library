@@ -82,6 +82,33 @@ create table if not exists notes (
 create index if not exists notes_item on notes (item_id, created_at);
 
 -- ---------------------------------------------------------------------------
+-- highlights — the parts of an item that mattered
+-- ---------------------------------------------------------------------------
+-- A highlight stores the WORDS, never a position. Character offsets break the
+-- moment a page is re-extracted or a typo is fixed, and re-extraction is
+-- expected; the quote itself never breaks. `prefix` and `suffix` are the ~40
+-- characters either side, which is what tells two copies of the same sentence
+-- apart. If the text is gone entirely the highlight simply stops drawing — the
+-- row, and its note, are still here.
+--
+-- `note` is the point of the whole feature. The mark says "this mattered"; the
+-- note says why, and that is what phase 5's AI reads when it proposes a
+-- connection. A yellow mark alone is a keyword match waiting to happen.
+create table if not exists highlights (
+  id         text primary key,
+  user_id    uuid not null default auth.uid()
+             references auth.users(id) on delete cascade,
+  item_id    text not null references items(id) on delete cascade,
+  quote      text not null,
+  prefix     text not null default '',
+  suffix     text not null default '',
+  note       text not null default '',
+  created_at timestamptz not null default now(),
+  deleted    boolean not null default false
+);
+create index if not exists highlights_item on highlights (item_id, created_at);
+
+-- ---------------------------------------------------------------------------
 -- tags — light labels, never required
 -- ---------------------------------------------------------------------------
 -- Built, but built small. Two attempts at organising by hand (the Obsidian vault
@@ -134,13 +161,20 @@ alter table notes     enable row level security;
 alter table tags      enable row level security;
 alter table item_tags enable row level security;
 alter table links     enable row level security;
+alter table highlights enable row level security;
 
+drop policy if exists "own items" on items;
 create policy "own items"     on items     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own notes" on notes;
 create policy "own notes"     on notes     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own tags" on tags;
 create policy "own tags"      on tags      for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists "own item_tags" on item_tags;
 create policy "own item_tags" on item_tags for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own links" on links;
 create policy "own links"     on links     for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists "own highlights" on highlights;
+create policy "own highlights" on highlights for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- With "automatically expose new tables" off, the API role needs explicit access
 -- on top of the RLS policies above. authenticated only, never anon — a signed-out
@@ -200,11 +234,12 @@ create policy "own files delete" on storage.objects for delete to authenticated
 -- ---------------------------------------------------------------------------
 -- This runs last so the result pane shows what was actually created, instead of
 -- "Success. No rows returned" — which looks the same whether everything ran or
--- nothing did. Expect six rows: entries (the diary's) plus the five new ones.
+-- nothing did. Expect seven rows: entries (the diary's) plus the six here.
 select
   table_name,
   has_table_privilege('authenticated', 'public.' || table_name, 'SELECT') as api_can_read
 from information_schema.tables
 where table_schema = 'public'
-  and table_name in ('entries', 'items', 'notes', 'tags', 'item_tags', 'links')
+  and table_name in ('entries', 'items', 'notes', 'tags', 'item_tags', 'links',
+                     'highlights')
 order by table_name;

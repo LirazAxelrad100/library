@@ -330,6 +330,47 @@ each exercised in a browser and screenshotted.
   prose back. Save-as-you-type is untouched. An empty `why` is still shown as a
   field, because there is nothing to read and a click would only be in the way.
 
+## Phase 3 — highlighting (built 2026-12-15)
+
+Select text in the reader, as anywhere else, and a small tooltip offers
+**Highlight**. Clicking an existing mark offers **Note** and **Remove**. That is
+the whole interface, at her word: *"i want to be able to select a section, like
+normal, nothing to develop, BUT once it is selected see a small tooltip with the
+option to highlight."* Nothing reimplements selecting.
+
+**A highlight stores the words, never a position.** `quote`, plus ~40 characters
+either side as `prefix`/`suffix`. Offsets break when a page is re-extracted; the
+quote does not. When the same sentence appears twice, the context either side
+decides which one was meant — tested, and it picks correctly. If the text is
+gone the mark simply does not draw; the row and its note stay.
+
+**The quote is cut from the body's own text, not from `selection.toString()`.**
+This one is not obvious and cost a rewrite: across a paragraph break the browser
+reports `"a habit.\n\nThe mind"` while the document holds `"a habit.\nThe
+mind"`. Storing what the selection said would have written down a quote that
+could never be found again. Both come from the same text now.
+
+**Both options sit on one tooltip, and a note is shown where it was made.**
+Two changes she asked for after using it: **Highlight** and **Highlight +
+note** are offered together on the selection rather than in two visits, because
+the reason is strongest at the moment of selecting — the same argument as the
+`why` field. And clicking a mark that carries a note shows **the note itself**,
+with Edit and Remove, instead of buttons alone. Before this the note existed
+only as a hover `title`, which a phone cannot show at all.
+
+**The note on a highlight is the point**, not decoration. The mark says *this
+mattered*; the note says *why*, and phase 5's AI reads the note. A marked
+highlight with a note is underlined as well as filled, so the two are told apart
+at a glance.
+
+**One mark per text node.** A selection can run across paragraphs and
+`surroundContents` refuses a range that half-contains an element, so each text
+node in the range is wrapped separately and they share a `data-id`. Wrapped from
+the end backwards, because splitting a node moves everything after it.
+
+Not built yet, and deliberately: a page listing every highlight across
+everything. The right shape for it depends on what twenty of them look like.
+
 ## Gotchas that have already cost time
 
 **PostgREST returns 1,000 rows at most unless you ask for a count.** A plain
@@ -349,6 +390,11 @@ GitHub directly and is the check to use.
 **zsh globs an unquoted `?` in a URL.** Quote any URL passed to a shell command.
 
 ## Running SQL in Supabase — read this before the next schema change
+
+**Every policy now has a `drop policy if exists` before it.** Four did not, so
+the file's own claim to be safe to re-run was false — a second run would have
+stopped at *policy already exists*. Fixed 2026-12-15. It does mean the dialog
+below appears for the whole file.
 
 **Supabase shows a confirmation dialog for anything it reads as destructive**
 ("Potential issue detected"), and the script does **not** run until you click

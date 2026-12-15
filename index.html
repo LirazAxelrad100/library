@@ -153,6 +153,16 @@
     <div id="rdBody" class="body" dir="auto"></div>
   </article>
 
+  <!-- The tooltip that appears over a selection. Selecting is the browser's
+       own; this only offers to keep what was selected. -->
+  <div id="hlTip" class="hlTip" hidden>
+    <p id="hlText" class="hlText" dir="auto" hidden></p>
+    <button id="hlAdd" type="button">Highlight</button>
+    <button id="hlAddNote" type="button">Highlight + note</button>
+    <button id="hlNote" type="button" hidden>Note</button>
+    <button id="hlDrop" class="quiet danger" type="button" hidden>Remove</button>
+  </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

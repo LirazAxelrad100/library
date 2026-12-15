@@ -26,6 +26,8 @@ const state = {
   open: null,        // the item being read, if any
   pending: null,     // what the add panel has prepared but not saved
   tag: null,         // the one tag being filtered on, if any
+  highlights: [],    // the open item's highlights, as drawn
+  mark: null,        // the highlight she just clicked, if any
 };
 
 const KIND_LABEL = {
@@ -465,7 +467,7 @@ async function openItem(id) {
       + 'Reading PDFs and images comes in a later phase.</p>';
   }
 
-  await Promise.all([renderNotes(), renderLinks()]);
+  await Promise.all([renderNotes(), renderLinks(), renderHighlights()]);
   $('reader').hidden = false;
   $('list').hidden = true;
   $('empty').hidden = true;
@@ -566,6 +568,7 @@ async function renderLinks() {
 }
 
 function closeReader() {
+  hideTip();
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
@@ -578,6 +581,255 @@ async function renderNotes() {
     .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
   $('rdNotes').innerHTML = (data || []).map((n) => `
     <li dir="auto">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+}
+
+// ------------------------------------------------------------- highlighting
+/* Select text in the reader and a small tooltip offers to keep it.
+ *
+ * Selecting is the browser's own — nothing here reimplements it, which is the
+ * whole point: it behaves like selecting text anywhere else, on a phone
+ * included. All this adds is the offer.
+ *
+ * A highlight stores the WORDS, never a position: the quote, plus ~40
+ * characters either side. Offsets break the moment a page is re-extracted or a
+ * typo is fixed; the quote does not, and the context either side is what tells
+ * two copies of the same sentence apart. If the text is gone the highlight
+ * simply does not draw — it is still a row, and still carries its note.
+ */
+const CONTEXT = 40;
+
+/* The body as one run of plain text, with a note of where each text node
+ * starts in it. This is the map between what she selected on screen and what
+ * is written down. */
+function bodyText() {
+  const walker = document.createTreeWalker($('rdBody'), NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let text = '';
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    nodes.push({ node: n, at: text.length, len: n.nodeValue.length });
+    text += n.nodeValue;
+  }
+  return { text, nodes };
+}
+
+function offsetIn(map, node, offset) {
+  const found = map.nodes.find((n) => n.node === node);
+  return found ? found.at + offset : -1;
+}
+
+/* Back the other way: a place in the plain text → a place in the document. */
+function pointAt(map, at, atEnd) {
+  for (const n of map.nodes) {
+    const stop = n.at + n.len;
+    if (atEnd ? (at > n.at && at <= stop) : (at >= n.at && at < stop)) {
+      return { node: n.node, offset: at - n.at };
+    }
+  }
+  const last = map.nodes[map.nodes.length - 1];
+  return last ? { node: last.node, offset: last.len } : null;
+}
+
+/* The selection, if there is one and it is inside the body. */
+function selectionInBody() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  if (!$('rdBody').contains(range.commonAncestorContainer)) return null;
+  const quote = sel.toString().trim();
+  if (quote.length < 2) return null;
+  return { range, quote };
+}
+
+/* What a note is for, asked the same way wherever it is asked. */
+const NOTE_ASK = 'What does this one say to you?\n\n'
+  + 'This is what the AI reads when it looks for connections — the mark says '
+  + 'it mattered, the note says why.';
+
+/* The tooltip in its three states: offering to highlight what is selected;
+ * what can be done to a mark that has no note; and — for a mark that has one —
+ * the note itself, which is the reason it was written. A hover title cannot be
+ * read on a phone, so clicking is what shows it. */
+function showTip(rect, { adding, note }) {
+  const tip = $('hlTip');
+  const text = $('hlText');
+  $('hlAdd').hidden = !adding;
+  $('hlAddNote').hidden = !adding;
+  $('hlNote').hidden = adding;
+  $('hlDrop').hidden = adding;
+  text.hidden = adding || !note;
+  text.textContent = note || '';
+  $('hlNote').textContent = note ? 'Edit' : 'Note';
+  tip.hidden = false;
+  const left = window.scrollX + rect.left + (rect.width / 2) - (tip.offsetWidth / 2);
+  const above = window.scrollY + rect.top - tip.offsetHeight - 8;
+  tip.style.left = `${Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8))}px`;
+  // Above the selection, unless that is off the top of the page.
+  tip.style.top = `${above < window.scrollY ? window.scrollY + rect.bottom + 8 : above}px`;
+}
+
+function hideTip() {
+  $('hlTip').hidden = true;
+  state.mark = null;
+}
+
+/* Where the quote sits now. The same sentence can appear twice, so when there
+ * is more than one candidate the words either side decide. */
+function findQuote(text, row) {
+  const hits = [];
+  for (let i = text.indexOf(row.quote); i !== -1; i = text.indexOf(row.quote, i + 1)) hits.push(i);
+  if (hits.length < 2) return hits.length ? hits[0] : -1;
+
+  const tailMatch = (a, b) => {
+    let n = 0;
+    while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n += 1;
+    return n;
+  };
+  const headMatch = (a, b) => {
+    let n = 0;
+    while (n < a.length && n < b.length && a[n] === b[n]) n += 1;
+    return n;
+  };
+
+  let best = hits[0];
+  let score = -1;
+  for (const at of hits) {
+    const before = text.slice(Math.max(0, at - CONTEXT), at);
+    const after = text.slice(at + row.quote.length, at + row.quote.length + CONTEXT);
+    const here = tailMatch(before, row.prefix) + headMatch(after, row.suffix);
+    if (here > score) { score = here; best = at; }
+  }
+  return best;
+}
+
+/* Wrap a stretch of the body in <mark>, one text node at a time.
+ *
+ * A selection can run across paragraphs, and surroundContents refuses a range
+ * that half-contains an element — so each text node in the range is wrapped
+ * separately and they share an id. Wrapped from the end backwards, because
+ * splitting a node moves everything after it. */
+function paint(map, from, to, row) {
+  const start = pointAt(map, from, false);
+  const end = pointAt(map, to, true);
+  if (!start || !end) return;
+  const span = document.createRange();
+  span.setStart(start.node, start.offset);
+  span.setEnd(end.node, end.offset);
+
+  const pieces = [];
+  for (const n of map.nodes) {
+    if (!span.intersectsNode(n.node)) continue;
+    const a = n.node === span.startContainer ? span.startOffset : 0;
+    const b = n.node === span.endContainer ? span.endOffset : n.len;
+    if (b > a) pieces.push({ node: n.node, a, b });
+  }
+
+  for (const piece of pieces.reverse()) {
+    const r = document.createRange();
+    r.setStart(piece.node, piece.a);
+    r.setEnd(piece.node, piece.b);
+    const mark = document.createElement('mark');
+    mark.className = row.note ? 'hl hasNote' : 'hl';
+    mark.dataset.id = row.id;
+    if (row.note) mark.title = row.note;
+    try { r.surroundContents(mark); } catch { /* an awkward range: leave it unmarked */ }
+  }
+}
+
+async function renderHighlights() {
+  if (!state.open) return;
+  const { data, error } = await db.from('highlights').select('*')
+    .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
+  // The table may not exist yet. The reader is still a reader without it.
+  if (error) { state.highlights = []; return; }
+  state.highlights = data || [];
+  for (const row of state.highlights) {
+    const map = bodyText();                 // re-read: each mark changes the nodes
+    const at = findQuote(map.text, row);
+    if (at < 0) continue;                   // the text moved or changed; the row stays
+    paint(map, at, at + row.quote.length, row);
+  }
+}
+
+/* What to write down for the current selection.
+ *
+ * The quote is cut from the body's own text, not from what the selection says
+ * it is. The two differ across a paragraph break — the browser reports a blank
+ * line, the document holds whatever whitespace the markup put there — and a
+ * quote that does not appear in the text it came from can never be found
+ * again. Taking it from the same text that will later be searched means a
+ * highlight always finds its way home.
+ */
+function quoteForSelection(picked, map) {
+  let from = offsetIn(map, picked.range.startContainer, picked.range.startOffset);
+  let to = offsetIn(map, picked.range.endContainer, picked.range.endOffset);
+  if (from < 0 || to <= from) {
+    return { quote: picked.quote, prefix: '', suffix: '' };   // an odd boundary
+  }
+  // Trim the edges, so a sloppy selection does not store its own whitespace.
+  while (from < to && /\s/.test(map.text[from])) from += 1;
+  while (to > from && /\s/.test(map.text[to - 1])) to -= 1;
+
+  return {
+    quote: map.text.slice(from, to),
+    prefix: map.text.slice(Math.max(0, from - CONTEXT), from),
+    suffix: map.text.slice(to, to + CONTEXT),
+  };
+}
+
+/* Highlight what is selected, and — when she asked for it on the same
+ * tooltip — write the note then and there.
+ *
+ * The note used to be a second visit: highlight now, click the mark later. The
+ * trouble with later is that the reason is strongest at the moment of
+ * selecting, which is the whole argument for the `why` field as well. So both
+ * are offered at once, and neither is required.
+ */
+async function keepSelection(askNote) {
+  const picked = selectionInBody();
+  if (!picked || !state.open) return;
+  const map = bodyText();
+
+  const row = {
+    id: crypto.randomUUID(),
+    item_id: state.open.id,
+    ...quoteForSelection(picked, map),
+  };
+
+  const { error } = await db.from('highlights').insert(row);
+  window.getSelection().removeAllRanges();
+  hideTip();
+  if (error) {
+    say($('whyState'), `Not highlighted. ${error.message}`, true);
+    return;
+  }
+
+  if (askNote) {
+    const note = prompt(NOTE_ASK, '');
+    if (note && note.trim()) await db.from('highlights').update({ note }).eq('id', row.id);
+  }
+
+  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
+  await renderHighlights();
+}
+
+async function noteOnHighlight() {
+  const row = state.mark;
+  if (!row) return;
+  const note = prompt(NOTE_ASK, row.note || '');
+  hideTip();
+  if (note === null) return;
+  await db.from('highlights').update({ note }).eq('id', row.id);
+  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
+  await renderHighlights();
+}
+
+async function dropHighlight() {
+  const row = state.mark;
+  if (!row) return;
+  hideTip();
+  await db.from('highlights').update({ deleted: true }).eq('id', row.id);
+  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
+  await renderHighlights();
 }
 
 // ----------------------------------------------------------- the add panel
@@ -830,6 +1082,36 @@ function wire() {
   $('fetchBtn').addEventListener('click', fetchUrl);
   $('saveBtn').addEventListener('click', save);
   $('tags').addEventListener('input', renderTagHints);
+
+  // --- highlighting. The selection is the browser's; this is only the offer.
+  $('hlAdd').addEventListener('click', () => keepSelection(false));
+  $('hlAddNote').addEventListener('click', () => keepSelection(true));
+  $('hlNote').addEventListener('click', noteOnHighlight);
+  $('hlDrop').addEventListener('click', dropHighlight);
+  // Pressing a button inside the tooltip must not take the selection away
+  // before the button has had its click.
+  $('hlTip').addEventListener('mousedown', (e) => e.preventDefault());
+
+  // A selection appears, changes or goes away — on a phone too, where there is
+  // no mouseup to listen for.
+  document.addEventListener('selectionchange', debounce(() => {
+    if (!state.open || state.mark) return;
+    const picked = selectionInBody();
+    if (!picked) { if (!state.mark) $('hlTip').hidden = true; return; }
+    showTip(picked.range.getBoundingClientRect(), { adding: true });
+  }, 180));
+
+  // Clicking a mark offers what can be done to it.
+  $('rdBody').addEventListener('click', (e) => {
+    const mark = e.target.closest ? e.target.closest('mark.hl') : null;
+    if (!mark) { if (!selectionInBody()) hideTip(); return; }
+    const row = state.highlights.find((h) => h.id === mark.dataset.id);
+    if (!row) return;
+    state.mark = row;
+    showTip(mark.getBoundingClientRect(), { adding: false, note: row.note });
+  });
+
+  window.addEventListener('scroll', () => { if (state.mark) hideTip(); }, { passive: true });
 
   $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchUrl(); } });
 

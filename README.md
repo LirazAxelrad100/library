@@ -54,6 +54,21 @@ Two things it left behind, on purpose:
 - **The 111 WIKI pages are tagged `claude-written`**, because they are: the
   vault's wiki layer was written by Claude from her sources, not typed by her.
 
+## Highlighting
+
+Select text in an item, the way you select text anywhere, and a small tooltip
+offers to highlight it. Click a highlight and you can add a note to it, or take
+it away.
+
+The note is the point. The mark says *this mattered*; the note says *why*, and
+that is what the AI reads when it starts proposing connections — a mark on its
+own is a keyword match waiting to happen.
+
+A highlight stores the words and the ~40 characters either side, never a
+position in the page. Positions break the moment a page is re-extracted; the
+words do not, and the context either side is what tells two copies of the same
+sentence apart.
+
 ## What is deliberately *not* here
 
 **Folders.** Not reduced — removed. Two attempts proved the point: the Obsidian
