@@ -3,15 +3,15 @@
    both come from the same variables, so there is one place to change a colour. */
 
 :root {
-  --bg:        #faf9f7;
-  --card:      #ffffff;
-  --ink:       #1c1b19;
-  --ink-soft:  #5d5a54;
-  --ink-faint: #8d8880;
-  --line:      #e4e1db;
-  --accent:    #7a5c3e;
+  --bg:        #ffffff;
+  --card:      #fafaf9;
+  --ink:       #111110;
+  --ink-soft:  #57564f;
+  --ink-faint: #8e8c84;
+  --line:      #e6e5e1;
+  --accent:    #111110;
   --accent-ink:#ffffff;
-  --mark:      #f3e6c8;
+  --mark:      #fbe7a2;
   --danger:    #9c3328;
   --radius: 10px;
   --wide: 760px;
@@ -19,14 +19,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg:        #15140f;
-    --card:      #1e1d18;
-    --ink:       #ece9e2;
-    --ink-soft:  #a8a39a;
-    --ink-faint: #76716a;
-    --line:      #302e27;
-    --accent:    #c9a173;
-    --accent-ink:#1a1813;
+    --bg:        #131312;
+    --card:      #1c1c1a;
+    --ink:       #ecebe8;
+    --ink-soft:  #a5a39d;
+    --ink-faint: #76746e;
+    --line:      #2d2d2a;
+    --accent:    #ecebe8;
+    --accent-ink:#131312;
     --mark:      #4a3f26;
     --danger:    #e07a6c;
   }
@@ -121,26 +121,92 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 /* -------------------------------------------------------------- topbar */
 
 .topbar {
-  display: flex; gap: 10px; align-items: center;
-  padding: 14px max(16px, env(safe-area-inset-left)) 10px;
-  max-width: 1100px; margin: 0 auto;
-  flex-wrap: wrap;
+  display: flex; gap: 2px; align-items: center;
+  padding: 16px max(18px, env(safe-area-inset-left)) 8px;
+  max-width: var(--wide); margin: 0 auto;
 }
+/* The name of the thing, not a title. It is small and grey because the page
+   below it is what should be read, and because it is also the way home. */
 .logo {
   border: none; background: none; padding: 0;
-  font-size: 20px; font-weight: 600; letter-spacing: -.01em;
+  font: 500 13px/1 'Assistant', sans-serif;
+  letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-faint);
 }
-.search { flex: 1; min-width: 180px; }
+.logo:hover { color: var(--ink); }
 
-.filters {
-  display: flex; gap: 6px; flex-wrap: wrap;
-  padding: 0 16px 12px;
-  max-width: 1100px; margin: 0 auto;
+/* Two icons, and that is the whole interface of the home page: find something,
+   write something. Everything else lives inside an item, behind search, or in
+   the foot. An always-open search field was taking up the bar to do nothing
+   most of the time. */
+.iconBtn {
+  width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center;
+  border: 1px solid transparent; background: none;
+  border-radius: 8px; color: var(--ink-faint);
+}
+.iconBtn:hover, .iconBtn.is-on {
+  background: var(--card); border-color: var(--line); color: var(--ink);
+}
+.iconBtn svg {
+  width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* The search page. The field takes the top of the page, and what used to be
+   tabs are chips underneath it: reachable the moment she is looking for
+   something, invisible the rest of the time. */
+.findBar {
+  display: flex; align-items: center; gap: 12px;
+  max-width: var(--wide); margin: 0 auto;
+  padding: 4px 18px 12px;
+}
+.findBar svg {
+  width: 19px; height: 19px; flex: 0 0 auto; fill: none;
+  stroke: var(--ink-faint); stroke-width: 1.6; stroke-linecap: round;
+}
+.findBar input {
+  border: 0; background: none; padding: 4px 0; border-radius: 0;
+  font-size: 19px;
+}
+.findBar input:focus-visible { outline: none; }
+
+.scopes {
+  display: flex; flex-wrap: wrap; gap: 7px;
+  max-width: var(--wide); margin: 0 auto;
+  padding: 0 18px 14px;
   border-bottom: 1px solid var(--line);
 }
-.tab { padding: 6px 12px; font-size: 14px; color: var(--ink-soft); border-color: transparent; }
-.tab.is-on { background: var(--card); border-color: var(--line); color: var(--ink); font-weight: 600; }
-.tab .n { color: var(--ink-faint); font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+.scope {
+  font-size: 13px; padding: 3px 11px; border-radius: 999px;
+  color: var(--ink-soft); background: none; border-color: var(--line);
+}
+.scope.is-on {
+  background: var(--card); border-color: var(--ink-faint);
+  color: var(--ink); font-weight: 600;
+}
+.scope .n { color: var(--ink-faint); font-variant-numeric: tabular-nums; margin-inline-start: 5px; }
+
+/* The one tag being filtered on, when there is one. */
+.tagLine {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  max-width: var(--wide); margin: 0 auto; padding: 10px 18px 0;
+}
+.tagLine:empty { display: none; }
+
+/* The foot: the few things wanted once a month, and the only place in the app
+   where a word is spent on them. */
+.foot {
+  max-width: var(--wide); margin: 44px auto 0;
+  padding: 18px 18px 40px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 18px;
+}
+.foot button {
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: none; padding: 0;
+  font-size: 13px; color: var(--ink-faint);
+}
+.foot button:hover { color: var(--ink); }
 
 /* --------------------------------------------------------------- panel */
 
@@ -181,27 +247,11 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 /* ---------------------------------------------------------------- list */
 
 .list {
-  max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px;
-  display: grid; gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  display: block;
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 8px 16px 20px;
 }
-.card {
-  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-  padding: 16px; cursor: pointer; text-align: start;
-  display: flex; flex-direction: column; gap: 8px;
-}
-.card:hover { border-color: var(--ink-faint); }
-.card h3 { font-size: 16px; }
-.card .why {
-  font-family: 'Source Serif 4', Georgia, serif;
-  color: var(--ink-soft); font-size: 15px;
-  border-inline-start: 2px solid var(--accent); padding-inline-start: 10px;
-}
-.card .kind {
-  font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
-  color: var(--ink-faint);
-}
-.card .tagRow { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip {
   font-size: 12px; padding: 2px 9px; border-radius: 20px;
   background: var(--mark); color: var(--ink-soft);
@@ -308,81 +358,101 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .body th, .body td { border: 1px solid var(--line); padding: 7px 10px; text-align: start; }
 
 @media (max-width: 560px) {
-  .topbar { gap: 8px; }
-  .search { order: 3; width: 100%; flex-basis: 100%; }
+  .topbar { padding-inline: 14px; }
+  .findBar, .scopes { padding-inline: 14px; }
   .readerHead h1 { font-size: 23px; }
   .body { font-size: 17px; }
 }
 
-/* --------------------------------------------------------------- time line
-   Everything in one column, newest first — a stream to read down, not a wall
-   of cards to scan. A row is one line until it is opened. */
+/* --------------------------------------------------------------- the page
+   Everything in one column, newest first: a page to read down rather than a
+   list to scan. An entry is the title, the reason it was saved, and the date
+   in the margin; it opens in place when asked for more. */
 
 .list.stream {
   display: block;
   max-width: var(--wide);
 }
 
+/* The month, as a hairline with a word on it. It shows up when the month
+   changes and says nothing the rest of the time. The jump strip it replaces
+   was a row of pills standing above the page at all times, to answer a
+   question — "where am I" — that the date in the margin now answers while
+   reading. */
 .tlMonth {
-  font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
+  display: flex; align-items: center; gap: 14px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .09em;
   color: var(--ink-faint);
-  margin: 26px 0 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
+  margin: 30px 0 2px; padding: 0; border: 0;
 }
-.list.stream > .tlMonth:first-child { margin-top: 4px; }
+.tlMonth::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.list.stream > .tlMonth:first-child { margin-top: 8px; }
 
-/* Months that have something in them. Click to jump; nothing is hidden. */
-.tlJump {
-  max-width: var(--wide);
-  margin: 0 auto;
-  padding: 10px 16px 0;
-  display: flex; flex-wrap: wrap; gap: 6px;
-}
-.tlJump[hidden] { display: none; }
-.tlJump button {
-  padding: 3px 10px; font-size: 12px; border-radius: 20px;
-  color: var(--ink-soft);
-}
+.tl { position: relative; }
 
-.tl { border-bottom: 1px solid var(--line); }
-.tl.is-open { background: var(--card); }
-
+/* An entry, not a row: the date in the left margin, the title in serif, and
+   under it the reason it was saved — which is the thing worth reading, so it
+   is set as prose rather than as a grey label. No borders between entries;
+   whitespace does that job and leaves the page quiet. */
 .tlHead {
-  display: grid;
-  grid-template-columns: 84px 1fr;
-  gap: 12px;
-  width: 100%;
-  padding: 11px 10px;
+  display: grid; grid-template-columns: 58px 1fr; gap: 16px;
+  width: 100%; padding: 18px 10px;
+  /* Room at the end for the archive button, so it never sits on a word. */
+  padding-inline-end: 44px;
   border: 0; background: none; border-radius: var(--radius);
   text-align: start; cursor: pointer;
 }
 .tlHead:hover { background: var(--card); }
+
 .tlDate {
-  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--ink-faint);
-  padding-top: 1px;
+  font-size: 12px; line-height: 1.3; color: var(--ink-faint);
+  padding-top: 8px; text-align: start;
 }
-.tlMain { display: grid; gap: 2px; min-width: 0; }
+.tlDate b { display: block; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+/* Who wrote it, in the margin and in passing. Her own saves carry nothing:
+   the unmarked case is the common one and should cost no ink. */
+.tlDate .ai {
+  display: block; width: fit-content; margin-top: 7px;
+  font-size: 10px; letter-spacing: .08em;
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 4px;
+  color: var(--ink-faint);
+}
+
+.tlMain { display: grid; gap: 6px; min-width: 0; }
 .tlTitle {
-  font-size: 16px; font-weight: 600; color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* The reason, on the closed row. Serif, because it is her writing and not a
-   label — the same face the reader gives it. */
-.tlLine {
   font-family: 'Source Serif 4', Georgia, serif;
-  font-size: 14px; color: var(--ink-soft);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--ink);
+}
+/* The reason, in her own voice. Three lines at most — roomy, but an entry
+   should never run away down the page. */
+.tlLine {
+  font-family: 'Source Serif 4', Georgia, serif; font-style: italic;
+  font-size: 16px; line-height: 1.5; color: var(--ink-soft);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tlMeta { font-size: 12.5px; color: var(--ink-faint); }
+
+/* Archiving sits on the entry and appears when the mouse is over it, so the
+   page carries no buttons until one is wanted. Touch has no hover, so there
+   it simply shows. */
+.tlActs {
+  position: absolute; inset-inline-end: 8px; top: 14px;
+  display: flex; gap: 2px;
+  opacity: 0; transition: opacity .12s;
+}
+.tl:hover .tlActs, .tlActs:focus-within { opacity: 1; }
+@media (hover: none) { .tlActs { opacity: .7; } }
+
+/* On a phone the entry needs its full width more than it needs a shortcut:
+   archiving is inside the item, one tap further. */
+@media (max-width: 560px) {
+  .tlActs { display: none; }
+  .tlHead { padding-inline-end: 10px; grid-template-columns: 46px 1fr; gap: 12px; }
 }
 
-.tlMeta {
-  font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
-  color: var(--ink-faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-.tlBody { padding: 0 10px 14px 106px; display: grid; gap: 10px; justify-items: start; }
+.tlBody { padding: 0 10px 16px 84px; display: grid; gap: 10px; justify-items: start; }
 .tlWhy {
   margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px;
   border-left: 3px solid var(--accent); padding-inline-start: 10px;

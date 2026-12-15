@@ -19,7 +19,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const state = {
   user: null,
-  view: 'timeline',  // which tab: how to look, not a status on the item
+  scope: 'all',      // what the page shows: all · mine · ai · archived
+  finding: false,    // is the search page open
   query: '',
   items: [],
   tags: [],          // every tag name I have used, for suggestions
@@ -56,23 +57,6 @@ function when(iso) {
   if (days === 1) return 'yesterday';
   if (days < 30) return `${days} days ago`;
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-/* The date to show on a card.
- *
- * Two different dates exist and they are not interchangeable: `source_date` is
- * when the thing was written, `created_at` is when she kept it. 62 of the
- * imported notes carry a published date and those reach back to 2019, while
- * every saved date starts in August 2026 when the vault did — so showing only
- * the saved date hides years of history and makes a 2019 essay look like
- * something from last month.
- *
- * Both are labelled, because an unlabelled date here would be a quiet lie.
- */
-function dateLine(item) {
-  return item.source_date
-    ? `Written ${when(item.source_date)}`
-    : `Saved ${when(item.created_at)}`;
 }
 
 function host(url) {
@@ -387,9 +371,9 @@ function unescapeForNest(text) {
 
 // ------------------------------------------------------------------ data
 
-// Everything except `body` and `fts`. The list only needs enough to draw a card,
-// and a few hundred full snapshots is megabytes of text nobody is reading yet —
-// the body is fetched when an item is actually opened.
+// Everything except `body` and `fts`. The stream only needs enough to draw an
+// entry, and a few hundred full snapshots is megabytes of text nobody is
+// reading yet — the body is fetched when an item is actually opened.
 const CARD_COLUMNS = 'id, kind, title, author, source_url, source_date, '
   + 'file_path, storage_path, why, status, created_at';
 
@@ -398,7 +382,7 @@ async function loadItems() {
   if (error) { console.error(error); return; }
   state.items = data || [];
 
-  // Tags, for the suggestion row and the cards.
+  // Tags, for the suggestion row and the entries.
   const ids = state.items.map((it) => it.id);
   state.itemTags = {};
   if (ids.length) {
@@ -445,18 +429,17 @@ function withTag(rows) {
   return rows.filter((it) => (state.itemTags?.[it.id] || []).includes(state.tag));
 }
 
-/* Which items a tab shows.
+/* Which items the page shows.
  *
- * The tabs are no longer statuses. Time line and Cards are the same things
- * drawn differently — both hold everything, her clippings and the AI's notes
- * together. WIKI AI is the 111 notes Claude wrote from her saves, told apart by
- * the `claude-written` tag rather than by a column, because the tag is the
- * actual fact and anything the AI writes later carries it by itself. Archived
- * is the one state she sets by hand, and the only thing `status` still decides.
+ * There are no tabs any more. The home page is one stream holding everything
+ * she has — her saves and the AI's notes together, newest first — and the
+ * narrowing lives on the search page as chips: Everything · Only mine · AI
+ * notes · Archived. The tabs were four permanent buttons answering a question
+ * that gets asked about once a week.
  *
- * The old Inbox / Kept pair tried to be two things at once — whose note is
- * this, and have I put it away — which is why neither label described what was
- * in it. Inbox held her clippings; Kept held the AI's pages.
+ * `claude-written` is still how an AI note is known: the tag is the fact, and
+ * anything the AI writes later carries it by itself. Archived is the one state
+ * she sets by hand, and the only thing `status` still decides.
  */
 function isAiNote(item) {
   return (state.itemTags?.[item.id] || []).includes('claude-written');
@@ -464,10 +447,11 @@ function isAiNote(item) {
 
 function visible() {
   const rows = withTag(state.items);
-  if (state.view === 'archived') return rows.filter((it) => it.status === 'archived');
+  if (state.scope === 'archived') return rows.filter((it) => it.status === 'archived');
   const live = rows.filter((it) => it.status !== 'archived');
-  if (state.view === 'wiki') return live.filter(isAiNote);
-  return live;                       // timeline and cards: everything she has
+  if (state.scope === 'ai') return live.filter(isAiNote);
+  if (state.scope === 'mine') return live.filter((it) => !isAiNote(it));
+  return live;                       // the home page: everything she has
 }
 
 /* Renaming a tag, which is also how two tags become one.
@@ -570,8 +554,14 @@ function monthName(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 }
 
-function dayName(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/* The date in the left margin: the day large, the weekday under it. The month
+   is not repeated here — the hairline above the entry carries it. */
+function dayNum(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric' });
+}
+
+function dayWeek(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short' });
 }
 
 async function expandRow(item, row, box) {
@@ -606,29 +596,21 @@ async function expandRow(item, row, box) {
   }
 }
 
-/* The months that have something in them, for jumping down a long stream.
- * The diary's own answer to the same problem: only months with writing, newest
- * first, tap to jump. Nothing is hidden and nothing is paged — 232 rows is
- * nothing for a browser, and seeing the shape of her own collecting is the
- * reason this view exists. */
-function renderMonthJump(months) {
-  const nav = $('tlJump');
-  nav.innerHTML = '';
-  nav.hidden = months.length < 2;
-  for (const m of months) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = m.label;
-    b.addEventListener('click', () => {
-      document.getElementById(m.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    nav.appendChild(b);
-  }
+const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M4 8h16v12H4z"/><path d="M2 4h20v4H2z"/><path d="M10 12h4"/></svg>';
+
+async function setArchived(item, archived) {
+  const status = archived ? 'archived' : 'inbox';
+  const { error } = await db.from('items')
+    .update({ status, updated_at: new Date().toISOString() }).eq('id', item.id);
+  if (error) return;
+  item.status = status;
+  renderList();
 }
 
 function renderTimeline(rows, list) {
   const sorted = [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const months = [];
   let month = '';
 
   for (const it of sorted) {
@@ -638,7 +620,6 @@ function renderTimeline(rows, list) {
       head.className = 'tlMonth';
       head.id = `m-${month}`;
       head.textContent = monthName(it.created_at);
-      months.push({ id: head.id, label: head.textContent });
       list.appendChild(head);
     }
 
@@ -646,36 +627,47 @@ function renderTimeline(rows, list) {
     row.className = 'tl';
     const written = it.source_date && when(it.source_date) !== when(it.created_at)
       ? `written ${when(it.source_date)}` : '';
-    // The why rides on the closed row, where there is one. It is the field this
-    // library is built around, and a row that has one should not look like a
-    // row that does not — that difference is the map of what she has actually
-    // thought about.
+    const archived = it.status === 'archived';
+    /* The why rides on the closed entry, set as prose. It is the field this
+     * library is built around, and an entry that has one should not look like
+     * an entry that does not — that difference is the map of what she has
+     * actually thought about. */
     row.innerHTML = `
       <button class="tlHead" type="button">
-        <span class="tlDate">${esc(dayName(it.created_at))}</span>
+        <span class="tlDate">
+          <b>${esc(dayNum(it.created_at))}</b>${esc(dayWeek(it.created_at))}
+          ${isAiNote(it) ? '<span class="ai">AI</span>' : ''}
+        </span>
         <span class="tlMain">
           <span class="tlTitle" dir="auto">${esc(it.title || 'Untitled')}</span>
           ${it.why ? `<span class="tlLine" dir="auto">${esc(it.why)}</span>` : ''}
           <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
         </span>
       </button>
+      <span class="tlActs">
+        <button class="iconBtn" type="button"
+                title="${archived ? 'Restore' : 'Archive'}"
+                aria-label="${archived ? 'Restore' : 'Archive'}">${ARCHIVE_ICON}</button>
+      </span>
       <div class="tlBody" hidden></div>`;
 
     const box = row.querySelector('.tlBody');
     row.querySelector('.tlHead').addEventListener('click', () => expandRow(it, row, box));
+    row.querySelector('.tlActs button').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setArchived(it, !archived);
+    });
     list.appendChild(row);
   }
-
-  renderMonthJump(months);
 }
 
 function renderList() {
   const scoped = withTag(state.items);
-  const counts = { mine: 0, wiki: 0, archived: 0 };
+  const counts = { all: 0, mine: 0, ai: 0, archived: 0 };
   for (const it of scoped) {
     if (it.status === 'archived') { counts.archived += 1; continue; }
-    counts.mine += 1;                       // the time line holds both kinds
-    if (isAiNote(it)) counts.wiki += 1;
+    counts.all += 1;                        // the page holds both kinds
+    if (isAiNote(it)) counts.ai += 1; else counts.mine += 1;
   }
 
   const pill = $('tagFilter');
@@ -685,41 +677,15 @@ function renderList() {
   for (const span of document.querySelectorAll('[data-count]')) {
     span.textContent = counts[span.dataset.count] || '';
   }
+  for (const chip of document.querySelectorAll('.scope')) {
+    chip.classList.toggle('is-on', chip.dataset.scope === state.scope);
+  }
 
   const rows = visible();
   const list = $('list');
   list.innerHTML = '';
-  list.classList.toggle('stream', state.view === 'timeline');
-
-  $('tlJump').hidden = true;
-  if (state.view === 'timeline') {
-    renderTimeline(rows, list);
-    $('empty').hidden = rows.length > 0;
-    if (!rows.length) $('empty').textContent = 'Nothing saved yet.';
-    return;
-  }
-
-  for (const it of rows) {
-    const card = document.createElement('button');
-    card.className = 'card';
-    card.type = 'button';
-    const tags = (state.itemTags?.[it.id] || []).filter(Boolean);
-    card.innerHTML = `
-      <span class="kind">${esc(provenance(it))}</span>
-      <h3 dir="auto">${esc(it.title || 'Untitled')}</h3>
-      ${it.why ? `<p class="why" dir="auto">${esc(it.why)}</p>` : ''}
-      ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
-      <span class="meta">${esc(dateLine(it))}</span>`;
-    card.addEventListener('click', (e) => {
-      // A chip inside the card filters; it does not open what it sits on.
-      // It is a span and not a button on purpose — a button inside a button is
-      // invalid, and the browser quietly does its own thing with it.
-      const chip = e.target.closest('.chip');
-      if (chip) { e.stopPropagation(); setTag(chip.dataset.tag); return; }
-      openItem(it.id);
-    });
-    list.appendChild(card);
-  }
+  list.classList.add('stream');
+  renderTimeline(rows, list);
 
   const nothing = rows.length === 0;
   $('empty').hidden = !nothing;
@@ -727,13 +693,43 @@ function renderList() {
     $('empty').textContent = state.query
       ? `Nothing matches “${state.query}”.`
       : state.tag
-        ? `Nothing tagged “${state.tag}” here. Try the time line.`
-        : state.view === 'archived'
+        ? `Nothing tagged “${state.tag}” here.`
+        : state.scope === 'archived'
           ? 'Nothing archived.'
-          : state.view === 'wiki'
+          : state.scope === 'ai'
             ? 'No AI notes.'
             : 'Nothing saved yet.';
   }
+}
+
+/* The search page: one field, and the chips that used to be tabs.
+ *
+ * It is a page rather than a dropdown on purpose. Searching is also where
+ * "show me everything I have about X" will one day live, and that answer needs
+ * room — so the shape is already right for it. */
+function openFind() {
+  state.finding = true;
+  $('findPanel').hidden = false;
+  $('findBtn').classList.add('is-on');
+  $('search').focus();
+  $('search').select();
+}
+
+function closeFind({ clear = true } = {}) {
+  state.finding = false;
+  $('findPanel').hidden = true;
+  $('findBtn').classList.remove('is-on');
+  if (!clear) return;
+  const had = state.query || state.scope !== 'all';
+  $('search').value = '';
+  state.query = '';
+  state.scope = 'all';
+  if (had) loadItems();
+}
+
+function setScope(scope) {
+  state.scope = scope;
+  renderList();
 }
 
 // ------------------------------------------------------------- the reader
@@ -789,8 +785,10 @@ async function openItem(id) {
   $('reader').hidden = false;
   $('list').hidden = true;
   $('empty').hidden = true;
+  $('foot').hidden = true;
   $('addPanel').hidden = true;
-  document.querySelector('.filters').hidden = true;
+  $('tagLine').hidden = true;
+  closeFind({ clear: false });
   window.scrollTo(0, 0);
 }
 
@@ -976,7 +974,8 @@ function closeReader() {
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
-  document.querySelector('.filters').hidden = false;
+  $('foot').hidden = false;
+  $('tagLine').hidden = false;
   renderList();
 }
 
@@ -1592,8 +1591,17 @@ function wire() {
   $('homeBtn').addEventListener('click', () => {
     $('addPanel').hidden = true;
     state.tag = null; state.query = ''; $('search').value = '';
+    state.scope = 'all';
+    closeFind({ clear: false });
     closeReader(); loadItems();
   });
+
+  // The magnifier opens the search page; it is also how to close it again.
+  $('findBtn').addEventListener('click', () => {
+    if (state.finding) { closeFind(); renderList(); return; }
+    openFind();
+  });
+  $('findClose').addEventListener('click', () => { closeFind(); renderList(); });
   $('backBtn').addEventListener('click', () => {
     if (dirty() && !confirm('Leave without saving the changes?')) return;
     closeReader();
@@ -1659,11 +1667,18 @@ function wire() {
   for (const tab of document.querySelectorAll('.kindTab')) {
     tab.addEventListener('click', () => setKind(tab.dataset.kind));
   }
-  for (const tab of document.querySelectorAll('.tab')) {
-    tab.addEventListener('click', () => {
-      state.view = tab.dataset.view;
-      for (const t of document.querySelectorAll('.tab')) t.classList.toggle('is-on', t === tab);
-      renderList();
+  for (const chip of document.querySelectorAll('.scope')) {
+    chip.addEventListener('click', () => setScope(chip.dataset.scope));
+  }
+
+  /* The foot is the only place that names archived items and the AI's notes.
+     Pressing one opens the search page already narrowed to it, so there is one
+     way to narrow the library and not two. */
+  for (const link of document.querySelectorAll('.foot button[data-scope]')) {
+    link.addEventListener('click', () => {
+      openFind();
+      setScope(link.dataset.scope);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
@@ -1764,6 +1779,7 @@ function wire() {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (state.open) { closeReader(); return; }
+    if (state.finding) { closeFind(); renderList(); return; }
     if (state.tag) setTag(state.tag);
   });
 }

@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -29,26 +29,43 @@
 
 <div id="shell" hidden>
 
+  <!-- Find something, or write something. That is the whole bar: saving is
+       mostly going to happen from the browser, and a search field standing
+       open all day was doing nothing for most of it. -->
   <header class="topbar">
     <button class="logo" id="homeBtn" type="button">Library</button>
-    <input id="search" class="search" type="search" placeholder="Search everything…"
-           autocomplete="off" spellcheck="false">
-    <button id="addBtn" class="primary" type="button">Save something</button>
-    <button id="signOut" class="quiet" type="button" title="Sign out">Sign out</button>
+    <span class="spacer"></span>
+    <button class="iconBtn" id="findBtn" type="button" title="Search" aria-label="Search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
+    <button class="iconBtn" id="addBtn" type="button" title="Save something" aria-label="Save something">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
+    </button>
   </header>
 
-  <nav class="filters" id="filters">
-    <button class="tab is-on" data-view="timeline" type="button">Time line <span class="n" data-count="mine"></span></button>
-    <button class="tab" data-view="cards" type="button">Cards</button>
-    <button class="tab" data-view="wiki" type="button">WIKI AI <span class="n" data-count="wiki"></span></button>
-    <button class="tab" data-view="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
+  <!-- The search page. Opens from the magnifier, closes on Escape. The chips
+       are what used to be tabs: they cost nothing while she is not looking for
+       anything, and they are the only way to archived items and the AI's
+       notes. -->
+  <section id="findPanel" hidden>
+    <div class="findBar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search everything…"
+             autocomplete="off" spellcheck="false" aria-label="Search">
+      <button class="quiet" id="findClose" type="button">Close</button>
+    </div>
+    <nav class="scopes" id="scopes">
+      <button class="scope is-on" data-scope="all" type="button">Everything <span class="n" data-count="all"></span></button>
+      <button class="scope" data-scope="mine" type="button">Only mine <span class="n" data-count="mine"></span></button>
+      <button class="scope" data-scope="ai" type="button">AI notes <span class="n" data-count="ai"></span></button>
+      <button class="scope" data-scope="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
+    </nav>
+  </section>
+
+  <div class="tagLine" id="tagLine">
     <button id="tagFilter" class="tagFilter" type="button" hidden></button>
     <button id="tagRename" class="quiet small" type="button" hidden>Rename…</button>
-  </nav>
-
-  <!-- The months that have something in them, for jumping down a long stream.
-       Only ever shown on the time line. -->
-  <nav id="tlJump" class="tlJump" hidden></nav>
+  </div>
 
   <!-- ---------------------------------------------------------------- add -->
   <section id="addPanel" class="panel" hidden>
@@ -115,6 +132,15 @@
   <!-- --------------------------------------------------------------- list -->
   <main id="list" class="list"></main>
   <p id="empty" class="empty" hidden></p>
+
+  <!-- The once-a-month things. Nothing above them points here; they are at the
+       bottom of the page because that is where you are when you have run out
+       of what you came for. -->
+  <footer class="foot" id="foot">
+    <button type="button" data-scope="archived">Archived</button>
+    <button type="button" data-scope="ai">AI notes</button>
+    <button type="button" id="signOut">Sign out</button>
+  </footer>
 
   <!-- ------------------------------------------------------------- reader -->
   <article id="reader" class="reader" hidden>
@@ -189,6 +215,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

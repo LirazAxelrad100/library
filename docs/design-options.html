@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library — home page, three options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+/* A mockup only. Nothing here is wired to anything — no data, no app code.
+   The palette is the white + grey one, so the options can be judged in it. */
+:root{
+  --bg:#ffffff; --page:#f5f5f4; --ink:#111110; --ink-soft:#57564f;
+  --ink-faint:#8e8c84; --line:#e6e5e1; --line-soft:#f0efec;
+  --accent:#111110; --mark:#fbe7a2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 16px/1.55 'Assistant',system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:40px 20px 80px}
+h1.page{font-size:22px;font-weight:600;margin:0 0 6px}
+.lede{color:var(--ink-soft);margin:0 0 40px;max-width:60ch}
+.opt{margin:0 0 56px}
+.optHead{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
+.optHead h2{font-size:17px;font-weight:600;margin:0}
+.tagline{color:var(--ink-faint);font-size:14px}
+.note{color:var(--ink-soft);font-size:14px;margin:0 0 14px;max-width:70ch}
+.note b{font-weight:600;color:var(--ink)}
+
+/* the frame that stands in for a browser window */
+.frame{background:var(--bg);border:1px solid var(--line);border-radius:12px;
+  overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+.frame .chrome{height:34px;background:#fbfbfa;border-bottom:1px solid var(--line-soft);
+  display:flex;align-items:center;gap:6px;padding:0 12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e2e1dd}
+.screen{padding:0}
+
+/* shared bits */
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 22px;
+  border-bottom:1px solid var(--line-soft)}
+.logo{font-weight:600;letter-spacing:-.01em}
+.spacer{flex:1}
+.ico{width:34px;height:34px;border:1px solid transparent;border-radius:8px;
+  background:none;display:grid;place-items:center;color:var(--ink-soft);cursor:default}
+.ico:hover{background:var(--line-soft)}
+.ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+
+.month{position:sticky;top:0;background:var(--bg);padding:18px 22px 8px;
+  font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-faint);
+  font-weight:600}
+.rows{padding:0 0 18px}
+.row{display:block;padding:13px 22px;border-top:1px solid var(--line-soft);
+  text-decoration:none;color:inherit}
+.row:hover{background:#fafaf9}
+.row .t{font-weight:500;margin:0 0 2px}
+.row .why{color:var(--ink-soft);font-size:14.5px;margin:0 0 3px}
+.row .m{color:var(--ink-faint);font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap}
+.row .m .sep{color:#d9d8d4}
+.he{direction:rtl;text-align:right}
+.aiflag{font-size:11px;border:1px solid var(--line);border-radius:999px;
+  padding:1px 7px;color:var(--ink-faint)}
+
+/* A: search open state */
+.searchOpen{display:flex;align-items:center;gap:10px;padding:14px 22px;
+  border-bottom:1px solid var(--line-soft);background:#fbfbfa}
+.searchOpen input{flex:1;border:0;background:none;font-size:17px;outline:none;
+  color:var(--ink)}
+.searchOpen input::placeholder{color:var(--ink-faint)}
+.esc{font-size:12px;color:var(--ink-faint);border:1px solid var(--line);
+  border-radius:6px;padding:2px 7px}
+
+/* B: segmented control */
+.seg{display:flex;align-items:center;gap:4px;padding:10px 22px 0}
+.segBtn{border:0;background:none;font-size:14px;color:var(--ink-faint);
+  padding:6px 12px;border-radius:999px;cursor:default}
+.segBtn.on{background:#f1f0ed;color:var(--ink);font-weight:500}
+.density{margin-left:auto;display:flex;gap:2px}
+.density .ico{width:28px;height:28px}
+.density .ico svg{width:14px;height:14px}
+.density .ico.on{background:#f1f0ed;color:var(--ink)}
+.withRail{display:grid;grid-template-columns:1fr 64px}
+.rail{border-left:1px solid var(--line-soft);padding:24px 0 0;display:flex;
+  flex-direction:column;gap:14px;align-items:center;font-size:11px;
+  color:var(--ink-faint);letter-spacing:.04em}
+.rail b{color:var(--ink);font-weight:600}
+
+/* C: reading page */
+.readpage{padding:10px 0 40px}
+.readbar{display:flex;align-items:center;gap:12px;padding:16px 56px;
+  color:var(--ink-faint)}
+.readbar .logo{font-weight:500;font-size:14px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--ink-faint)}
+.entry{padding:26px 56px;max-width:720px}
+.entry .t{font:600 21px/1.3 'Source Serif 4',Georgia,serif;margin:0 0 7px}
+.entry .why{font:italic 400 16px/1.5 'Source Serif 4',Georgia,serif;
+  color:var(--ink-soft);margin:0 0 9px}
+.entry .m{color:var(--ink-faint);font-size:12.5px}
+.entry.hasmark .t mark{background:var(--mark);padding:0 2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1 class="page">The home page — three options</h1>
+<p class="lede">All three are the same white and grey palette, the same content, the same
+default: read mode, newest first. They differ in how much sits above the list. Nothing here
+is wired up; it is a picture to look at.</p>
+
+<!-- ───────────────────────────────── A ───────────────────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>Option A — One stream</h2><span class="tagline">no tabs at all</span></div>
+  <p class="note">Two icons and a list. <b>Gone:</b> the four tabs, the month jump strip, the
+  always-open search field. <b>Kept:</b> month headings inside the stream, so you still know
+  where you are. Archived and the AI notes move behind search.</p>
+
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="screen">
+      <div class="topbar">
+        <span class="logo">Library</span>
+        <span class="spacer"></span>
+        <button class="ico" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico" title="Save something"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+
+      <div class="month">December 2026</div>
+      <div class="rows">
+        <a class="row" href="#">
+          <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+          <p class="why">The chapter on vedanā is the clearest I have found anywhere.</p>
+          <p class="m"><span>accesstoinsight.org</span><span class="sep">·</span><span>15 Dec</span><span class="sep">·</span><span>mindfulness</span></p>
+        </a>
+        <a class="row" href="#">
+          <p class="t he">מה זה בכלל מיינדפולנס</p>
+          <p class="why he">ניסיון להסביר את זה במילים שלי, בלי מונחים.</p>
+          <p class="m"><span>A thought</span><span class="sep">·</span><span>14 Dec</span></p>
+        </a>
+        <a class="row" href="#">
+          <p class="t">Why discovery keeps failing at product companies</p>
+          <p class="why">The four risks framing — I want to use it in the next planning round.</p>
+          <p class="m"><span>lennysnewsletter.com</span><span class="sep">·</span><span>12 Dec</span><span class="sep">·</span><span>product</span></p>
+        </a>
+      </div>
+
+      <div class="month">November 2026</div>
+      <div class="rows">
+        <a class="row" href="#">
+          <p class="t">Dependent origination, in plain words</p>
+          <p class="why">Written to check whether I could follow the twelve links without notes.</p>
+          <p class="m"><span class="aiflag">AI</span><span>29 Nov</span><span class="sep">·</span><span>buddhism</span></p>
+        </a>
+        <a class="row" href="#">
+          <p class="t">Thinking in bets — the chapter on resulting</p>
+          <p class="why">Separating a good decision from a good outcome. Keep for the retro deck.</p>
+          <p class="m"><span>PDF</span><span class="sep">·</span><span>24 Nov</span></p>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:14px">The search icon, clicked — the field takes the bar
+  over and leaves when you press Escape. Nothing else moves.</p>
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="screen">
+      <div class="searchOpen">
+        <svg viewBox="0 0 24 24" style="width:17px;height:17px;fill:none;stroke:#8e8c84;stroke-width:1.6"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input placeholder="Search everything…" value="vedanā">
+        <span class="esc">esc</span>
+      </div>
+      <div class="rows" style="border-top:0">
+        <a class="row" href="#" style="border-top:0">
+          <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+          <p class="why">The chapter on <mark style="background:#fbe7a2">vedanā</mark> is the clearest I have found anywhere.</p>
+          <p class="m"><span>accesstoinsight.org</span><span class="sep">·</span><span>15 Dec</span></p>
+        </a>
+        <a class="row" href="#">
+          <p class="t">Feeling tone as a practice object</p>
+          <p class="why">Three paragraphs on <mark style="background:#fbe7a2">vedanā</mark> that finally made it concrete.</p>
+          <p class="m"><span class="aiflag">AI</span><span>18 Oct</span></p>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────────────── B ───────────────────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>Option B — Two tabs, not four</h2><span class="tagline">one distinction kept</span></div>
+  <p class="note">The same bar, plus one small control: <b>Mine · Everything</b>, where Mine
+  leaves out the 111 AI notes. <b>Gone:</b> Cards and Archived as tabs — Cards becomes the two
+  little icons on the right, Archived moves inside the item. The months become a thin rail on
+  the right that only appears once you scroll.</p>
+
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="screen">
+      <div class="topbar">
+        <span class="logo">Library</span>
+        <span class="spacer"></span>
+        <button class="ico" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico" title="Save something"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+
+      <div class="seg">
+        <button class="segBtn on">Mine <span style="color:#b6b4ad">121</span></button>
+        <button class="segBtn">Everything <span style="color:#b6b4ad">232</span></button>
+        <span class="density">
+          <button class="ico on" title="Rows"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+          <button class="ico" title="Cards"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
+        </span>
+      </div>
+
+      <div class="withRail">
+        <div>
+          <div class="month" style="padding-top:14px">December 2026</div>
+          <div class="rows">
+            <a class="row" href="#">
+              <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+              <p class="why">The chapter on vedanā is the clearest I have found anywhere.</p>
+              <p class="m"><span>accesstoinsight.org</span><span class="sep">·</span><span>15 Dec</span><span class="sep">·</span><span>mindfulness</span></p>
+            </a>
+            <a class="row" href="#">
+              <p class="t he">מה זה בכלל מיינדפולנס</p>
+              <p class="why he">ניסיון להסביר את זה במילים שלי, בלי מונחים.</p>
+              <p class="m"><span>A thought</span><span class="sep">·</span><span>14 Dec</span></p>
+            </a>
+            <a class="row" href="#">
+              <p class="t">Why discovery keeps failing at product companies</p>
+              <p class="why">The four risks framing — I want to use it in the next planning round.</p>
+              <p class="m"><span>lennysnewsletter.com</span><span class="sep">·</span><span>12 Dec</span><span class="sep">·</span><span>product</span></p>
+            </a>
+          </div>
+          <div class="month">November 2026</div>
+          <div class="rows">
+            <a class="row" href="#">
+              <p class="t">Thinking in bets — the chapter on resulting</p>
+              <p class="why">Separating a good decision from a good outcome. Keep for the retro deck.</p>
+              <p class="m"><span>PDF</span><span class="sep">·</span><span>24 Nov</span></p>
+            </a>
+          </div>
+        </div>
+        <div class="rail">
+          <b>DEC</b><span>NOV</span><span>OCT</span><span>SEP</span><span>AUG</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────────────── C ───────────────────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>Option C — Reading page</h2><span class="tagline">not a list, a page</span></div>
+  <p class="note">No tabs, no counts, no months, no borders. One wide column, the title in
+  serif, <b>the reason you saved it directly underneath in italic</b> — the <i>why</i> stops
+  being metadata and becomes the thing you read. The bar scrolls away and comes back when you
+  scroll up. Archived and the AI notes are addresses you can bookmark, with nothing on screen
+  pointing at them.</p>
+
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="screen readpage">
+      <div class="readbar">
+        <span class="logo">Library</span>
+        <span class="spacer"></span>
+        <button class="ico" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico" title="Save something"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+
+      <div class="entry">
+        <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+        <p class="why">The chapter on vedanā is the clearest I have found anywhere — it is the
+        one I would give someone who asked where to start.</p>
+        <p class="m">accesstoinsight.org · 15 December</p>
+      </div>
+      <div class="entry">
+        <p class="t he">מה זה בכלל מיינדפולנס</p>
+        <p class="why he">ניסיון להסביר את זה במילים שלי, בלי מונחים ובלי ציטוטים, כדי לראות אם אני בכלל מבינה.</p>
+        <p class="m he">מחשבה · 14 בדצמבר</p>
+      </div>
+      <div class="entry">
+        <p class="t">Why discovery keeps failing at product companies</p>
+        <p class="why">The four risks framing — I want to use it in the next planning round,
+        and I want to see whether it survives contact with our actual roadmap.</p>
+        <p class="m">lennysnewsletter.com · 12 December</p>
+      </div>
+      <div class="entry">
+        <p class="t">Thinking in bets — the chapter on resulting</p>
+        <p class="why">Separating a good decision from a good outcome. Keep for the retro deck.</p>
+        <p class="m">PDF · 24 November</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Library — home, drawn against the real stylesheet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<link rel="stylesheet" href="../style.css?v=11">
+</head>
+<body>
+<!-- A check, not a feature: the real markup `renderTimeline` writes, against the
+     real style.css, with made-up rows. Signing in is hers to do; this is how the
+     layout gets looked at without her password. Delete whenever. -->
+<div id="shell">
+  <header class="topbar">
+    <button class="logo" type="button">Library</button>
+    <span class="spacer"></span>
+    <button class="iconBtn" type="button" title="Search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
+    <button class="iconBtn" type="button" title="Save something">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
+    </button>
+  </header>
+
+  <section id="findPanel">
+    <div class="findBar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search everything…" value="vedanā">
+      <button class="quiet" type="button">Close</button>
+    </div>
+    <nav class="scopes">
+      <button class="scope is-on" type="button">Everything <span class="n">232</span></button>
+      <button class="scope" type="button">Only mine <span class="n">121</span></button>
+      <button class="scope" type="button">AI notes <span class="n">111</span></button>
+      <button class="scope" type="button">Archived <span class="n">3</span></button>
+    </nav>
+  </section>
+
+  <main id="list" class="list stream"></main>
+
+  <footer class="foot">
+    <button type="button">Archived</button>
+    <button type="button">AI notes</button>
+    <button type="button">Sign out</button>
+  </footer>
+</div>
+
+<script>
+const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z"/><path d="M2 4h20v4H2z"/><path d="M10 12h4"/></svg>';
+const rows = [
+  { d: '15', w: 'Mon', t: 'Satipaṭṭhāna: the direct path to realization',
+    why: 'The chapter on vedanā is the clearest I have found anywhere — it is the one I would give someone who asked where to start.',
+    m: 'WIKI · accesstoinsight.org · written Aug 2, 2025', ai: false, month: 'December 2026' },
+  { d: '15', w: 'Mon', t: 'Dependent origination, in plain words',
+    why: '', m: 'WIKI', ai: true },
+  { d: '14', w: 'Sun', t: 'מה זה בכלל מיינדפולנס',
+    why: 'ניסיון להסביר את זה במילים שלי, בלי מונחים ובלי ציטוטים, כדי לראות אם אני בכלל מבינה.',
+    m: 'Thought', ai: false },
+  { d: '12', w: 'Fri', t: 'Why discovery keeps failing at product companies',
+    why: 'The four risks framing — I want to use it in the next planning round, and see whether it survives contact with our actual roadmap.',
+    m: 'BUDDHISM · lennysnewsletter.com', ai: false },
+  { d: '24', w: 'Mon', t: 'Thinking in bets — the chapter on resulting',
+    why: 'Separating a good decision from a good outcome. Keep for the retro deck.',
+    m: 'PDF', ai: false, month: 'November 2026' },
+  { d: '21', w: 'Fri', t: 'What interviewing fifty users taught me about asking',
+    why: '', m: 'WIKI · medium.com', ai: false },
+];
+const list = document.getElementById('list');
+for (const it of rows) {
+  if (it.month) {
+    const h = document.createElement('h2');
+    h.className = 'tlMonth';
+    h.textContent = it.month;
+    list.appendChild(h);
+  }
+  const row = document.createElement('article');
+  row.className = 'tl';
+  row.innerHTML = `
+      <button class="tlHead" type="button">
+        <span class="tlDate">
+          <b>${it.d}</b>${it.w}
+          ${it.ai ? '<span class="ai">AI</span>' : ''}
+        </span>
+        <span class="tlMain">
+          <span class="tlTitle" dir="auto">${it.t}</span>
+          ${it.why ? `<span class="tlLine" dir="auto">${it.why}</span>` : ''}
+          <span class="tlMeta">${it.m}</span>
+        </span>
+      </button>
+      <span class="tlActs">
+        <button class="iconBtn" type="button" title="Archive">${ARCHIVE_ICON}</button>
+      </span>
+      <div class="tlBody" hidden></div>`;
+  list.appendChild(row);
+}
+</script>
+</body>
+</html>

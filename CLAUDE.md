@@ -14,7 +14,13 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
-## Status — 2026-12-15
+## Status — 2026-12-15 (evening)
+
+**The home page was redesigned and rebuilt: C2 roomy, the reading page.** See
+"The home page, redesigned" below — it is the largest change to how the app
+looks since it was built, and it removed a view, the tab bar and the month
+jump strip. Her verdict on first sight: *"yay, i like it. not final but good
+step forward."* **Not committed.**
 
 **Phases 1, 2 and 3 are built and live.** A day's work on top of the import:
 the importer removed, highlighting built, the tabs rethought around what the
@@ -37,6 +43,118 @@ What changed on 2026-12-15, in order:
    first and default.
 6. **Tags matched from her own vocabulary**, written into the field at save
    time.
+
+## The home page, redesigned (2026-12-15, evening)
+
+Three options were drawn as static mockups and looked at before any code — they
+are still in `docs/`, and for a portfolio repo they are worth keeping: A (one
+stream, no tabs), B (two tabs), C (a reading page). **She chose C, and B least**,
+which is worth remembering: given the choice she goes for the quiet, typographic
+version over the one with more controls. The worked-out variants (C1 roomy, C2
+with a date gutter, C3 tight) are in `docs/design-option-c.html` and the settled
+one in `docs/design-home.html`.
+
+**What the home page is now.** The name small and grey, a magnifier and a
+pencil, and then the page. Each entry is the day and weekday in the left
+margin, the title in serif, and under it **the reason it was saved, in italic
+prose** — the `why` stopped being metadata and became the thing you read down
+the page. A hairline with the month on it appears when the month changes. No
+borders between entries.
+
+- **White and grey.** The warm beige and brown palette is gone; `--accent` is
+  near-black. The highlight yellow is now the only colour in the app, which is
+  the point — it is the one thing that should be findable at a glance.
+- **The four tabs became four chips on a search page.** Everything · Only mine ·
+  AI notes · Archived. They cost nothing while she is not looking for
+  something. The tab bar was four permanent buttons answering a question asked
+  about once a week.
+- **Search is a page, not a field in the bar.** It opens from the magnifier and
+  closes on Escape. It is a page on purpose: *"show me everything I have about
+  X"* will one day live here and that answer needs room.
+- **The month jump strip is gone.** It stood above the page at all times to
+  answer "where am I", which the date in the margin now answers while reading.
+- **Archiving is on the entry, on hover.** Hidden on a phone, where archiving
+  stays one tap further inside the item.
+- **Sign out moved to the foot**, with `Archived` and `AI notes` — the only
+  place in the app where a word is spent on them. Pressing one opens the search
+  page already narrowed, so there is one way to narrow the library, not two.
+- **The `why` is clamped to three lines.** Roomy, but one long reason cannot run
+  away down the page.
+
+**The Cards view was removed, at her word** (*"Keep it gone"*): the renderer,
+its styles, and `dateLine()`, which nothing else called. It had never been
+chosen over the stream, and C2 has nowhere to put it. In the git history if it
+is ever wanted.
+
+**Density: roomy, settled.** C3 (tight, the `why` clamped to one line, ten
+entries a screen) was drawn beside it and not chosen. That closes the open
+question from this morning. It is still one number in the stylesheet.
+
+**AI notes stay in the stream, marked quietly** — a small `AI` under the date
+and nothing else. Her own saves carry no mark, because the unmarked case is the
+common one and should cost no ink. This also closes an open question, in the
+gentlest way: nothing is hidden, and a month of her own behaviour will say
+whether the mark should become a filter or the notes should go.
+
+**An AI icon in the bar was drawn and rejected.** Both meanings were mocked up —
+a filter that empties the stream of AI notes, and a button opening them as a
+page of their own. She dropped it, which is the better answer: see the decision
+below.
+
+### How AI is allowed to work here (2026-12-15) — read this before building any of phase 5
+
+Her words, which are the whole reason the vault failed: *"i am leaning more
+towards asking more specific things when i need them… i am just not sure how to
+use ai to make my library into a smart second brain. i feel like i still need to
+figure that out."*
+
+**The rule, agreed:**
+
+> AI at save time does only cheap things — a title, suggested tags, a clean
+> extraction. AI at ask time does the expensive things — summarise, compare,
+> connect. **Nothing in between.** No digesting on a schedule, no pages written
+> in advance.
+
+The vault was a **push** pipeline: saving triggered work, the work produced a
+WIKI page, and the page then sat there needing to be read. Output arrived on a
+schedule set by *saving*, not by *needing* — 111 pages answering questions
+nobody had asked. Push makes inventory, and inventory makes guilt. What she
+wants instead is a **pull** query: *"please check, summarise, analyse and show
+me all I have about topic X"*, which costs nothing when idle, is shaped by the
+actual question, and cannot go stale.
+
+The sharper reason, worth keeping: **the value of a saved item is not knowable
+at save time.** You find out what a thing was worth when you come back for it.
+Digesting on save spends effort at the moment you have the least information
+about what matters.
+
+**Where the AI will live: the search page, not the home page.** The capability
+she described is mostly retrieval, and retrieval already works in both
+languages. What is missing is one button on the results page that says *make
+something of these*. **The home page stays a reading page and never grows an AI
+anything.**
+
+**How to find out the rest, agreed instead of building:** for the next two or
+three weeks, every time she wishes the library would do something, she saves it
+as a thought tagged `ask`. Ten of those and the feature designs itself out of
+real wishes. **Do not design phase 5 from first principles before those exist.**
+
+**One fact, not an argument:** the 1,051 connections came out of the 111 AI
+pages' `[[links]]`, so the pages and the link graph are somewhat tied together.
+Worth knowing before any deleting happens. Still *"do not argue for them"*.
+
+### Checked, and not checked
+
+- `npm test` — 33 tests, passing. `node --check app.js` clean. No console
+  errors on load.
+- The layout was drawn against the real `style.css` at desktop and 375px in
+  `docs/preview-home.html` — a throwaway harness with made-up rows, kept
+  because signing in needs her password and that is hers to type. **Delete it
+  whenever.** Two things it caught: the `AI` mark sat beside the weekday
+  instead of under it, and the archive button sat on top of the title at 375px.
+- **She signed in and looked at the real 232 items and liked it.** Not a
+  detailed pass: the search chips against real counts, archiving from an entry,
+  and the reader after the palette change have not been gone through one by one.
 
 ### The import, as it stands (2026-12-14)
 
@@ -704,30 +822,43 @@ now built into `schema.sql`:
 
 ## Next up
 
-1. **Read in it, and highlight.** Everything needed is now there and almost
+1. **The write view** — her own next task, named 2026-12-15 as she stopped:
+   *"next would be to make the write view (not save) look more modern, and
+   focus on writing and or editing a text that was 'clipped'."* Two things, and
+   the second is the interesting one: the add panel should be brought into the
+   new palette and typography, **and editing a clipped page should feel like
+   writing**, not like a form around someone else's text. The reading page now
+   sets the language to follow — serif for what is read and written, grey for
+   what is only machinery. This is a continuation of today's design work, so it
+   belongs with whoever has that context, not a cold start.
+2. **Read in it, and highlight.** Everything needed is now there and almost
    nothing has been read. Twenty highlights would answer three open questions
    at once (below) that no amount of building can.
-2. **The phone.** Checked at 375px in a browser, never on iOS. The selection
+3. **The phone.** Checked at 375px in a browser, never on iOS. The selection
    tooltip is the thing to watch: iOS draws its own callout over a selection.
-3. **The highlights page** — every highlight across everything, the one piece
+4. **The highlights page** — every highlight across everything, the one piece
    of phase 3 deliberately left out. Its shape depends on what twenty of them
-   look like, so it waits for step 1.
-4. **Phase 4 — saving from the browser.** The clipper, stripped and repointed.
+   look like, so it waits for step 2.
+5. **Phase 4 — saving from the browser.** The clipper, stripped and repointed.
    **Start by asking her what the new saving process should be**: the vault's
    raw → WIKI two-step is gone and she will not support both, so the shape is
    hers to decide, not the old clipper's to inherit. There is no importer any
    more and there will be no further imports.
-5. **Phase 5 — connections.** The groundwork is in: 1,051 of her own links,
+6. **Phase 5 — connections.** Read "How AI is allowed to work here" first; it
+   changes what this is. The groundwork is in: 1,051 of her own links,
    highlights that carry a note, and `claude-written` to tell her thinking from
    the AI's. Proposals only, always.
 
 **Open questions she has not settled, and should not be settled for her:**
 
-- **Density of the time line** at 232 rows — looser, tighter, or as it is.
-- **Whether the AI's notes should be marked in the time line**, which mixes
-  both kinds. She has said her own saves are the primary interest.
-- **Whether the 111 AI notes are worth keeping at all.** She is unsure; the
-  `claude-written` tag makes either answer cheap. Do not argue for them.
+- ~~Density of the time line~~ — **settled 2026-12-15: roomy.** C3 was drawn
+  beside it and not chosen.
+- ~~Whether the AI's notes should be marked in the time line~~ — **settled
+  2026-12-15:** a small `AI` in the margin, her own saves unmarked.
+- **Whether the 111 AI notes are worth keeping at all.** Still open, and now
+  with a way to answer it: they are in the stream, reachable from a chip, and a
+  month of her own behaviour will say whether she ever reaches for one. Do not
+  argue for them.
 - **Hebrew tags.** She has none — 0 of 215 — so Hebrew writing can only be
   tagged `hebrew` and `own-writing` until she starts naming subjects in Hebrew.
   The matcher picks them up the day she does.

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library — the home page, decided</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+/* A mockup only — no data, no app code.
+   C2 roomy, settled, plus the one open question: what the third icon means. */
+:root{
+  --bg:#ffffff; --page:#f5f5f4; --ink:#111110; --ink-soft:#57564f;
+  --ink-faint:#8e8c84; --line:#e6e5e1; --line-soft:#f0efec; --mark:#fbe7a2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);
+  font:400 16px/1.55 'Assistant',system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:40px 20px 80px}
+h1.page{font-size:22px;font-weight:600;margin:0 0 6px}
+.lede{color:var(--ink-soft);margin:0 0 40px;max-width:62ch}
+.opt{margin:0 0 52px}
+.optHead{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
+.optHead h2{font-size:17px;font-weight:600;margin:0}
+.tagline{color:var(--ink-faint);font-size:14px}
+.note{color:var(--ink-soft);font-size:14px;margin:0 0 14px;max-width:72ch}
+.note b{font-weight:600;color:var(--ink)}
+.frame{background:var(--bg);border:1px solid var(--line);border-radius:12px;
+  overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+.chrome{height:34px;background:#fbfbfa;border-bottom:1px solid var(--line-soft);
+  display:flex;align-items:center;gap:6px;padding:0 12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e2e1dd}
+
+.bar{display:flex;align-items:center;gap:4px;padding:16px 56px}
+.bar .logo{font-weight:500;font-size:13px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-faint)}
+.spacer{flex:1}
+.ico{width:32px;height:32px;border:1px solid transparent;border-radius:8px;
+  background:none;display:grid;place-items:center;color:var(--ink-faint);cursor:default}
+.ico:hover{background:var(--line-soft);color:var(--ink)}
+.ico.on{background:#f1f0ed;color:var(--ink)}
+.ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.ico .ai{font:600 11px/1 'Assistant',sans-serif;letter-spacing:.04em}
+
+.pageBody{padding:0 0 34px}
+.monthRule{display:flex;align-items:center;gap:14px;padding:20px 56px 6px}
+.monthRule span{font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-faint);font-weight:600}
+.monthRule i{flex:1;height:1px;background:var(--line-soft)}
+.entry{padding:24px 56px 24px 132px;max-width:820px;position:relative}
+.entry .d{position:absolute;left:56px;top:27px;width:62px;font-size:12px;
+  color:var(--ink-faint);line-height:1.35}
+.entry .d b{display:block;font-weight:600;color:var(--ink-soft)}
+.entry .t{font:600 21px/1.3 'Source Serif 4',Georgia,serif;margin:0 0 7px}
+.entry .why{font:italic 400 16px/1.5 'Source Serif 4',Georgia,serif;
+  color:var(--ink-soft);margin:0 0 9px}
+.entry .src{color:var(--ink-faint);font-size:12.5px}
+.he{direction:rtl;text-align:right}
+
+/* an AI note sitting in the stream */
+.entry.ai .t{font-weight:400}
+.entry.ai .d::after{content:'AI';display:block;margin-top:5px;font-size:10px;
+  letter-spacing:.08em;color:#b9b7b0;border:1px solid var(--line);border-radius:4px;
+  padding:1px 0;text-align:center;width:24px}
+.entry.ai .t,.entry.ai .why{color:var(--ink-soft)}
+
+.acts{position:absolute;right:28px;top:26px;display:flex;gap:2px}
+.hint{position:absolute;right:28px;top:4px;font-size:11px;color:#c3c1ba}
+
+/* the icon close-ups */
+.picks{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 0}
+.pick{background:var(--bg);border:1px solid var(--line);border-radius:10px;
+  padding:16px 18px;text-align:center;min-width:132px}
+.pick .row{display:flex;justify-content:center;gap:8px;margin-bottom:10px}
+.pick .ico{border:1px solid var(--line)}
+.pick p{margin:0;font-size:12.5px;color:var(--ink-soft)}
+.pick small{display:block;color:var(--ink-faint);font-size:11.5px;margin-top:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1 class="page">The home page — C2, roomy</h1>
+<p class="lede">Settled: the reading page, the date in the left margin, the month as a hairline,
+the actions on hover. The one thing left is the third icon — <b>what it does</b> changes what
+the page is, so here are both meanings, and then the shapes to pick from.</p>
+
+<!-- ───────────────────── Variant 1: the toggle ───────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>Meaning 1 — a filter</h2><span class="tagline">the AI notes live in the stream; the icon takes them out</span></div>
+  <p class="note">All 232 items are one page, the AI-written ones marked quietly in the margin
+  and set in a lighter weight. Pressing the icon leaves only your own 121 — <b>the page is
+  yours by one click, and mixed by one click back</b>. Nothing is hidden anywhere.</p>
+
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="pageBody">
+      <div class="bar"><span class="logo">Library</span><span class="spacer"></span>
+        <button class="ico" title="Only my own"><span class="ai">AI</span></button>
+        <button class="ico" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico" title="Save something"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+      <div class="monthRule"><span>December</span><i></i></div>
+      <div class="entry">
+        <p class="d"><b>15</b>Mon</p>
+        <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+        <p class="why">The chapter on vedanā is the clearest I have found anywhere — it is the one I would give someone who asked where to start.</p>
+        <p class="src">accesstoinsight.org</p>
+        <span class="hint">↓ on hover</span>
+        <span class="acts">
+          <button class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM2 3h20v4H2z"/></svg></button>
+          <button class="ico"><svg viewBox="0 0 24 24"><path d="M4 12l8-8h8v8l-8 8z"/><circle cx="16" cy="8" r="1"/></svg></button>
+        </span>
+      </div>
+      <div class="entry ai">
+        <p class="d"><b>15</b>Mon</p>
+        <p class="t">Dependent origination, in plain words</p>
+        <p class="why">Written to check whether the twelve links can be followed without notes.</p>
+        <p class="src">AI note</p>
+      </div>
+      <div class="entry">
+        <p class="d"><b>14</b>Sun</p>
+        <p class="t he">מה זה בכלל מיינדפולנס</p>
+        <p class="why he">ניסיון להסביר את זה במילים שלי, בלי מונחים ובלי ציטוטים, כדי לראות אם אני בכלל מבינה.</p>
+        <p class="src he">מחשבה</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="note" style="margin-top:14px">The same page with the icon <b>pressed</b> — the AI
+  note is gone, the dates do not move, nothing else changes. That is the whole behaviour.</p>
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="pageBody">
+      <div class="bar"><span class="logo">Library</span><span class="spacer"></span>
+        <button class="ico on" title="Showing only my own"><span class="ai">AI</span></button>
+        <button class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+      <div class="monthRule"><span>December</span><i></i></div>
+      <div class="entry">
+        <p class="d"><b>15</b>Mon</p>
+        <p class="t">Satipaṭṭhāna: the direct path to realization</p>
+        <p class="why">The chapter on vedanā is the clearest I have found anywhere — it is the one I would give someone who asked where to start.</p>
+        <p class="src">accesstoinsight.org</p>
+      </div>
+      <div class="entry">
+        <p class="d"><b>14</b>Sun</p>
+        <p class="t he">מה זה בכלל מיינדפולנס</p>
+        <p class="why he">ניסיון להסביר את זה במילים שלי, בלי מונחים ובלי ציטוטים, כדי לראות אם אני בכלל מבינה.</p>
+        <p class="src he">מחשבה</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────── Variant 2: its own page ───────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>Meaning 2 — a place</h2><span class="tagline">the stream is only yours; the icon opens theirs</span></div>
+  <p class="note">The home page never shows an AI note at all — 121 items, every one written or
+  chosen by you. The icon opens the 111 as a page of their own, titled, with a way back.
+  <b>This is the honest version if the AI notes are reference rather than reading</b>, and it
+  makes them easy to delete one day: nothing on the home page depends on them.</p>
+
+  <div class="frame">
+    <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="pageBody">
+      <div class="bar">
+        <span class="logo" style="color:var(--ink)">Library <span style="color:var(--ink-faint);font-weight:400">/ AI notes</span></span>
+        <span class="spacer"></span>
+        <button class="ico on"><span class="ai">AI</span></button>
+        <button class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></button>
+      </div>
+      <p class="note" style="padding:0 56px 4px;margin:0">111 notes written by Claude, not by you. They carry the tag <code>claude-written</code>.</p>
+      <div class="monthRule"><span>December</span><i></i></div>
+      <div class="entry ai">
+        <p class="d"><b>15</b>Mon</p>
+        <p class="t">Dependent origination, in plain words</p>
+        <p class="why">Written to check whether the twelve links can be followed without notes.</p>
+        <p class="src">AI note</p>
+      </div>
+      <div class="entry ai">
+        <p class="d"><b>11</b>Thu</p>
+        <p class="t">The five hindrances, as they actually show up</p>
+        <p class="why">A plain-language pass, one paragraph each.</p>
+        <p class="src">AI note</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────── the shapes ───────────────────── -->
+<section class="opt">
+  <div class="optHead"><h2>And the shape of it</h2><span class="tagline">grey on white, 17px, beside a magnifier and a pencil</span></div>
+  <p class="note">Four candidates. The two letters are the only one nobody has to learn; the
+  sparkle is what every other app uses, which makes it instantly readable and slightly
+  generic. All four are drawn at the real size, next to the icons they will stand beside.</p>
+  <div class="picks">
+    <div class="pick">
+      <div class="row">
+        <span class="ico"><span class="ai">AI</span></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></span>
+      </div>
+      <p>The letters</p><small>no guessing, no cliché</small>
+    </div>
+    <div class="pick">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></span>
+      </div>
+      <p>The sparkle</p><small>everyone's AI icon</small>
+    </div>
+    <div class="pick">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></span>
+      </div>
+      <p>The dotted ring</p><small>"not written by hand"</small>
+    </div>
+    <div class="pick">
+      <div class="row">
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-3.6L6 20z"/><path d="M9.5 9.5h5"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg></span>
+      </div>
+      <p>The bookmark</p><small>reference, not reading</small>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
