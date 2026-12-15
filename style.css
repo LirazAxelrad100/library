@@ -225,6 +225,16 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   font-family: 'Source Serif 4', Georgia, serif; font-size: 16px;
   border-color: var(--accent);
 }
+/* The why, once written, is read far more often than it is edited. */
+.whyBox .whyRead {
+  margin: 0; padding: 8px 14px;
+  font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5;
+  white-space: pre-wrap;
+  background: var(--card);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.whyBox .whyRead + button { margin-top: 6px; }
 .notes { margin-top: 22px; }
 .notes ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .notes li {
@@ -266,52 +276,6 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   .search { order: 3; width: 100%; flex-basis: 100%; }
   .readerHead h1 { font-size: 23px; }
   .body { font-size: 17px; }
-}
-
-/* ------------------------------------------------------------------ import
-   Phase 2's screen: whole folders of the Obsidian vault, chosen a group at a
-   time rather than 260 checkboxes. Only ever shown when the app is running on
-   this machine. */
-
-.groups { margin-top: 16px; display: grid; gap: 2px; }
-
-.groupRow {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas: "pick name" "pick what";
-  align-items: center;
-  column-gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  cursor: pointer;
-}
-.groupRow:hover { border-color: var(--accent); }
-.groupRow .groupPick { grid-area: pick; width: 17px; height: 17px; accent-color: var(--accent); }
-.groupRow .groupName { grid-area: name; font-weight: 600; }
-.groupRow .groupWhat { grid-area: what; font-size: 13px; color: var(--ink-soft); }
-
-/* The "what this does" disclosure. Folded away by default: the point of the
-   screen is one button, not a wall of explanation. */
-.aside { margin-top: 18px; font-size: 14px; color: var(--ink-soft); }
-.aside summary { cursor: pointer; color: var(--accent); }
-.aside ul { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; }
-.aside strong { color: var(--ink); }
-.aside code { font-size: 13px; }
-
-/* The running log. Monospace because it is a count of things, not prose. */
-.log {
-  margin-top: 16px;
-  padding: 12px 14px;
-  max-height: 220px;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--ink-soft);
-  white-space: pre-wrap;
 }
 
 /* ------------------------------------------------------------ tag filtering

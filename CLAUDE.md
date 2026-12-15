@@ -37,7 +37,8 @@ configuration was chosen for.
 
 **Also verified:**
 
-- `npm test` — **68 tests**, passing.
+- `npm test` — **33 tests**, passing (68 before the importer and its 37 tests
+  were removed on 2026-12-15).
 - `/api/scan` refuses an unauthenticated call (401), a junk token (401) and a
   request carrying the deployed site's Host header (403), leaking no vault text.
 - Phase 1, end to end against the real database, locally.
@@ -58,6 +59,25 @@ configuration was chosen for.
 - The two items she had saved by hand were deleted by her on purpose, as tests.
   They are soft-deleted, so the table holds 234 rows and shows 232.
 
+### 2026-12-15 — the 111 WIKI pages are tagged `claude-written`
+
+She asked whether everything under **Kept** is AI-written. It is: the vault's own
+`CLAUDE.md` hands Claude the `wiki/` layer outright (*"You own this layer
+entirely"*), and `WIKI/log.md` records every page's ingest. 109 of the 111 carry
+the same generated frontmatter and refer to her in the third person. Her writing
+is the sources behind them (48 are `source_type: own-writing`, built from her
+Substack essays) — the page text is Claude's.
+
+Done in SQL, not in code: one `tags` row, 111 `item_tags`, confirmed at 111 and
+visible on the cards. Out again with
+`delete from tags where name = 'claude-written';` (it cascades).
+
+**Open, and hers to settle: whether those 111 pages are worth keeping at all.**
+She is not sure they add anything, and none of them has been opened in the app
+yet — so this gets decided by reading three of them, not by arguing about the
+vault. The tag is what makes either outcome cheap: a bulk archive is one
+statement.
+
 ## Picking this up again
 
 1. `cd ~/Documents/projects/library && npm run dev` → http://127.0.0.1:4242
@@ -66,13 +86,33 @@ configuration was chosen for.
    Chrome's saved passwords under `liraz-diary.vercel.app`, or reset it in
    Supabase → Authentication → Users.
 3. `npm test` before and after any change to `lib/` or `api/`.
-4. To import the vault: `npm run dev`, sign in, then **Import vault** in the top
-   bar. That button only exists on `127.0.0.1` — the deployed copy cannot read a
-   disk and `/api/scan` refuses it anyway.
-5. If an import goes wrong, `docs/undo-import.sql` takes it back out in one
-   statement. Read it before the first run, not after.
+4. There is no importer any more — see the decision below. `docs/undo-import.sql`
+   is kept, because it is still the one statement that takes the 232 imported
+   items back out if she decides they are not worth having.
 
 ## Key decisions
+
+**Who wrote a page is a tag, not a column.** A `made_by` column, an importer rule
+that sets it and a test to protect that rule were planned and dropped: all of
+that machinery only pays off if the import keeps running, and it will not.
+**The library replaces the vault, it does not mirror it — there are no further
+imports** (her words, 2026-12-15: *"there will be no more importing — this
+library will replace the wiki which in any case did not serve me well, we don't
+need to copy it"*). So the fact lives as the `claude-written` tag, which already
+shows on a card, already filters when clicked, and can be renamed or deleted in
+the app. **Do not add the column, and do not build anything that assumes another
+import.**
+
+**The importer was removed, 2026-12-15**, at her word: *"please remove Import
+vault, this is done, not a feature"*, and then the reason behind it — *"i
+stopped using the vault some time ago, it did not work for me, i don't like
+Obsidian views and such and found no value in the wiki. i am trying again in a
+different approach."* Gone: the button, the import panel and its styles, ~253
+lines of `app.js`, `api/scan.js`, `lib/vault.js`, `lib/frontmatter.js` and
+`test/vault.test.js`. Kept: `docs/undo-import.sql`, and one test rescued into
+`test/config.test.js` — the Supabase key may never be written down twice, which
+is the bug that cost an hour and has nothing to do with vaults. All of it is in
+the git history. **Do not offer to bring it back.**
 
 **Same Supabase project as the diary.** This is the reason the library is hosted
 rather than local. The diary's `entries` and the library's `items` sit in one
@@ -113,6 +153,10 @@ the better path for login-walled and JavaScript-built pages, which is phase 4.
 no secret key exists anywhere in the repo and there is no server to trust.
 
 ### Phase 2 — importing the vault
+
+*History, kept for the reasoning. The importer itself was removed on
+2026-12-15 and the files named below (`/api/scan`, `lib/vault.js`,
+`lib/frontmatter.js`) no longer exist — only the 232 items it brought in do.*
 
 **Only the vault.** Downloads was surveyed and dropped: 113 files, and roughly a
 third of it is passport scans, an ID card, an apartment contract, insurance
@@ -265,6 +309,27 @@ Each of these is covered by a test now.
   covered the app forever after signing in. `[hidden] { display: none !important }`
   is now in `style.css` — do not remove it, every panel depends on it.
 
+### Found by her, 2026-12-15, on the first real save
+
+The tests cover `lib/` and `api/`; these two are browser code, so they were
+checked by driving the page instead — `node --check`, then the four states of
+each exercised in a browser and screenshotted.
+
+- **The tag suggestions were the alphabet.** `renderTagHints` took
+  `state.tags.slice(0, 12)` from a list ordered by name, and 14 of her 215 tags
+  begin with "a" — so every suggestion was `agents`, `ai`, `ajahn-…`. She could
+  not reach a tag she actually uses. Now typing narrows the row (so all 215 are
+  reachable) and an empty field shows the twelve **most used**, counted from
+  `item_tags`. Order derived from what she does, nothing to keep tidy. The count
+  rides on an embedded aggregate; if that query ever fails the names are fetched
+  alone and the row falls back to alphabetical.
+- **The `why` lived in a textarea for good.** After saving, the one field this
+  library is built around looked exactly like an empty form — three rows tall,
+  long reasons scrolling inside it. It is now a `blockquote` with an accent
+  border, and a field only after clicking **Edit**; leaving the field puts the
+  prose back. Save-as-you-type is untouched. An empty `why` is still shown as a
+  field, because there is nothing to read and a click would only be in the way.
+
 ## Gotchas that have already cost time
 
 **PostgREST returns 1,000 rows at most unless you ask for a count.** A plain
@@ -345,6 +410,6 @@ now built into `schema.sql`:
 4. Phase 4 — the clipper, stripped and repointed at the library. **Start by
    asking her what the new saving process should be.** She has said the vault's
    raw → WIKI two-step is being replaced and she will not support both, so the
-   shape of phase 4 is hers to decide, not the old clipper's to inherit. Until
-   then her clipper still writes into the vault, and re-running the import is
-   what brings new clips across — safe, and adds only what is new.
+   shape of phase 4 is hers to decide, not the old clipper's to inherit. Re-running
+   the import is **no longer** the answer for new clips: the vault is being left
+   behind, not kept in step (see "Key decisions").
