@@ -119,8 +119,22 @@ function debounce(fn, ms) {
 // page cannot inject markup or script into this app — the body text is arbitrary
 // content from the open web and is treated as such throughout.
 
+// A bare URL in the text is a link too. It is turned into a markdown link
+// labelled with its host *before* the link rules below run, so a saved page
+// that is a column of raw addresses reads as a list of places rather than as a
+// wall of percent-encoded Hebrew. A URL already inside `](...)` is preceded by
+// an opening bracket and is left alone.
+function linkLabel(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+function autolink(text) {
+  return text.replace(/(^|[^(\[\w])(https?:\/\/[^\s<>()[\]"']+)/g,
+    (m, before, url) => `${before}[${linkLabel(url)}](${url})`);
+}
+
 function inline(text) {
-  return text
+  return autolink(text)
     .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,
       (m, alt, src) => (safeUrl(src) ? `<img src="${safeUrl(src)}" alt="${alt}" loading="lazy">` : ''))
     .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g,
@@ -216,6 +230,71 @@ function renderMarkdown(source) {
   }
   flushParagraph(buffer);
   return out.join('\n');
+}
+
+/* ---------------------------------------------------- the compact excerpt
+ * The opening of an item, for the time line's expanded row.
+ *
+ * It is *markdown*, cut short and then rendered — not markdown with its
+ * characters filed off. A note written as a list is a list; stripping the
+ * bullets turned it into one grey run of lines that read as nothing, which is
+ * the whole of what this view is for.
+ *
+ * The length is counted in what a reader can see. A page saved as a column of
+ * links is almost entirely URL, so counting raw characters spent the budget on
+ * addresses and the preview came back empty-looking.
+ */
+const OPENING = 700;              // roughly a screen
+
+function plainLength(md) {
+  return md
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[#>*_`|~-]/g, '')
+    .trim().length;
+}
+
+// Cutting a single long line, without ever cutting through a link: a half link
+// renders as its own broken syntax, which is exactly the mess this fixes.
+function cutTo(line, budget) {
+  const parts = line.split(/(!?\[[^\]]*\]\([^)]*\))/g);
+  let out = '';
+  let seen = 0;
+  for (const part of parts) {
+    if (!part) continue;
+    const whole = /^!?\[[^\]]*\]\([^)]*\)$/.test(part);
+    const len = whole ? plainLength(part) : part.length;
+    if (seen + len <= budget) { out += part; seen += len; continue; }
+    if (whole) break;
+    const slice = part.slice(0, budget - seen);
+    const space = slice.lastIndexOf(' ');
+    out += space > 20 ? slice.slice(0, space) : slice;
+    break;
+  }
+  return out;
+}
+
+function excerpt(body, budget = OPENING) {
+  const lines = String(body || '').split('\n');
+  const kept = [];
+  let seen = 0;
+  let cut = false;
+
+  for (const line of lines) {
+    const len = plainLength(line);
+    if (seen + len > budget) {
+      const room = budget - seen;
+      if (room > 80) kept.push(cutTo(line, room));
+      cut = true;
+      break;
+    }
+    kept.push(line);
+    seen += len;
+  }
+
+  const text = kept.join('\n').replace(/\s+$/, '');
+  return text && cut ? `${text}…` : text;
 }
 
 // Blockquote contents are re-rendered, so the one level of escaping already
@@ -429,15 +508,14 @@ async function expandRow(item, row, box) {
     item.body = data?.body || '';
   }
   const tags = (state.itemTags?.[item.id] || []).filter(Boolean);
-  // Enough to judge something by without opening it. 400 was too little to
-  // tell two essays apart; this is roughly a screen.
-  const OPENING = 700;
-  const opening = String(item.body || '').replace(/[#>*_`]/g, '').trim().slice(0, OPENING);
+  // Enough to judge something by without opening it, drawn the way it was
+  // written: a list stays a list, a heading stays a heading, a link is a link.
+  const opening = excerpt(item.body);
 
   box.dataset.filled = '1';
   box.innerHTML = `
     ${item.why ? `<p class="tlWhy" dir="auto">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
-    ${opening ? `<p class="tlText" dir="auto">${esc(opening)}${item.body.length > OPENING ? '…' : ''}</p>` : ''}
+    ${opening ? `<div class="tlText" dir="auto">${renderMarkdown(opening)}</div>` : ''}
     ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
     <button class="quiet tlOpen" type="button">Open</button>`;
 

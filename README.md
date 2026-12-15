@@ -19,7 +19,16 @@ asks where to file anything.
 - **Say why.** The one field that matters, and the only one ever asked for.
 - **Find it again.** Full-text search across every title, every *why* and the full
   text of every saved page — in English and Hebrew.
-- **Inbox, Kept, Archived.** An unreviewed save is not a failure, it is an inbox.
+- **Time line, Cards, WIKI AI, Archived.** The first two are everything you
+  have, drawn two ways: a stream to read down, or a grid to scan. WIKI AI is the
+  111 notes Claude wrote from the vault. Archived is the only one you set by
+  hand.
+- **Highlight while you read.** Select text and a tooltip offers to keep it,
+  with a note saying why — which is what the AI reads when it starts proposing
+  connections.
+- **Tags that suggest themselves.** A saved page is matched against the tags you
+  already use, and the strong hits are filled in for you to keep or delete.
+  Nothing outside your own vocabulary is ever suggested.
 - **See the connections.** Every `[[link]]` drawn in the vault is a real
   connection here — open an item and it lists what it links to and what links
   back, each one a click away.
@@ -36,8 +45,9 @@ to add any.
 The Obsidian vault was read in once, in December 2026: 232 notes, the 1,051
 `[[wiki links]]` between them turned into real connections, 215 tags, and dates
 taken from the vault's own records rather than from today — so the oldest thing
-in the library is from 2019, not from the day it arrived. 111 WIKI pages landed
-in **Kept**, 121 clippings in **Inbox**. The vault itself was read and left
+in the library is from 2019, not from the day it arrived. The 111 WIKI pages
+Claude had written are tagged `claude-written` and live under **WIKI AI**; the
+121 clippings are the things she saved herself. The vault was read and left
 alone; nothing was moved, changed or deleted.
 
 **The importer has since been removed.** It was a one-off, not a feature: the

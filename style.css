@@ -352,7 +352,31 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   border-left: 3px solid var(--accent); padding-inline-start: 10px;
 }
 .tlWhy.none { border-color: var(--line); color: var(--ink-faint); font-style: italic; }
-.tlText { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-soft); }
+/* The opening of the item, rendered rather than flattened: whatever shape she
+   wrote it in survives into the compact row, at a smaller size. */
+.tlText { font-size: 14px; line-height: 1.6; color: var(--ink-soft); width: 100%; }
+.tlText > :first-child { margin-top: 0; }
+.tlText > :last-child { margin-bottom: 0; }
+.tlText p { margin: 0 0 .8em; }
+.tlText ul, .tlText ol { margin: 0 0 .8em; padding-inline-start: 1.3em; }
+.tlText li { margin-bottom: .3em; }
+.tlText h1, .tlText h2, .tlText h3, .tlText h4, .tlText h5, .tlText h6 {
+  margin: 1em 0 .35em; font-size: 15px; font-weight: 600; color: var(--ink);
+}
+.tlText a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.tlText blockquote {
+  margin: .8em 0; padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line); font-style: italic;
+}
+.tlText img { max-width: 100%; height: auto; border-radius: 6px; margin: .6em 0; }
+.tlText pre {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px; overflow-x: auto; font-size: 12px;
+}
+.tlText code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+.tlText hr { border: none; border-top: 1px solid var(--line); margin: 1em 0; }
+.tlText table { border-collapse: collapse; font-size: 13px; margin: .8em 0; }
+.tlText th, .tlText td { border: 1px solid var(--line); padding: 4px 8px; text-align: start; }
 
 @media (max-width: 620px) {
   .tlHead { grid-template-columns: 62px 1fr; gap: 8px; padding: 10px 6px; }

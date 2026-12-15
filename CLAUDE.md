@@ -14,7 +14,31 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
-## Status — 2026-12-14
+## Status — 2026-12-15
+
+**Phases 1, 2 and 3 are built and live.** A day's work on top of the import:
+the importer removed, highlighting built, the tabs rethought around what the
+items actually are, a time line view, and tags that suggest themselves. Each
+has its own section below; the short version is that the app is now something
+she reads in, not only something that holds things.
+
+What changed on 2026-12-15, in order:
+
+1. The 111 WIKI pages tagged `claude-written` — they are AI-written, and now
+   say so.
+2. The `why` made readable in the reader; the tag suggestions stopped being the
+   first twelve letters of the alphabet.
+3. **Import vault removed entirely** — a one-off that had happened, not a
+   feature. `api/scan.js`, `lib/vault.js`, `lib/frontmatter.js` and their tests
+   went with it.
+4. **Highlighting** (phase 3): select text, a tooltip offers *Highlight* or
+   *Highlight + note*; clicking a mark shows its note.
+5. **The tabs rethought**: Time line · Cards · WIKI AI · Archived, time line
+   first and default.
+6. **Tags matched from her own vocabulary**, written into the field at save
+   time.
+
+### The import, as it stands (2026-12-14)
 
 Phases 1 and 2 are built, tested and **run for real**. The vault is in.
 
@@ -47,17 +71,22 @@ configuration was chosen for.
 - The live deploy serves every file, `/api/extract` refuses unauthenticated
   calls there, and only the publishable key is shipped.
 
-**Not yet verified — start here:**
+**Used for real on 2026-12-15.** She saved a web page and wrote a note through
+the app, which is what turned up most of the day's work below: the `why` was
+unreadable, the tag suggestions were the alphabet, the first tag matcher tagged
+a Hebrew note `ai`. All fixed and pushed.
 
-- **Nothing has been saved through the live site.** Only locally. A 200 from
-  Vercel means the files are served, not that the app works.
-- Never opened on a phone, which is half the reason it is hosted at all.
+**Still not verified:**
+
 - File upload has never been exercised: no PDF or image has been through it, and
   the `originals` storage bucket has never had anything put in it.
-- Nothing has been read in the app yet — 232 items arrived, none have been
-  opened, given a *why*, or moved out of the inbox.
-- The two items she had saved by hand were deleted by her on purpose, as tests.
-  They are soft-deleted, so the table holds 234 rows and shows 232.
+- The phone. The layouts were checked at 375px in a browser, which is not the
+  same as iOS — the selection tooltip in particular behaves differently where
+  the system draws its own callout over a selection.
+- Reading. 232 items are in and almost none have been opened. **This is still
+  the point of the next sitting, not more building.**
+- The two items she had saved by hand in phase 1 were deleted by her on purpose,
+  as tests. They are soft-deleted, so the table holds 234 rows and shows 232.
 
 ### 2026-12-15 — the 111 WIKI pages are tagged `claude-written`
 
@@ -442,6 +471,27 @@ key and the grouping to change, in `renderTimeline`.
 so opening a row fetches that one item's text and keeps it on the object. Only
 one row is open at a time — this is for reading down a list.
 
+### The compact row shows the note, not a flattened copy of it (2026-12-15)
+
+Three things she found on the first read down the time line, all one cause: the
+preview took the body, deleted `# > * _` from it and printed the remains as one
+paragraph.
+
+- **A note written as a list came back as grey lines.** The excerpt is now cut
+  short as *markdown* and then rendered — a list stays a list, a heading a
+  heading. `excerpt()` + `renderMarkdown()`, not a character strip.
+- **A link was neither a link nor clickable.** Markdown links render as real
+  links now, and a **bare** URL anywhere in the app becomes one too, labelled
+  with its host (`autolink()` in `inline()`, so the reader gains this as well).
+- **An item that is mostly links previewed as nothing.** The 700-character
+  budget was counted on raw text, and a page of percent-encoded Hebrew URLs
+  spends it all on addresses. It is counted on **visible** text now
+  (`plainLength`), so the same item shows all four of its lines. The cut never
+  falls inside a link — half a link renders as its own broken syntax.
+
+Checked by drawing her three real rows in a throwaway page against the live
+`style.css`, not by reasoning about it.
+
 ## Tags suggested from her own vocabulary (2026-12-15)
 
 When a page is read, or a thought written, the strong matches against her 215
@@ -545,6 +595,13 @@ now built into `schema.sql`:
   vault folder to show. Cards show the folder instead; the reader falls back.
 - **No way to see all connections at once** — they are only visible from inside
   an item. A graph or a list across everything is a phase 5 question.
+- **No way to see all highlights at once** either, for the same reason and with
+  the same answer: build it after twenty exist, not before.
+- **A highlight whose text has changed stops drawing.** By design — the row and
+  its note stay — but nothing tells her it has happened. If re-extraction ever
+  becomes common, an orphaned highlight needs somewhere to show itself.
+- **The thought box is a fixed six rows**, whatever is typed into it. Noticed
+  2026-12-15, left alone; it grows with the text if it ever gets annoying.
 
 ## Things to avoid
 
@@ -565,14 +622,30 @@ now built into `schema.sql`:
 
 ## Next up
 
-1. Save something through the **live** site, and open it on a phone. Both are
-   still unproven and both are quick.
-2. Read in it. 232 items arrived and none have been opened; the inbox is the
-   point of the next sitting, not more building.
-3. Phase 3 — reading and highlighting.
-4. Phase 4 — the clipper, stripped and repointed at the library. **Start by
-   asking her what the new saving process should be.** She has said the vault's
-   raw → WIKI two-step is being replaced and she will not support both, so the
-   shape of phase 4 is hers to decide, not the old clipper's to inherit. Re-running
-   the import is **no longer** the answer for new clips: the vault is being left
-   behind, not kept in step (see "Key decisions").
+1. **Read in it, and highlight.** Everything needed is now there and almost
+   nothing has been read. Twenty highlights would answer three open questions
+   at once (below) that no amount of building can.
+2. **The phone.** Checked at 375px in a browser, never on iOS. The selection
+   tooltip is the thing to watch: iOS draws its own callout over a selection.
+3. **The highlights page** — every highlight across everything, the one piece
+   of phase 3 deliberately left out. Its shape depends on what twenty of them
+   look like, so it waits for step 1.
+4. **Phase 4 — saving from the browser.** The clipper, stripped and repointed.
+   **Start by asking her what the new saving process should be**: the vault's
+   raw → WIKI two-step is gone and she will not support both, so the shape is
+   hers to decide, not the old clipper's to inherit. There is no importer any
+   more and there will be no further imports.
+5. **Phase 5 — connections.** The groundwork is in: 1,051 of her own links,
+   highlights that carry a note, and `claude-written` to tell her thinking from
+   the AI's. Proposals only, always.
+
+**Open questions she has not settled, and should not be settled for her:**
+
+- **Density of the time line** at 232 rows — looser, tighter, or as it is.
+- **Whether the AI's notes should be marked in the time line**, which mixes
+  both kinds. She has said her own saves are the primary interest.
+- **Whether the 111 AI notes are worth keeping at all.** She is unsure; the
+  `claude-written` tag makes either answer cheap. Do not argue for them.
+- **Hebrew tags.** She has none — 0 of 215 — so Hebrew writing can only be
+  tagged `hebrew` and `own-writing` until she starts naming subjects in Hebrew.
+  The matcher picks them up the day she does.

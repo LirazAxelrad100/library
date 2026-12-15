@@ -99,12 +99,24 @@ note       id, item_id, body, created_at      -- thoughts added later, over time
 `why` is a field on the item because it is written once, at save time.
 `note` is a table because thinking about something continues after you save it.
 
-`status` is `inbox` or `kept` or `archived` — an unreviewed save is not a failure,
-it is an inbox item.
+`status` was `inbox` / `kept` / `archived`. *Revised 2026-12-15:* only
+`archived` still means anything. The first two were trying to be a triage queue
+and ended up holding "her clippings" and "the AI's notes about them", which is a
+fact about authorship — now carried by the `claude-written` tag, where it
+belongs. The tabs are Time line, Cards, WIKI AI and Archived; none of them is a
+status except the last.
+
+`highlight` was added in phase 3: `id, item_id, quote, prefix, suffix, note`.
+The quote and the ~40 characters either side, never an offset.
 
 ## Technical approach
 
 Local-first, and following the clipper's rule of no dependencies:
+
+*Revised: this described a local-only app. It became Supabase + Vercel so the
+diary and the library could share one database and one login — see CLAUDE.md,
+"Same Supabase project as the diary". Postgres full-text search replaced FTS5;
+originals go to Supabase Storage under 5 MB and stay on disk above it.*
 
 - **Node 24**, which has SQLite built in (`node:sqlite`) — no install, no build step
 - **SQLite + FTS5** for records and full-text search
@@ -121,7 +133,8 @@ what came before.
 or pasting a URL; write the why; tag it; see everything in a list; search it; open
 it. No highlighting, no AI. The point is to stop using bookmarks.
 
-**Phase 2 — drain the inbox.** *Built.* Import the Obsidian vault **flattened** —
+**Phase 2 — bring the vault in.** *Done, and the importer has since been
+removed — it was a one-off, and there will be no further imports.* Import the Obsidian vault **flattened** —
 the folder names survive as tags at most, never as structure. 260 notes and the
 1,051 `[[wiki links]]` between them, which become real connections. Read-only:
 the vault is not moved, changed or deleted, and every original's path is kept.
