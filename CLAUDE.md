@@ -143,6 +143,24 @@ lines of `app.js`, `api/scan.js`, `lib/vault.js`, `lib/frontmatter.js` and
 is the bug that cost an hour and has nothing to do with vaults. All of it is in
 the git history. **Do not offer to bring it back.**
 
+**It stays a web app. Asked and settled 2026-12-15**, as planning rather than
+building. The case *for* a native app is really one argument — the iOS share
+sheet, the one thing web cannot do, and capture friction is what kills a
+save-anything tool — plus one unknown: whether reading on mobile web actually
+annoys her. The case against is several, and the important ones are the reasons
+this project has survived where the vault and the clipper did not: no
+dependencies and no build step, a change seen a minute after it is written
+rather than days after review, one codebase, and a **portfolio that is a link a
+recruiter can click** rather than an app they would have to install. It would
+also split phase 5, which exists because the diary and the library share one
+Supabase.
+
+**What would change it is evidence, not argument.** The phone has never been
+tested, not once. Use it there first. If *capture* is the pain, an iOS Shortcut
+posting to a save endpoint buys the share sheet with no app and no new stack.
+If *reading* is the pain, that is when a native app becomes a real
+conversation. Until one of those is true, do not start one.
+
 **Same Supabase project as the diary.** This is the reason the library is hosted
 rather than local. The diary's `entries` and the library's `items` sit in one
 project under one account, so phase 5 can ask "what did I save the week I wrote
