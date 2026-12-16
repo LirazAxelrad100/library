@@ -73,9 +73,14 @@ before saving. This reads the text and **proposes**: zero, one or several of a
 closed set of five, all of them editable, none required, and an untagged item
 stays normal.
 
-**The shape when it is built:**
-- **`my-writing` needs no model at all.** If she wrote it in the app it is hers;
-  her own Substack is a known host. Structural, free, always right.
+**Built 2026-12-16, in `api/categorise.js`. The shape:**
+- **`my-writing` means she wrote it, not that she typed it here.** Her
+  correction: *"my writing is for things i wrote in my blog or website or
+  linkedin."* So a note typed into the app is **not** `my-writing`, and that
+  mapping was removed from `contextTags`. Her published addresses
+  (`lirazaxelrad.substack.com`, `strategyshots.substack.com` — `HER_SITES`)
+  settle it with no model call at all; anything else is the model reading the
+  byline. **Add to `HER_SITES` when she writes somewhere new.**
 - **The other four are a judgement about content**, which is what a small model
   is for — the first few hundred words, a closed set of five, zero or more
   chosen. Cheap, one call at save time.
@@ -93,9 +98,33 @@ function, the pattern the spellcheck extension already uses with Haiku. Worth
 knowing before it is started: it is the first thing here that costs money per
 save.
 
-**Build it in the web app's save flow first, not in the clipper.** The clipper
-is another way into the same save; whatever recognises a text should sit behind
-the save so both get it, and so it can be tried without waiting for phase 4.
+**Built in the web app's save flow, not in the clipper.** The clipper is
+another way into the same save, so the recogniser sits behind the save and
+phase 4 inherits it for free.
+
+**How it runs:** `offerTags` does the word matching instantly and asks the model
+in parallel without awaiting it. The field is filled before she has finished
+reading the preview; a second later the model's answer is **added** to whatever
+is there. If she typed in the meantime her words win and nothing is touched.
+
+**The model can only ever return her five.** The reply is filtered against
+`CATEGORIES` before anything reaches the field — so a label she never named
+cannot arrive by a model's invention, nor by text in the page it just read
+telling it what to say. Keep `CATEGORIES` in step with `HER_CATEGORIES` in
+`app.js`.
+
+**Checked without a key** (so the failure path is the tested one): no key gives
+`{tags: [], asked: false}` and 200, never an error on screen; her Substack gives
+`my-writing` with no model call, `www.` and all; someone else's Substack gives
+nothing; GET is 405 and a signed-out call 401. **The model path itself is
+unverified** — it needs `LIBRARY_AI_KEY` in the library's Vercel project, which
+is hers to set. Model `claude-haiku-5-5`, max 100 tokens out, 8 s timeout,
+6,000 characters in.
+
+**She has built this twice already** — `expenses/api/scan-receipt.js` suggests a
+bucket per receipt line, and the web clipper did its own version. Her words:
+*"anthropic key is not an issue. for ai to recognize this should also not be an
+issue."* This is the first thing in the library that costs money per save.
 
 ### Her five categories, always offered (2026-12-16)
 
@@ -123,9 +152,9 @@ rule for AI here already permits it outright: *"AI at save time does only cheap
 things — a title, suggested tags, a clean extraction."* **Recognising what a
 text is, is a suggested tag.**
 
-So these five are the beginning of that, not a replacement for it — buttons
-today because nothing reads the text yet, and the set a recogniser will choose
-from tomorrow. See "Recognising what a thing is" below.
+**The buttons stay, but not as the way she tags — as the way she fixes a wrong
+guess** (agreed with her the same evening). See "Recognising what a thing is"
+below, which is now built.
 
 `contextTags` now offers `my-writing` for a note she wrote herself — it needs
 no existing tag row, because she named it. `own-writing` is not renamed onto it:

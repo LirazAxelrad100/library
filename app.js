@@ -1494,7 +1494,8 @@ async function fetchUrl() {
       .slice(0, 240);
     setDir($('pvOpening'), $('pvOpening').textContent);
     $('preview').hidden = false;
-    offerTags(out.title || '', out.body || out.description || '');
+    offerTags(out.title || '', out.body || out.description || '',
+      { url, author: out.author || '' });
     say($('fetchState'), out.note || 'Read. Now say why you are saving it.', Boolean(out.note));
     $('why').focus();
   } catch (err) {
@@ -1693,24 +1694,26 @@ function hitsNeeded(name) {
   return 1;
 }
 
-/* Two tags that come from what a thing IS, not from any word inside it.
+/* One tag that comes from what a thing IS, not from any word inside it.
  *
  * Her 215 tags contain **no Hebrew at all**, so a note written in Hebrew can
  * only ever match a Latin word that happens to appear in it — which is exactly
- * how one stray "AI" became the only tag on a Hebrew note. These two are the
- * honest answer, and both are already hers: `own-writing` is on 50 of her
- * notes, `hebrew` on 2.
+ * how one stray "AI" became the only tag on a Hebrew note. `hebrew` is the
+ * honest answer and is already hers.
+ *
+ * **`my-writing` is not decided here.** It briefly was, for anything she typed
+ * into the app, and that was wrong — her words: *"my writing is for things i
+ * wrote in my blog or website or linkedin."* So it is about **authorship, not
+ * where it was typed**, and it is settled in `api/categorise.js`: by address for
+ * the sites she publishes on, and otherwise by the model reading the byline.
  */
-function contextTags(title, body, { own }) {
+function contextTags(title, body) {
   const has = (name) => state.tags.some((t) => t.name === name);
   const text = `${title} ${body || ''}`;
   const hebrew = (text.match(/[\u0590-\u05FF]/g) || []).length;
   const latin = (text.match(/[A-Za-z]/g) || []).length;
 
   const out = [];
-  // `my-writing` is one of her five standing categories, so it needs no tag row
-  // to exist first — she named it. `hebrew` is still gated on being hers.
-  if (own) out.push('my-writing');
   if (hebrew > latin && has('hebrew')) out.push('hebrew');
   return out;
 }
@@ -1735,17 +1738,74 @@ function suggestTags(title, body, opts = {}) {
   // Most mentions first, and a longer tag wins a tie: `thai-forest` says more
   // than `forest`.
   scored.sort((a, b) => b.hits - a.hits || b.name.length - a.name.length);
-  return [...new Set([...contextTags(title, body, opts), ...scored.map((t) => t.name)])]
+  return [...new Set([...contextTags(title, body), ...scored.map((t) => t.name)])]
     .slice(0, 4);
 }
 
-/* Put them in the field — but only if she has not typed her own. */
+/* Put them in the field — but only if she has not typed her own.
+ *
+ * Two passes, and the order matters. The word matcher runs here and now, so the
+ * field is filled before she has finished looking at the preview. The model is
+ * asked at the same time and answers a second or two later, and what it found
+ * is added to whatever is already there.
+ *
+ * **Nothing waits for the model.** If it is slow, offline, rate-limited or has
+ * no key, this function has already done its job and the save is unaffected —
+ * a save that waits on a network round trip is a save she stops making.
+ */
 function offerTags(title, body, opts = {}) {
   if ($('tags').value.trim()) return;
   const found = suggestTags(title, body, opts);
-  if (!found.length) return;
-  $('tags').value = `${found.join(', ')}, `;
-  renderTagHints();
+  if (found.length) {
+    $('tags').value = `${found.join(', ')}, `;
+    renderTagHints();
+  }
+  recognise(title, body, opts);        // deliberately not awaited
+}
+
+/* Ask the model what this thing is — one of her five, or none.
+ *
+ * Her reason for it, after being offered five buttons to tap: *"no reason for
+ * me to do it manually."* And what it has to do that matching cannot: *"the
+ * clipper should be able to recognize my writing, a research, a literature
+ * text."* `research` is not a word in a piece of research.
+ *
+ * It only ever adds. Anything she has typed since is left exactly as it is,
+ * and a category already in the field is not repeated.
+ */
+async function recognise(title, body, opts = {}) {
+  const before = $('tags').value;
+  try {
+    const { data: session } = await db.auth.getSession();
+    const res = await fetch('/api/categorise', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session?.session?.access_token || ''}`,
+      },
+      body: JSON.stringify({
+        title,
+        text: String(body || '').slice(0, 8000),
+        url: opts.url || '',
+        author: opts.author || '',
+      }),
+    });
+    if (!res.ok) return;
+    const { tags } = await res.json();
+    if (!Array.isArray(tags) || !tags.length) return;
+
+    // She may have typed while it was thinking. Her words win; this only adds.
+    const field = $('tags');
+    if (field.value !== before && field.value.trim() && !before.trim()) return;
+
+    const have = field.value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    const add = tags.filter((t) => !have.includes(t.toLowerCase()));
+    if (!add.length) return;
+    field.value = `${[...have.filter(Boolean), ...add].join(', ')}, `;
+    renderTagHints();
+  } catch {
+    // Nothing to tell her. An untagged item is normal and the buttons are there.
+  }
 }
 
 function renderTagHints() {
@@ -1847,7 +1907,7 @@ function wire() {
   // A thought has no "read it" step, so its suggestions come when she stops
   // writing it.
   $('noteBody').addEventListener('blur', () => {
-    offerTags($('noteTitle').value.trim(), $('noteBody').value.trim(), { own: true });
+    offerTags($('noteTitle').value.trim(), $('noteBody').value.trim());
   });
 
   // --- highlighting. The selection is the browser's; this is only the offer.
