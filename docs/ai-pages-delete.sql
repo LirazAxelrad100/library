@@ -62,3 +62,14 @@ select
 --   from links l join items i on i.id = l.from_item
 --                join items j on j.id = l.to_item;
 -- delete from links;
+
+-- ---------------------------------------------------------------- run, and done
+-- Run for real 2026-12-16. Step 4 reported:
+--   items 126, hidden 3, tags 8, links 0, highlights 1.
+-- 237 − 111 = 126, which is her 121 clippings plus the 5 saved through the app.
+-- links 0 confirms every connection came from the AI's pages, as expected.
+-- tags fell 215 -> 8: the rest only ever labelled an AI page and were cleared
+-- by step 3.
+--
+-- `docs/ai-notes-out.sql` was deleted with this run — it set `deleted = true`
+-- and offered to undo it, and there is nothing left for it to restore.

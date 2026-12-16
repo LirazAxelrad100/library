@@ -37,6 +37,25 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
+## Status — 2026-12-16 (evening)
+
+**The AI's 111 pages are deleted, for good.** Her decision: *"the importing part
+is done. we only need to keep the clippings. not the wiki links, not the ai
+pages, not the ai connections. delete them."* Run by her with
+`docs/ai-pages-delete.sql`; step 4 reported **items 126, hidden 3, tags 8,
+links 0, highlights 1**. 237 − 111 = 126, which is her **121 clippings plus the
+5 saved through the app**. `links 0` confirms what the import notes claimed:
+every one of the 1,051 connections came from the AI's pages. Tags fell from 215
+to **8**, because the rest only ever labelled an AI page.
+
+**`docs/ai-notes-out.sql` is gone** — it soft-deleted those rows and offered to
+restore them, and there is nothing left to restore. `isAiNote` and the filtering
+behind it stay in `app.js`, now permanently false; they cost nothing and the
+tag could in principle return if the AI ever writes here again.
+
+**What is left in the library is only hers**: her clippings, and what she has
+saved since. **This is the state the write view is built on.**
+
 ## Status — 2026-12-16 (morning)
 
 **The AI's 111 notes are out.** Run 2026-12-16: **123 showing, 114 hidden**, and
@@ -49,13 +68,13 @@ filtering behind them is kept in `visible()`, so putting the rows back puts the
 behaviour back; only the buttons are gone. The near-duplicate pairs —
 her clipping and the AI's write-up of it, almost the same title, one above the
 other — were most of what she had been reading as a bug. They are hidden, not
-destroyed; `docs/ai-notes-out.sql` brings them back.
+destroyed at that point. **They were deleted outright the same evening** — see the status above.
 
 **The original decision, kept for the reasoning**, at her word: *"as we are spending a
 lot of time on those ai notes, let's drop them, remove them for now, and get
 the essence of the product working properly."* The statement is written and
 waiting in `docs/ai-notes-out.sql` — **she runs it; it had not been run when
-this was written.** They are hidden (`deleted = true`), not destroyed, and the
+this was written.** (That file is gone now; the rows were deleted for good.) They are hidden (`deleted = true`), not destroyed, and the
 same file brings them back. This closes the open question that had been left
 for a month of her behaviour to answer; the behaviour answered it in a day.
 
