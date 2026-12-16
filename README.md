@@ -185,6 +185,7 @@ lib/supabase.js                  one place the project's keys are read from
 dev.js                           local server, stands in for Vercel
 test/                            node --test, no framework
 docs/spec.md                     what this is and why, in full
+docs/notes/                      the decisions, the bugs and the history
 docs/ai-pages-delete.sql         how the AI's pages were removed
 docs/undo-import.sql             taking the vault import back out
 ```

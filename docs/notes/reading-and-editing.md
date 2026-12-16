@@ -1,0 +1,160 @@
+# Reading, highlighting and editing
+
+The reading page and everything she can do to an item once it is saved.
+
+## Phase 3 — highlighting (built 2026-12-15)
+
+Select text in the reader, as anywhere else, and a small tooltip offers
+**Highlight**. Clicking an existing mark offers **Note** and **Remove**. That is
+the whole interface, at her word: *"i want to be able to select a section, like
+normal, nothing to develop, BUT once it is selected see a small tooltip with the
+option to highlight."* Nothing reimplements selecting.
+
+**A highlight stores the words, never a position.** `quote`, plus ~40 characters
+either side as `prefix`/`suffix`. Offsets break when a page is re-extracted; the
+quote does not. When the same sentence appears twice, the context either side
+decides which one was meant — tested, and it picks correctly. If the text is
+gone the mark simply does not draw; the row and its note stay.
+
+**The quote is cut from the body's own text, not from `selection.toString()`.**
+This one is not obvious and cost a rewrite: across a paragraph break the browser
+reports `"a habit.\n\nThe mind"` while the document holds `"a habit.\nThe
+mind"`. Storing what the selection said would have written down a quote that
+could never be found again. Both come from the same text now.
+
+**Both options sit on one tooltip, and a note is shown where it was made.**
+Two changes she asked for after using it: **Highlight** and **Highlight +
+note** are offered together on the selection rather than in two visits, because
+the reason is strongest at the moment of selecting — the same argument as the
+`why` field. And clicking a mark that carries a note shows **the note itself**,
+with Edit and Remove, instead of buttons alone. Before this the note existed
+only as a hover `title`, which a phone cannot show at all.
+
+**The note on a highlight is the point**, not decoration. The mark says *this
+mattered*; the note says *why*, and phase 5's AI reads the note. A marked
+highlight with a note is underlined as well as filled, so the two are told apart
+at a glance.
+
+**One mark per text node.** A selection can run across paragraphs and
+`surroundContents` refuses a range that half-contains an element, so each text
+node in the range is wrapped separately and they share a `data-id`. Wrapped from
+the end backwards, because splitting a node moves everything after it.
+
+**The row shows the `why` where there is one** — one line, clipped, in the
+reader's serif. A row that has a reason should not look like a row that does
+not; that difference is the map of what she has actually thought about. The
+expanded view shows 700 characters of the text, not 400: too little to tell two
+essays apart.
+
+**Navigation is a month strip, not paging.** Only months that have something,
+newest first, click to jump — the diary's own answer to the same problem.
+Nothing is hidden and nothing is paged: 232 rows is nothing for a browser, and
+seeing the shape of her own collecting is the reason this view exists. Revisit
+around a thousand items.
+
+Not built yet, and deliberately: a page listing every highlight across
+everything. The right shape for it depends on what twenty of them look like.
+
+## Time line (2026-12-15)
+
+A fifth tab beside Inbox / Kept / Archived / Everything: everything in one
+column, newest first, a row per item that opens in place — the diary's stream,
+not a wall of cards. Her words: *"a compact version of an item, data visible +
+option to expand (resembling the diary view)."*
+
+**It is a view, not a status.** `visible()` filters by status for the three
+real ones and returns everything for `all` and `timeline`. Nothing was added to
+the `status` column, and nothing should be.
+
+**Sorted and grouped by `created_at`** — when a thing entered the library.
+Every item has one, and for the 232 imported notes it is the vault's own date
+rather than the day of the import, so the timeline runs back to August 2026
+instead of starting at a flat wall of December. Where a page also carries a
+published date and the two differ, the row says *written …* as well. If she
+ever wants it ordered by when things were **written** instead, that is the sort
+key and the grouping to change, in `renderTimeline`.
+
+**A row is one line until asked.** The list query still does not fetch `body`,
+so opening a row fetches that one item's text and keeps it on the object. Only
+one row is open at a time — this is for reading down a list.
+
+### The compact row shows the note, not a flattened copy of it (2026-12-15)
+
+Three things she found on the first read down the time line, all one cause: the
+preview took the body, deleted `# > * _` from it and printed the remains as one
+paragraph.
+
+- **A note written as a list came back as grey lines.** The excerpt is now cut
+  short as *markdown* and then rendered — a list stays a list, a heading a
+  heading. `excerpt()` + `renderMarkdown()`, not a character strip.
+- **A link was neither a link nor clickable.** Markdown links render as real
+  links now, and a **bare** URL anywhere in the app becomes one too, labelled
+  with its host (`autolink()` in `inline()`, so the reader gains this as well).
+- **An item that is mostly links previewed as nothing.** The 700-character
+  budget was counted on raw text, and a page of percent-encoded Hebrew URLs
+  spends it all on addresses. It is counted on **visible** text now
+  (`plainLength`), so the same item shows all four of its lines. The cut never
+  falls inside a link — half a link renders as its own broken syntax.
+
+Checked by drawing her three real rows in a throwaway page against the live
+`style.css`, not by reasoning about it.
+
+## Editing an item after it is saved (2026-12-15)
+
+**Edit** in the reader's top bar turns the title into a field and the text into
+a textarea. Her words: *"option to edit a note after it's saved, from the full
+note view."*
+
+- **What is edited is the stored markdown, not the rendered copy.** A note
+  written as a list comes back as a list; nothing is lost in a round trip
+  through HTML.
+- **Save and Cancel, not save-as-you-type.** The `why` autosaves because it is
+  three lines and losing it would be the worst small failure here. A body is
+  the whole note, and a stray keystroke in a long snapshot should be something
+  she can walk away from — so Cancel is the undo, and leaving with unsaved
+  words asks first.
+- **Highlights survive it.** They are anchored to their quote, so a mark whose
+  sentence is still there is found and re-drawn after a save. One whose text
+  she removed stops drawing, which is how an orphaned highlight has always
+  behaved.
+- **An original with no text of its own has no Edit** (`canEdit`): a PDF or an
+  image shows the file where the text would go, and writing into `body` would
+  quietly replace it on screen.
+- ⌘/Ctrl+Enter saves, Escape cancels; the connections and later thoughts are
+  hidden while editing so Save is not a screen away.
+
+**Later thoughts moved below the text, same day.** She asked whether the
+highlight tooltip had made the box redundant. It has not — a highlight's note
+is tied to a passage, and coming back to a whole piece a month on has no
+passage to select — but it was in the wrong place: an empty form stood above
+the first word of every item. Now it sits under the text, the heading appears
+only when there are some, and the field opens from **+ Add a thought**. If it
+turns out she has written almost none of them, removing it is still the right
+call; that is a count to take before deleting a feature.
+
+**Not verified against the database.** The toggles, layout and shortcuts were
+driven in a browser; the `update` itself needs her signed-in session, so the
+first real save is hers to try.
+
+## Two found by her on the reading page (2026-12-16)
+
+**A hidden item still showed as a connection.** The 111 AI notes went out, and
+the first item she opened said *Linked from: WIKI — Thanissara on Chanda*,
+which is one of them. `renderLinks` fetched the other end by id and never asked
+whether it was deleted — a delete here is a tombstone, and row level security
+hands her own hidden rows straight back. `.eq('deleted', false)` now. **Any
+query that resolves an id to an item needs it.**
+
+**An item with no reason shows no `why` box at all.** Her words: *"this should
+appear only the first time an item is saved, not every time (we have a way to
+add thoughts)."* The reason is asked for once, while saving, when it is
+strongest; an empty box over every one of the 121 imported items is a form
+asking to be filled in on every page she opens to read. **This reverses
+yesterday's note** that an empty why should still be a field — that was
+reasoned from the save flow, this is from reading, and reading wins.
+
+- Clearing a reason and tabbing out does **not** make the box vanish under her
+  (`showWhy(value, keep)`); it vanishes next time the item is opened.
+- There is deliberately no "+ Add a reason". **+ Add a thought** under the text
+  is the way back in, and she has said she is not going back to fill in the old
+  ones.
