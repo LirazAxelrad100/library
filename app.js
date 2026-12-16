@@ -207,6 +207,35 @@ function when(iso) {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/* Saved, and edited since — two facts about one item, and the second only when
+ * it is true.
+ *
+ * Her question: *"maybe after editing it should show the last edit date?"* Yes
+ * for the label, no for the order of the stream. `updated_at` was already
+ * correct and shown nowhere, so an hour spent writing into a clipping left no
+ * trace at all. But Google Keep moves an edited note to the top and can afford
+ * to with twenty notes; with 126 that reshuffles the stream under her every
+ * time she touches something old. So the stream stays ordered by when a thing
+ * was saved, and the item says both.
+ *
+ * A day's gap is the test, because every imported clipping carries its import
+ * moment in `updated_at`, and "edited 13 Dec" on all 121 of them would be true
+ * and useless. **Check this against the real rows** — if an import wrote the two
+ * columns a second apart, this is right; if it wrote them a day apart, the
+ * threshold is wrong rather than the idea.
+ */
+const EDIT_GAP_MS = 86400000;
+
+function editedSince(item) {
+  if (!item || !item.updated_at || !item.created_at) return false;
+  return new Date(item.updated_at) - new Date(item.created_at) >= EDIT_GAP_MS;
+}
+
+function whenLabel(item) {
+  const saved = `saved ${when(item.created_at)}`;
+  return editedSince(item) ? `${saved} \u00b7 edited ${when(item.updated_at)}` : saved;
+}
+
 function host(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
 }
@@ -558,7 +587,7 @@ function unescapeForNest(text) {
 // entry, and a few hundred full snapshots is megabytes of text nobody is
 // reading yet — the body is fetched when an item is actually opened.
 const CARD_COLUMNS = 'id, kind, title, author, source_url, source_date, '
-  + 'file_path, storage_path, why, status, created_at';
+  + 'file_path, storage_path, why, status, created_at, updated_at';
 
 async function loadItems() {
   const { data, error } = await db.rpc('search_items', { q: state.query }).select(CARD_COLUMNS);
@@ -948,7 +977,7 @@ async function openItem(id) {
   const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
   if (item.author) bits.push(item.author);
   if (item.source_date) bits.push(`written ${when(item.source_date)}`);
-  bits.push(`saved ${when(item.created_at)}`);
+  bits.push(whenLabel(item));
   const link = safeUrl(item.source_url);
   $('rdMeta').innerHTML = esc(bits.join(' · '))
     + (link ? ` · <a href="${link}" target="_blank" rel="noopener noreferrer">${esc(host(link))}</a>` : '');
@@ -959,7 +988,6 @@ async function openItem(id) {
   $('archiveBtn').textContent = item.status === 'archived' ? 'Restore' : 'Archive';
   $('rereadBtn').hidden = !canReread(item);
   say($('readState'), '');
-  stopEdit();                                  // a reader opens reading
 
   if (item.body) {
     $('rdBody').innerHTML = renderBody(item);
@@ -982,7 +1010,7 @@ async function openItem(id) {
   $('list').hidden = true;
   $('empty').hidden = true;
   $('foot').hidden = true;
-  $('addPanel').hidden = true;
+  $('writePanel').hidden = true;
   $('tagLine').hidden = true;
   closeFind({ clear: false });
   window.scrollTo(0, 0);
@@ -1095,57 +1123,18 @@ function offerUndo(item, was, words) {
 }
 
 /* ------------------------------------------------------------- editing it
- * A saved item can be rewritten from its full view: the title and the text.
  *
- * What is edited is the **markdown that was stored**, not the rendered copy —
- * so a note written as a list is still a list when she comes back to it, and
- * nothing is lost in a round trip through HTML.
+ * There is no editor in the reader any more. Editing a clipped page and
+ * writing something new are the same act — her decision, 2026-12-16 — so Edit
+ * opens the write screen on this item and the form that used to live here is
+ * gone, along with its Save, its Cancel and its "leave without saving?"
+ * question. Nothing can be left unsaved now, so there is nothing to ask about.
  *
- * Unlike the `why`, this is not saved as it is typed. The why is three lines
- * and losing it would be the worst small failure here; a body is the whole
- * note, and an accidental keystroke in a 1,500-word snapshot should be
- * something she can walk away from. So: Save, Cancel, and a question if she
- * leaves with words that were never saved.
- *
- * Highlights are anchored to their quote, not to a position, so a mark whose
- * sentence survives the edit is found again and re-drawn. One whose text she
- * removed stops drawing; the row and its note stay, which is how an orphaned
- * highlight has always behaved here.
+ * Highlights are still anchored to their quote rather than to a position, so a
+ * mark whose sentence survives the edit is found again and re-drawn. One whose
+ * text she removed stops drawing; the row and its note stay, which is how an
+ * orphaned highlight has always behaved here.
  */
-function editing() {
-  return !$('rdEdit').hidden;
-}
-
-function dirty() {
-  if (!editing() || !state.open) return false;
-  return $('rdTitleEdit').value !== (state.open.title || '')
-    || $('rdBodyEdit').value !== (state.open.body || '');
-}
-
-function startEdit() {
-  if (!state.open) return;
-  hideTip();
-  $('rdTitleEdit').value = state.open.title || '';
-  $('rdBodyEdit').value = state.open.body || '';
-  $('rdTitle').hidden = true;
-  $('rdTitleEdit').hidden = false;
-  $('rdBody').hidden = true;
-  $('rdEdit').hidden = false;
-  $('editBtn').hidden = true;
-  $('reader').classList.add('editing');
-  say($('editState'), '');
-  $('rdBodyEdit').focus();
-}
-
-function stopEdit() {
-  $('rdTitle').hidden = false;
-  $('rdTitleEdit').hidden = true;
-  $('rdBody').hidden = false;
-  $('rdEdit').hidden = true;
-  $('editBtn').hidden = !canEdit(state.open);
-  $('reader').classList.remove('editing');
-  say($('editState'), '');
-}
 
 /* An original with no text of its own — a PDF or an image — is not editable
  * yet: the reader shows the file where the text would go, and writing into
@@ -1153,29 +1142,6 @@ function stopEdit() {
  * Edit. */
 function canEdit(item) {
   return Boolean(item) && (Boolean(item.body) || !item.storage_path);
-}
-
-async function saveEdit() {
-  if (!state.open) return;
-  const title = $('rdTitleEdit').value.trim();
-  const body = $('rdBodyEdit').value;
-  say($('editState'), 'Saving…');
-
-  changeItem(state.open.id, { title, body });
-
-  state.open.title = title;
-  state.open.body = body;
-  // The list holds its own copy of the row; keep it in step so Back does not
-  // show the old title, and so the time line's excerpt is the new text.
-  const row = state.items.find((it) => it.id === state.open.id);
-  if (row) { row.title = title; row.body = body; }
-
-  $('rdTitle').textContent = title || 'Untitled';
-  setDir($('rdTitle'), title);
-  $('rdBody').innerHTML = renderBody(state.open);
-  setDir($('rdBody'), state.open.body);
-  stopEdit();
-  await renderHighlights();
 }
 
 /* The why, shown rather than parked in a form field.
@@ -1291,7 +1257,6 @@ async function renderLinks() {
 
 function closeReader() {
   hideTip();
-  stopEdit();
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
@@ -1573,38 +1538,279 @@ async function dropHighlight() {
 
 // ----------------------------------------------------------- the add panel
 
-function setKind(kind) {
-  for (const tab of document.querySelectorAll('.kindTab')) {
-    tab.classList.toggle('is-on', tab.dataset.kind === kind);
-  }
-  for (const body of document.querySelectorAll('.kindBody')) {
-    body.hidden = body.dataset.for !== kind;
-  }
-  state.addKind = kind;
-  state.pending = null;
-  $('preview').hidden = true;
-  say($('fetchState'), '');
+/* ------------------------------------------------------- the write screen
+ *
+ * Her design, settled 2026-12-16, and the half of this product that was still
+ * a form.
+ *
+ * **One screen for both halves.** Something she writes from nothing, and
+ * something captured from the web, a PDF or a message, arrive in the same place
+ * and look the same. They differ only in what they bring with them — a title, a
+ * writer, a link — and those fields are not shown when there is nothing to put
+ * in them. Her rule for an empty title field: *"title - no need."*
+ *
+ * **No kind tabs.** They are gone. Her test instead: *"if a text appears in one
+ * batch its from the out side, if it appears word by word it's mine."* That is
+ * what `onWriteInput` watches. Mostly it will not have to — the clipper says
+ * what it is sending — but a paste is covered by it and needs no button.
+ *
+ * **No Save button**, which is the whole shape of this. It saves while she
+ * writes, into the browser first (`store.js`), and the piece moves up into the
+ * stream when she stops. The diary has worked this way for three months.
+ *
+ * It is also the editor: Edit on a saved item opens this screen on that item.
+ * Editing a clipped page and writing a new thought are the same act.
+ */
+
+const SAVE_MS = 900;                    // how long typing settles before a save
+const WRITE_IDLE_MS = 5 * 60 * 1000;    // a writing session this quiet has ended
+const BLOCK_CHARS = 40;                 // a jump this big did not come from a keyboard
+
+let writeSaveTimer = null;
+let writeIdleTimer = null;
+let lastTextLength = 0;
+
+const firstLine = (text) => String(text || '').trim().split('\n')[0].slice(0, 80);
+
+/** One row that grows with the text, to the cap the stylesheet sets. */
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+/* What the screen shows depends only on whether this thing came from somewhere
+ * else. Nothing is disabled or greyed: a field she does not need is not there.
+ */
+function showWriteFields() {
+  const w = state.write;
+  const captured = Boolean(w && w.captured);
+  $('wTitle').hidden = !captured;
+  $('wFrom').hidden = !captured;
+
+  const url = (w && w.sourceUrl) || '';
+  $('wLink').textContent = url ? host(url) : '';
+  $('wLink').href = safeUrl(url) || '#';
+  $('wLink').hidden = !url;
+
+  $('wText').placeholder = captured ? '' : 'Write.';
+}
+
+/** Start something of her own. */
+function openWrite() {
+  closeReader();
+  closeFind({ clear: false });
+  state.write = {
+    id: crypto.randomUUID(),
+    kind: 'note',
+    captured: false,
+    isNew: true,
+    started: false,                 // nothing written, so no row exists yet
+    asked: false,                   // the why has not been put to her
+    createdAt: new Date().toISOString(),
+    sourceUrl: '', sourceDate: null, file: null,
+  };
+
+  $('wTitle').value = '';
+  $('wAuthor').value = '';
+  $('wText').value = '';
+  $('tags').value = 'note, ';       // the floor, and the only one she chose
+  $('file').value = '';
   say($('fileState'), '');
-  say($('saveState'), '');
-}
+  say($('writeState'), '');
+  lastTextLength = 0;
 
-function openAdd() {
-  $('addPanel').hidden = false;
-  $('reader').hidden = true;
-  setKind('link');
-  $('url').value = ''; $('why').value = ''; $('tags').value = '';
+  showWriteFields();
   renderTagHints();
-  $('noteTitle').value = ''; $('noteBody').value = '';
-  $('url').focus();
+  $('writeWhen').textContent = `saved ${when(state.write.createdAt)}`;
+  $('writePanel').hidden = false;
+  $('list').hidden = true;
+  $('foot').hidden = true;
+  autoGrow($('wText'));
+  $('wText').focus();               // the cursor is in the text, as she asked
 }
 
-async function fetchUrl() {
-  const url = $('url').value.trim();
-  if (!url) return;
-  $('fetchBtn').disabled = true;
-  say($('fetchState'), 'Reading the page…');
-  $('preview').hidden = true;
+/** Open something that already exists, to write into it. */
+async function openWriteFor(item) {
+  if (!item) return;
+  await loadBody(item);
+  closeReader();
 
+  state.write = {
+    id: item.id,
+    kind: item.kind,
+    captured: Boolean(item.source_url || item.author || item.kind !== 'note'),
+    isNew: false,
+    started: true,
+    asked: true,                    // not asked again for something already kept
+    createdAt: item.created_at,
+    sourceUrl: item.source_url || '',
+    sourceDate: item.source_date || null,
+    file: null,
+  };
+
+  $('wTitle').value = item.title || '';
+  $('wAuthor').value = item.author || '';
+  $('wText').value = item.body || '';
+  $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
+  $('tags').value += $('tags').value ? ', ' : '';
+  say($('fileState'), '');
+  say($('writeState'), '');
+  lastTextLength = $('wText').value.length;
+
+  showWriteFields();
+  renderTagHints();
+  $('writeWhen').textContent = whenLabel(item);
+  $('writePanel').hidden = false;
+  $('list').hidden = true;
+  $('foot').hidden = true;
+  autoGrow($('wText'));
+  $('wText').focus();
+}
+
+/* Text that arrived in one block came from outside, so the screen grows the
+ * fields that belong to someone else's words and asks why it is being kept.
+ *
+ * Only when it is the first thing in the field. A sentence pasted into the
+ * middle of her own writing is writing, not a capture, and must not make a
+ * title field appear underneath her.
+ */
+function arrivedFromOutside(text) {
+  const w = state.write;
+  w.captured = true;
+  if (w.kind === 'note' && !w.sourceUrl) w.kind = 'note';
+  showWriteFields();
+
+  const url = text.trim();
+  if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
+
+  offerTags($('wTitle').value.trim(), text);
+  if (!w.asked) askWhy();
+}
+
+function onWriteInput() {
+  const w = state.write;
+  if (!w) return;
+  const text = $('wText').value;
+  const jump = text.length - lastTextLength;
+  const wasEmpty = lastTextLength === 0;
+  lastTextLength = text.length;
+
+  autoGrow($('wText'));
+  if (!w.captured && wasEmpty && jump >= BLOCK_CHARS) arrivedFromOutside(text);
+
+  clearTimeout(writeSaveTimer);
+  clearTimeout(writeIdleTimer);
+  writeSaveTimer = setTimeout(saveWrite, SAVE_MS);
+  writeIdleTimer = setTimeout(endWrite, WRITE_IDLE_MS);
+}
+
+/* The autosave. There is no other save.
+ *
+ * A piece with nothing in it is not an item: until something is written there is
+ * no row, and emptying a new one again takes the row back out rather than
+ * leaving a blank entry in the stream. The diary does exactly this.
+ */
+function saveWrite() {
+  const w = state.write;
+  if (!w) return;
+
+  const text = $('wText').value;
+  const title = $('wTitle').value.trim();
+  const author = $('wAuthor').value.trim();
+
+  if (!text.trim() && !title) {
+    if (w.started && w.isNew) {
+      changeItem(w.id, { deleted: true });
+      w.started = false;
+    }
+    return;
+  }
+
+  /* Everything that can still change is written every time.
+   *
+   * These four were first-write-only, and that was wrong in the one case that
+   * matters most. Pasting a link saves once while the fetch is still in the
+   * air — the body is the bare URL and there is no `source_url` yet — so by the
+   * time the page came back the item counted as started and the link, the kind
+   * and the published date were never written at all. The item had no address,
+   * which is exactly what Re-read needs, so Re-read was not offered. Found by
+   * her, 2026-12-16, on the first page she captured.
+   */
+  const fields = {
+    body: text,
+    title: title || firstLine(text),
+    author: author || null,
+    kind: w.kind,
+    source_url: w.sourceUrl || null,
+    source_date: w.sourceDate || null,
+  };
+
+  /* Only these belong to the first write. `created_at` is the moment she asked
+   * to have stamped, and writing it again later would move it — `store.js` has
+   * the note on why nothing may invent a `created_at`. */
+  if (!w.started) {
+    Object.assign(fields, { created_at: w.createdAt, status: 'inbox', why: '' });
+    w.started = true;
+  }
+
+  changeItem(w.id, fields);
+  say($('writeState'), 'Saved.');
+}
+
+/* The end of a writing session: she pressed Done, pressed Escape, or stopped
+ * for five minutes. What she wrote moves up into the stream.
+ */
+async function endWrite() {
+  clearTimeout(writeSaveTimer);
+  clearTimeout(writeIdleTimer);
+  if (!state.write) return;
+
+  const w = state.write;
+  saveWrite();
+  if (w.started) await saveTags(w.id, $('tags').value);
+
+  state.write = null;
+  $('writePanel').hidden = true;
+  $('list').hidden = false;
+  $('foot').hidden = false;
+  say($('writeState'), '');
+
+  flush();
+  await Promise.all([loadItems(), loadTags()]);
+}
+
+/* Why she is keeping it — asked once, when something arrives from outside, and
+ * closeable empty.
+ *
+ * It is a question rather than a field because that is what she asked for, and
+ * it is skippable because the rule of this project is that nothing is required.
+ * Her own writing is never interrupted by it: she is already saying why.
+ */
+function askWhy() {
+  const w = state.write;
+  if (!w) return;
+  w.asked = true;
+  $('whyAskText').value = '';
+  $('whyAskTitle').textContent = 'Why are you saving this?';
+  if (typeof $('whyAsk').showModal === 'function') $('whyAsk').showModal();
+}
+
+function keepWhy() {
+  const w = state.write;
+  const why = $('whyAskText').value.trim();
+  $('whyAsk').close();
+  if (!w || !why) return;
+  saveWrite();                     // make sure the row exists before patching it
+  if (w.started) changeItem(w.id, { why });
+  $('wText').focus();
+}
+
+/* A page, read and brought in whole. The one thing a browser cannot do for
+ * itself, which is why `api/extract` exists at all.
+ */
+async function readPageInto(url) {
+  const w = state.write;
+  say($('writeState'), 'Reading the page…');
   try {
     const { data: session } = await db.auth.getSession();
     const res = await fetch('/api/extract', {
@@ -1617,32 +1823,25 @@ async function fetchUrl() {
     });
     const out = await res.json();
     if (!res.ok) throw new Error(out.error || 'That page could not be read');
+    if (!state.write || state.write.id !== w.id) return;   // she moved on
 
-    state.pending = out;
-    $('pvTitle').textContent = out.title;
-    setDir($('pvTitle'), out.title);
-    $('pvMeta').textContent = [out.author, out.source_date, `${out.words} words`]
-      .filter(Boolean).join(' · ');
-    // Strip the Markdown properly rather than just deleting its punctuation.
-    // Deleting brackets turned "[Rani Molla](https://…/rani-molla)" into
-    // "Rani Mollahttps://…/rani-molla" — the name welded to its own link.
-    $('pvOpening').textContent = (out.body || out.description || '')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')     // images: drop entirely
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')   // links: keep the words
-      .replace(/[#*_>`]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 240);
-    setDir($('pvOpening'), $('pvOpening').textContent);
-    $('preview').hidden = false;
-    offerTags(out.title || '', out.body || out.description || '',
-      { url, author: out.author || '' });
-    say($('fetchState'), out.note || 'Read. Now say why you are saving it.', Boolean(out.note));
-    $('why').focus();
+    w.kind = 'article';
+    w.sourceUrl = url;
+    w.sourceDate = out.source_date || null;
+    $('wTitle').value = out.title || '';
+    $('wAuthor').value = out.author || '';
+    $('wText').value = out.body || '';
+    lastTextLength = $('wText').value.length;
+    showWriteFields();
+    autoGrow($('wText'));
+    setDir($('wTitle'), $('wTitle').value);
+
+    offerTags(out.title || '', out.body || '', { url, author: out.author || '' });
+    say($('writeState'), out.note || '', Boolean(out.note));
+    saveWrite();
+    if (!w.asked) askWhy();
   } catch (err) {
-    say($('fetchState'), err.message, true);
-  } finally {
-    $('fetchBtn').disabled = false;
+    say($('writeState'), err.message, true);
   }
 }
 
@@ -1654,94 +1853,54 @@ function kindOfFile(file) {
   return 'file';
 }
 
+/* A PDF or an image, which is the one thing that cannot arrive as text. Hence
+ * the quiet attach line under the tags rather than a tab of its own.
+ */
 async function takeFile(file) {
-  if (!file) return;
-  const kind = kindOfFile(file);
+  if (!file || !state.write) return;
+  const w = state.write;
   const mb = (file.size / 1048576).toFixed(1);
 
-  state.pending = {
-    kind,
-    title: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || file.name,
-    author: null, source_date: null, body: '', file,
-    tooBig: file.size > MAX_UPLOAD_BYTES,
-  };
+  w.kind = kindOfFile(file);
+  w.captured = true;
+  w.file = file.size > MAX_UPLOAD_BYTES ? null : file;
+  w.tooBig = file.size > MAX_UPLOAD_BYTES;
+  w.fileName = file.name;
 
-  // Text and Markdown are read straight into the body, so they are searchable
-  // immediately. A PDF's or an image's text needs real extraction, which is a
-  // later phase; for now the record is saved and the original is kept.
-  if (kind === 'note') {
-    state.pending.body = (await file.text()).slice(0, 200000);
+  if (!$('wTitle').value.trim()) {
+    $('wTitle').value = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim()
+      || file.name;
+  }
+  // Text and Markdown are read straight into the field, so she can write into
+  // them at once. A PDF's or an image's own text needs real extraction, which
+  // is a later phase; the record is kept and the original goes to storage.
+  if (w.kind === 'note') {
+    $('wText').value = (await file.text()).slice(0, 200000);
+    lastTextLength = $('wText').value.length;
+    autoGrow($('wText'));
   }
 
-  offerTags(state.pending.title, state.pending.body);
-  say($('fileState'), state.pending.tooBig
-    ? `${file.name} — ${mb} MB, too big to upload. The record will be saved and the file stays on your disk; the phase 2 importer will link it up.`
-    : `${file.name} — ${mb} MB. Now say why you are saving it.`, state.pending.tooBig);
-  $('why').focus();
+  showWriteFields();
+  say($('fileState'), w.tooBig
+    ? `${file.name} — ${mb} MB, too big to upload. The record is saved and the file stays on your disk.`
+    : `${file.name} — ${mb} MB.`, w.tooBig);
+
+  offerTags($('wTitle').value.trim(), $('wText').value);
+  saveWrite();
+  await uploadPending();
+  if (!w.asked) askWhy();
 }
 
-async function save() {
-  const why = $('why').value.trim();
-  const kind = state.addKind;
-
-  if (kind === 'note') {
-    const body = $('noteBody').value.trim();
-    if (!body && !why) { say($('saveState'), 'Write the thought first.', true); return; }
-    state.pending = {
-      kind: 'note',
-      title: $('noteTitle').value.trim() || body.split('\n')[0].slice(0, 80) || 'A thought',
-      author: null, source_date: null, body,
-    };
-  }
-
-  if (!state.pending) {
-    say($('saveState'), kind === 'link' ? 'Read the page first.' : 'Choose a file first.', true);
-    return;
-  }
-
-  $('saveBtn').disabled = true;
-  say($('saveState'), 'Saving…');
-
-  try {
-    const id = crypto.randomUUID();
-    const p = state.pending;
-    let storagePath = null;
-
-    if (p.file && !p.tooBig) {
-      storagePath = `${state.user.id}/${id}-${p.file.name}`.replace(/\s+/g, '_');
-      const { error } = await db.storage.from('originals')
-        .upload(storagePath, p.file, { contentType: p.file.type || undefined });
-      if (error) throw new Error(`The file would not upload: ${error.message}`);
-    }
-
-    const { error } = await db.from('items').insert({
-      id,
-      kind: p.kind,
-      title: p.title || 'Untitled',
-      author: p.author || null,
-      source_url: p.source_url || null,
-      source_date: p.source_date || null,
-      // Only a hint until the phase 2 importer records a real path: a browser is
-      // never told where on disk the file it was given actually lives.
-      file_path: p.tooBig ? p.file.name : null,
-      storage_path: storagePath,
-      body: p.body || '',
-      why,
-      status: 'inbox',
-    });
-    if (error) throw new Error(error.message);
-
-    await saveTags(id, $('tags').value);
-
-    $('addPanel').hidden = true;
-    state.pending = null;
-    await Promise.all([loadItems(), loadTags()]);
-    say($('saveState'), '');
-  } catch (err) {
-    say($('saveState'), err.message, true);
-  } finally {
-    $('saveBtn').disabled = false;
-  }
+/** The original itself, if it is small enough to be worth having on her phone. */
+async function uploadPending() {
+  const w = state.write;
+  if (!w || !w.file) return;
+  const path = `${state.user.id}/${w.id}-${w.file.name}`.replace(/\s+/g, '_');
+  const { error } = await db.storage.from('originals')
+    .upload(path, w.file, { contentType: w.file.type || undefined });
+  if (error) { say($('fileState'), `The file would not upload: ${error.message}`, true); return; }
+  w.file = null;
+  changeItem(w.id, { storage_path: path });
 }
 
 async function saveTags(itemId, raw) {
@@ -2002,12 +2161,11 @@ function renderTagHints() {
 // ------------------------------------------------------------------ wiring
 
 function wire() {
-  $('addBtn').addEventListener('click', openAdd);
+  $('addBtn').addEventListener('click', openWrite);
   $('tagFilter').addEventListener('click', () => setTag(state.tag));
   $('tagRename').addEventListener('click', askToRenameTag);
-  $('addClose').addEventListener('click', () => { $('addPanel').hidden = true; });
   $('homeBtn').addEventListener('click', () => {
-    $('addPanel').hidden = true;
+    endWrite();
     state.tag = null; state.query = ''; $('search').value = '';
     state.scope = 'all';
     closeFind({ clear: false });
@@ -2020,36 +2178,43 @@ function wire() {
     openFind();
   });
   $('findClose').addEventListener('click', () => { closeFind(); renderList(); });
-  $('backBtn').addEventListener('click', () => {
-    if (dirty() && !confirm('Leave without saving the changes?')) return;
-    closeReader();
-  });
+  $('backBtn').addEventListener('click', closeReader);
 
   $('rereadBtn').addEventListener('click', reread);
-  $('editBtn').addEventListener('click', startEdit);
-  $('editSave').addEventListener('click', saveEdit);
-  $('editCancel').addEventListener('click', () => {
-    if (dirty() && !confirm('Throw away the changes?')) return;
-    stopEdit();
-  });
+  // Edit opens the write screen on this item. There is no editor in the reader.
+  $('editBtn').addEventListener('click', () => openWriteFor(state.open));
 
-  // ⌘/Ctrl+Enter saves, Escape leaves — the two shortcuts a text field is
-  // expected to honour, so she never has to reach for the mouse mid-sentence.
-  $('rdBodyEdit').addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); saveEdit(); }
-    if (e.key === 'Escape') { e.preventDefault(); $('editCancel').click(); }
+  // --- the write screen. Nothing here is a Save button.
+  $('writeDone').addEventListener('click', endWrite);
+  $('wText').addEventListener('input', onWriteInput);
+  $('wTitle').addEventListener('input', () => {
+    clearTimeout(writeSaveTimer);
+    writeSaveTimer = setTimeout(saveWrite, SAVE_MS);
   });
-  $('rdTitleEdit').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); $('rdBodyEdit').focus(); }
+  $('wAuthor').addEventListener('input', () => {
+    clearTimeout(writeSaveTimer);
+    writeSaveTimer = setTimeout(saveWrite, SAVE_MS);
   });
-  $('fetchBtn').addEventListener('click', fetchUrl);
-  $('saveBtn').addEventListener('click', save);
+  // A paste is direct evidence of text from somewhere else, whatever its size,
+  // as long as it is the first thing in an empty field.
+  $('wText').addEventListener('paste', () => {
+    if (state.write && !state.write.captured && !$('wText').value.trim()) {
+      setTimeout(() => {
+        if (state.write && !state.write.captured) arrivedFromOutside($('wText').value);
+      }, 0);
+    }
+  });
+  $('wTitle').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
+  });
+  $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
+
+  $('whyAskKeep').addEventListener('click', keepWhy);
+  $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); $('wText').focus(); });
+  // Escape inside the dialog closes the dialog, never the writing behind it.
+  $('whyAsk').addEventListener('cancel', (e) => { e.preventDefault(); $('whyAsk').close(); });
+
   $('tags').addEventListener('input', renderTagHints);
-  // A thought has no "read it" step, so its suggestions come when she stops
-  // writing it.
-  $('noteBody').addEventListener('blur', () => {
-    offerTags($('noteTitle').value.trim(), $('noteBody').value.trim());
-  });
 
   // --- highlighting. The selection is the browser's; this is only the offer.
   $('hlAdd').addEventListener('click', () => keepSelection(false));
@@ -2081,11 +2246,7 @@ function wire() {
 
   window.addEventListener('scroll', () => { if (state.mark) hideTip(); }, { passive: true });
 
-  $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fetchUrl(); } });
 
-  for (const tab of document.querySelectorAll('.kindTab')) {
-    tab.addEventListener('click', () => setKind(tab.dataset.kind));
-  }
   for (const chip of document.querySelectorAll('.scope')) {
     chip.addEventListener('click', () => setScope(chip.dataset.scope));
   }
@@ -2108,12 +2269,21 @@ function wire() {
 
   // File picking and dropping
   $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
-  const drop = $('drop');
-  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault(); drop.classList.remove('over');
-    takeFile(e.dataTransfer.files[0]);
+  /* A file dropped anywhere on the write screen. There is no drop zone to aim
+   * at any more — the screen is the drop zone, which is one less thing to see
+   * and one less thing to miss. */
+  const panel = $('writePanel');
+  panel.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault(); panel.classList.add('over');
+  });
+  panel.addEventListener('dragleave', () => panel.classList.remove('over'));
+  panel.addEventListener('drop', (e) => {
+    panel.classList.remove('over');
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    e.preventDefault();
+    takeFile(file);
   });
 
   $('whyEdit').addEventListener('click', () => {
@@ -2201,13 +2371,15 @@ function wire() {
   window.addEventListener('online', () => { showSync(); flush(); });
   window.addEventListener('offline', showSync);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') flush();
-    else if (store.unsent()) flush();
+    if (document.visibilityState === 'visible') { flush(); return; }
+    if (state.write) saveWrite();
+    flush();
   });
   $('sync').addEventListener('click', () => { showSync(); flush(); });
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (state.write) { endWrite(); return; }
     if (state.open) { closeReader(); return; }
     if (state.finding) { closeFind(); renderList(); return; }
     if (state.tag) setTag(state.tag);

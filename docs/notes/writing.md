@@ -1,0 +1,133 @@
+# The write screen
+
+Built 2026-12-16, step 2 of the write view. `#writePanel` in `index.html`, the
+block under "the write screen" in `app.js`, `.write` in `style.css`.
+
+It replaces two things at once: the add panel ("Save something", with its three
+kind tabs) and the reader's in-place editor. Both are gone.
+
+## What she asked for, in her words
+
+She defined it herself, on 2026-12-16, as **two forms in one screen**: *"writing
+from scratch, a diary, a note"* and *"capturing existing content: from the web,
+pdf file, other resources… regardless of how."* And: *"both should appear in
+same gui an new note. the goal is to have same gui for both types of content,
+and gui being as simple as possible."*
+
+So the screen does not ask which kind of thing this is. It differs only in what
+the content brought with it, and a field with nothing to put in it is **not
+shown**, rather than shown empty:
+
+| | her writing | captured |
+|---|---|---|
+| date | grey, visible, not editable | same |
+| title | none — *"title - no need"* | its own field |
+| writer | none | its own small field |
+| link | none | shown under the writer |
+| why | never asked | asked once, closeable empty |
+| tags | `note`, five categories one tap away | the recogniser, as before |
+
+## How it knows which it is
+
+Her test, and it is a good one: *"if a text appears in one batch its from the
+out side, if it appears word by word it's mine. can that work?"*
+
+Yes. `onWriteInput` watches how much the field grew in one event. A jump of
+`BLOCK_CHARS` (40) or more did not come from a keyboard.
+
+Three things make it safe:
+
+- **Only when it is the first thing in the field.** A sentence pasted into the
+  middle of her own writing is writing. Without this guard a title field would
+  grow underneath her mid-paragraph.
+- **40 characters, not 2.** Phone autocorrect and Hebrew predictive text insert
+  a whole word at once. "Shalom" arriving in one event is still her typing;
+  checked.
+- **It is a fallback, not the mechanism.** The clipper (phase 4) will say what
+  it is sending. This only covers a paste, which she expects to be rare:
+  *"we wont be using the copy paste much, but the web clipper."*
+
+A pasted bare URL is treated as a page to read, and goes through `api/extract`
+as the old Address field did.
+
+## No Save button
+
+The whole shape of the thing. It saves while she writes — into the browser
+first (`docs/notes/saving.md`), to Supabase after — and the piece moves up into
+the stream when she stops. Stopping is Done, Escape, five minutes' quiet, or
+leaving the tab. This is the diary's arrangement, which she has written in for
+three months.
+
+Two consequences worth keeping:
+
+- **A piece with nothing in it is not an item.** The row is only created once
+  something is written, and emptying a new one again takes the row back out, so
+  opening the screen and changing her mind leaves nothing behind.
+- **The first write is the one that must satisfy the table.** It carries `kind`
+  (the only column with no default) and `created_at` (hers, because this is the
+  moment she asked to have stamped). Nothing invents either later.
+
+## The bug in the first save, found on the first capture
+
+She pasted a link, the page came in correctly — and there was no **Re-read**
+button on the item afterwards.
+
+Re-read needs `source_url`, and the item had none. `saveWrite` was writing
+`kind`, `source_url` and `source_date` **only on the first write**, on the
+reasoning that they are what the row needs to exist. But pasting a link saves
+once while the fetch is still in the air: the body is the bare URL, there is no
+address yet, and `started` is set. By the time the article came back the item
+counted as started, so the link, the kind and the published date were never
+written at all.
+
+Now everything that can still change is written every time, and only
+`created_at`, `status` and the empty `why` belong to the first write —
+`created_at` because it is the moment she asked to have stamped, and writing it
+again later would move it.
+
+**The shape of the mistake:** "the row needs this to be created" was treated as
+"this is known when the row is created". For anything fetched, it is not.
+
+## Both dates
+
+Her question: *"maybe after editing it should show the last edit date?"*
+
+An item now reads `saved 4 Aug · edited today`. `updated_at` was already correct
+and shown nowhere, so an hour spent writing into a clipping left no trace.
+
+**The order of the stream did not change.** Google Keep moves an edited note to
+the top and can afford to with twenty notes; with 126 it reshuffles the stream
+under her every time she touches something old, and she loses her place. Two
+facts, neither pretending to be the other.
+
+`edited` shows only when `updated_at` is at least a day after `created_at`
+(`EDIT_GAP_MS`), because every imported clipping carries its import moment and
+"edited 13 Dec" on all 121 of them would be true and useless. **Check this
+against the real rows** — if the import wrote the two columns a day apart rather
+than a second, the threshold is wrong, not the idea.
+
+## Checked
+
+- 57 tests, including a new `test/markup.test.js` that asserts every id `app.js`
+  reaches for exists in `index.html`. Removing the add panel left three dead
+  references (`url`, `drop`, the whole inline editor) and none of them threw
+  until the line ran — for a drop handler, that is when a file is dropped.
+- In the browser, signed out (the screen needs no session, because saving goes
+  to the browser first): typing character by character stays hers; a block
+  arriving at once flips to captured, grows the title and writer fields and asks
+  why; a single word arriving at once does **not**; emptying a new piece takes
+  its row back out; `whenLabel` shows one date for an import and two for a real
+  edit.
+- At 375px: no sideways scroll, and every editable field is 16px or more — below
+  that iOS zooms the page in and will not reliably zoom back out, which is the
+  diary's hardest-won rule.
+
+## Not checked
+
+- **Signed in.** The round trip, the tag writing on commit, the file upload and
+  the recogniser all need her account.
+- **The real phone.** 375px in a browser is not iOS, and this screen is a
+  textarea that grows — the diary needed four attempts to get that right against
+  the iOS keyboard. Its rules are in the diary's `CLAUDE.md` and were followed
+  here, not rediscovered.
+- **A file.** No PDF or image has ever been through this app, before or after.

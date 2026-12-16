@@ -229,11 +229,106 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .panelHead h2 { font-size: 19px; }
 .panelFoot { margin-top: 20px; display: flex; align-items: center; gap: 14px; }
 
-.pickKind { display: flex; gap: 6px; margin: 16px 0 4px; }
-.kindTab { font-size: 14px; padding: 6px 12px; color: var(--ink-soft); }
-.kindTab.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* ------------------------------------------------------- the write screen
 
-.why textarea { border-color: var(--accent); }
+   Half of this product is writing, so this screen is mostly the text and very
+   little else. Everything that is not her words is grey and small: the date,
+   the writer, the tags. The text itself is the reading page's serif, because
+   writing into a clipped page and reading it should not feel like two
+   different places. */
+
+.write.over { outline: 2px dashed var(--line); outline-offset: 10px; border-radius: 12px; }
+
+.write {
+  max-width: var(--wide); margin: 10px auto 0;
+  padding: 10px max(18px, env(safe-area-inset-left)) 40px;
+  display: flex; flex-direction: column;
+}
+
+.writeHead {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; min-height: 28px;
+}
+/* When it was saved. Not a field, not editable, and deliberately the quietest
+   thing on the screen. */
+.writeWhen {
+  font: 500 12px/1 'Assistant', sans-serif; letter-spacing: .04em;
+  color: var(--ink-faint); text-transform: lowercase;
+}
+
+/* A title she did not ask for would be a chore; a title that came with a page
+   is information. So it looks like a heading, not like an input. */
+.write .wTitle {
+  border: none; background: none; padding: 0; margin-bottom: 6px;
+  font: 600 25px/1.25 'Source Serif 4', Georgia, serif;
+  color: var(--ink);
+}
+.write .wTitle::placeholder { color: var(--ink-faint); font-weight: 400; }
+
+.wFrom { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.write .wAuthor {
+  border: none; background: none; padding: 0; width: auto; flex: 0 1 auto;
+  font: 400 13px/1.4 'Assistant', sans-serif; color: var(--ink-soft);
+}
+.write .wAuthor::placeholder { color: var(--ink-faint); }
+.wLink {
+  font: 400 12px/1.4 'Assistant', sans-serif; color: var(--ink-faint);
+  text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wLink:hover { color: var(--ink); text-decoration: underline; }
+
+/* One row that grows with what is typed, capped so it never eats the page —
+   the diary's composer, which is the shape she already writes in. */
+.write .wText {
+  border: none; background: none; padding: 0; resize: none;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 18px; line-height: 1.7; color: var(--ink);
+  min-height: 40vh; max-height: 70dvh; overflow-y: auto;
+}
+.write .wText:focus { outline: none; }
+.write .wText::placeholder { color: var(--ink-faint); }
+
+.writeFoot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.write .writeFoot input {
+  border: none; background: none; padding: 0;
+  font: 400 13px/1.5 'Assistant', sans-serif; color: var(--ink-soft);
+}
+.write .writeFoot input::placeholder { color: var(--ink-faint); }
+.wAttach {
+  display: inline-block; margin-top: 12px; cursor: pointer;
+  font: 400 12px/1.4 'Assistant', sans-serif; color: var(--ink-faint);
+}
+.wAttach:hover { color: var(--ink); text-decoration: underline; }
+
+/* The why, asked once when something arrives from outside. It is a dialog and
+   not a field because it is a question — and it closes empty, because the one
+   field that matters most is still not a required one. */
+.whyAsk {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--bg); color: var(--ink);
+  padding: 22px; max-width: 460px; width: calc(100% - 36px);
+}
+.whyAsk::backdrop { background: rgb(0 0 0 / .28); }
+.whyAsk h2 { font: 600 19px/1.3 'Source Serif 4', Georgia, serif; margin: 0 0 4px; }
+.whyAskHint { font-size: 13px; color: var(--ink-faint); margin: 0 0 14px; }
+.whyAsk textarea {
+  width: 100%; font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 16px; line-height: 1.6;
+}
+.whyAskFoot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+
+/* Saved, and edited since. Two facts about one item, and the second only when
+   it is true — see `editedLabel` in app.js. */
+.when .edited { color: var(--ink-faint); }
+
+@media (max-width: 720px) {
+  /* Never below 16px: iOS zooms the page in on a smaller field and does not
+     reliably zoom back out. The diary learned this the hard way. */
+  .write .wText, .write .wTitle, .write .wAuthor,
+  .write .writeFoot input, .whyAsk textarea { font-size: 16px; }
+  .write .wTitle { font-size: 22px; }
+  .write .wText { min-height: 46vh; }
+}
 
 .drop {
   display: grid; place-items: center; gap: 4px;
@@ -311,35 +406,8 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .notes .row { margin-top: 8px; }
 .notes .row button { align-self: stretch; }
 
-/* Editing an item in place. The field is the same size and face as the thing
-   it replaces, so rewriting a note does not feel like filling in a form. */
-.titleEdit {
-  width: 100%;
-  font-family: 'Assistant', sans-serif;
-  font-size: 28px; font-weight: 600; line-height: 1.25;
-  padding: 4px 8px; margin: 0 0 4px -8px;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--card);
-}
-.editBox { display: grid; gap: 10px; }
-.editBox textarea {
-  width: 100%;
-  font-family: 'Source Serif 4', Georgia, serif;
-  font-size: 17px; line-height: 1.6;
-  min-height: 40vh; padding: 12px;
-}
-.editBox .row { display: flex; align-items: center; gap: 10px; }
-.editBox .row > :first-child { flex: 0 0 auto; }   /* Save is a button, not a bar */
-.editBox .state { margin: 0; }
-
-/* While the text is a field, the things that hang off it are out of the way:
-   a connection or a later thought is not what she is editing, and they push
-   Save a screen further down. */
-.reader.editing .connections, .reader.editing .notes { display: none; }
-
-@media (max-width: 560px) {
-  .titleEdit { font-size: 23px; }
-}
+/* The in-place editor is gone: Edit opens the write screen on the item, so
+   editing a clipped page and writing a new thought are one screen. */
 
 /* The saved page itself. Serif, generous measure — this is for reading. */
 .body {

@@ -344,6 +344,49 @@ test('a layout wrapper named after a sidebar keeps its <main>', () => {
   assert.ok(textOf(body).includes('The sutta itself'));
 });
 
+test('a Substack post survives being called a newsletter', () => {
+  /* Her first real capture, 2026-12-16. Substack wraps every post in
+     <article class="typography newsletter-post post">, the junk pattern matched
+     "newsletter", and the article was deleted whole: the title, the writer and
+     the link all arrived and the text was two stray headings left outside it.
+
+     There is no <main> anywhere on the page, so the guard that saved
+     dhammatalks.org could not help. What identifies this one is that it holds
+     a container the extractor already knows is an article body. */
+  const tree = parse('<html><body>'
+    + '<article class="typography newsletter-post post">'
+    + '<div class="available-content"><p>' + 'The real article. '.repeat(40) + '</p></div>'
+    + '</article>'
+    + '</body></html>');
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('The real article'),
+    'the post was removed because its wrapper is called newsletter-post');
+});
+
+test('a newsletter signup box is still removed, article on the page or not', () => {
+  // The other half of the same rule: being spared is for something that holds
+  // an article body, not for anything with "newsletter" in its class.
+  const tree = parse('<html><body>'
+    + '<div class="post-content"><p>' + 'The real article. '.repeat(40) + '</p></div>'
+    + '<div class="newsletter-signup"><p>' + 'Subscribe for more. '.repeat(40) + '</p></div>'
+    + '</body></html>');
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('The real article'));
+  assert.ok(!textOf(tree).includes('Subscribe for more'),
+    'a signup box with a lot of words in it is still a signup box');
+});
+
+test('a small box is never spared, however it is named', () => {
+  // The size guard: the selector scan is not even reached below 400 characters,
+  // so a short "related" or "newsletter" strip goes as it always did.
+  const tree = parse('<html><body>'
+    + '<div class="related"><div class="post-content"><p>Other posts</p></div></div>'
+    + '<p>' + 'The real article. '.repeat(40) + '</p>'
+    + '</body></html>');
+  readable.clean(tree);
+  assert.ok(!textOf(tree).includes('Other posts'));
+});
+
 test('a real sidebar beside <main> still goes', () => {
   const tree = parse('<html><body><div class="wrap">'
     + `<main><p>${'The article. '.repeat(20)}</p></main>`

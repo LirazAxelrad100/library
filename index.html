@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -68,67 +68,63 @@
     <button id="tagRename" class="quiet small" type="button" hidden>Rename…</button>
   </div>
 
-  <!-- ---------------------------------------------------------------- add -->
-  <section id="addPanel" class="panel" hidden>
-    <div class="panelHead">
-      <h2>Save something</h2>
-      <button class="quiet" id="addClose" type="button">Cancel</button>
+  <!-- -------------------------------------------------------------- write -->
+  <!-- One screen for both halves of this product: something she writes, and
+       something she has captured. They differ only in what they bring with
+       them — a title, a writer, a link — and those fields are simply absent
+       when there is nothing to put in them. There are no kind tabs any more:
+       text that arrives in one block came from outside, text that arrives
+       character by character is hers, and the screen works that out itself.
+
+       There is no Save button. It saves while she writes, which is the diary's
+       arrangement and the one she has lived in for three months. -->
+  <section id="writePanel" class="write" hidden>
+
+    <!-- When it was saved, and nothing else. Grey, and not editable: this is
+         machinery, not something she decides. -->
+    <div class="writeHead">
+      <span class="writeWhen" id="writeWhen"></span>
+      <span class="spacer"></span>
+      <span class="state" id="writeState" role="status"></span>
+      <button class="quiet" id="writeDone" type="button">Done</button>
     </div>
 
-    <div class="pickKind" role="tablist">
-      <button class="kindTab is-on" data-kind="link" type="button">A web page</button>
-      <button class="kindTab" data-kind="file" type="button">A file</button>
-      <button class="kindTab" data-kind="note" type="button">A thought</button>
+    <!-- Captured content only. Hidden outright for her own writing: she asked
+         for no title on a thought, and an empty field labelled Title is not
+         "no title", it is a chore. -->
+    <input id="wTitle" class="wTitle" type="text" placeholder="Title" hidden>
+    <div class="wFrom" id="wFrom" hidden>
+      <input id="wAuthor" class="wAuthor" type="text" placeholder="Written by">
+      <a id="wLink" class="wLink" target="_blank" rel="noopener noreferrer"></a>
     </div>
 
-    <div class="kindBody" data-for="link">
-      <label>Address
-        <div class="row">
-          <input id="url" type="url" placeholder="https://…" autocomplete="off" spellcheck="false">
-          <button id="fetchBtn" type="button">Read it</button>
-        </div>
-      </label>
-      <p id="fetchState" class="state" role="status"></p>
-      <div id="preview" class="preview" hidden>
-        <h3 id="pvTitle" dir="auto"></h3>
-        <p class="meta"><span id="pvMeta"></span></p>
-        <p id="pvOpening" class="opening" dir="auto"></p>
-      </div>
-    </div>
+    <!-- The middle of the screen, and where the cursor is. Serif, because this
+         is read and written rather than operated. -->
+    <textarea id="wText" class="wText" spellcheck="true"></textarea>
 
-    <div class="kindBody" data-for="file" hidden>
-      <label class="drop" id="drop">
+    <div class="writeFoot">
+      <input id="tags" type="text" placeholder="tags, comma separated"
+             autocomplete="off" dir="auto" aria-label="Tags">
+      <span id="tagHints" class="tagHints"></span>
+      <label class="wAttach">
         <input id="file" type="file" hidden>
-        <span>Choose a file, or drop one here</span>
-        <small>PDF, image, text or Markdown</small>
+        <span>Attach a PDF or an image</span>
       </label>
       <p id="fileState" class="state" role="status"></p>
     </div>
-
-    <div class="kindBody" data-for="note" hidden>
-      <label>Title
-        <input id="noteTitle" type="text" placeholder="What is this?" dir="auto">
-      </label>
-      <label>The thought
-        <textarea id="noteBody" rows="6" dir="auto"></textarea>
-      </label>
-    </div>
-
-    <label class="why">Why are you saving this?
-      <textarea id="why" rows="3" dir="auto"
-        placeholder="The thing you will want to remember later. This is the only field that matters."></textarea>
-    </label>
-
-    <label>Tags <small class="optional">optional, and genuinely optional</small>
-      <input id="tags" type="text" placeholder="comma, separated" autocomplete="off" dir="auto">
-      <span id="tagHints" class="tagHints"></span>
-    </label>
-
-    <div class="panelFoot">
-      <button id="saveBtn" class="primary" type="button">Save</button>
-      <p id="saveState" class="state" role="status"></p>
-    </div>
   </section>
+
+  <!-- Why she is keeping it. Asked only for captured content, and closeable
+       empty — the field that matters most is still not a required one. -->
+  <dialog id="whyAsk" class="whyAsk">
+    <h2 id="whyAskTitle">Why are you saving this?</h2>
+    <p class="whyAskHint">The thing you will want to remember later.</p>
+    <textarea id="whyAskText" rows="4" dir="auto"></textarea>
+    <div class="whyAskFoot">
+      <button class="quiet" id="whyAskSkip" type="button">Not now</button>
+      <button class="primary" id="whyAskKeep" type="button">Keep it</button>
+    </div>
+  </dialog>
 
   <!-- --------------------------------------------------------------- list -->
   <main id="list" class="list"></main>
@@ -156,8 +152,6 @@
 
     <header class="readerHead">
       <h1 id="rdTitle" dir="auto"></h1>
-      <input id="rdTitleEdit" class="titleEdit" dir="auto" hidden
-             aria-label="Title" placeholder="Untitled">
       <p class="meta" id="rdMeta"></p>
       <div class="whyBox" id="whyBox">
         <h2>Why I saved this</h2>
@@ -189,18 +183,6 @@
         <button id="addNote" type="button">Add</button>
       </div>
     </section>
-
-    <!-- The same text as a field. Markdown in, markdown out: what is edited is
-         what was stored, not the rendered copy of it. -->
-    <div id="rdEdit" class="editBox" hidden>
-      <textarea id="rdBodyEdit" rows="18" dir="auto"
-                placeholder="Write it here."></textarea>
-      <div class="row">
-        <button id="editSave" type="button">Save</button>
-        <button class="quiet" id="editCancel" type="button">Cancel</button>
-        <p class="state" id="editState" role="status"></p>
-      </div>
-    </div>
   </article>
 
   <!-- The tooltip that appears over a selection. Selecting is the browser's
@@ -218,6 +200,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

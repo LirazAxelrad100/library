@@ -52,6 +52,52 @@ because `<main>` says outright which part of the page is the page.
 Two of those — Wikipedia and dhammatalks — were silently broken before anyone
 noticed, and both are sites she saves from.
 
+## A Substack post called a newsletter (2026-12-16)
+
+**Her first real capture through the write screen, and it came back empty.** The
+title, the writer, the link and the tags all arrived; the text was two stray
+headings — `#### Discussion about this post` and `### Ready for more?`.
+
+Reproduced straight away by running the page through the library's own
+extractor: **97,402 characters of text went into `clean()` and 98 came out.**
+
+Substack wraps every post in:
+
+```html
+<article class="typography newsletter-post post">
+  <div class="available-content"> … the article … </div>
+</article>
+```
+
+`JUNK_PATTERN` matches `newsletter`, so `clean()` deleted the article whole. The
+two headings that survived were the only prose *outside* it.
+
+**This is the third time a container has been removed for what it is called** —
+`container-with-sidebar` on dhammatalks.org, the WordPress `body` class list,
+and now this. The guard that existed, `holdsMain`, spares anything wrapping a
+`<main>`, and **Substack has no `<main>` at all**, so it could not help.
+
+The guard is now `holdsArticle`, and asks a second question: does this element
+contain a container the extractor already recognises as an article body
+(`CONTENT_SELECTORS`, whose very first entry is Substack's own
+`article .available-content`)? If so it is not furniture, whatever it is called.
+
+Below 400 characters the selector scan is not reached at all, so a genuine
+newsletter box, a short "related" strip and the like go exactly as before. Both
+halves are tested.
+
+**The rule this keeps proving: a name is not evidence.** `newsletter-post` is a
+post, `container-with-sidebar` is not a sidebar, and `israel-gaza-war` is not
+`israel`. Three different bugs, one mistake. The junk pattern can only ever be a
+hint, and anything acting on it needs a reason to believe the element is really
+furniture — its size, its link density, or what it contains.
+
+Checked after the fix: this post 10,808 chars, accesstoinsight.org 6,085,
+dhammatalks.org MN118 19,488, productcompass.pm 7,620 — all under 60 ms.
+
+**Anything she captured before the fix still holds the empty text.** Re-read in
+the reader fetches the page again and replaces it.
+
 ## A date from the wrong part of the page (2026-12-16)
 
 Her screenshot had three dates on one screen and none of them agreed. One was

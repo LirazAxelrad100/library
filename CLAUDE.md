@@ -11,6 +11,7 @@ they are needed:
 | `docs/notes/tags.md` | Tags, her five categories, and the recogniser |
 | `docs/notes/text-and-direction.md` | Hebrew and English, and her own writing as plain text |
 | `docs/notes/reading-and-editing.md` | The reading page, highlighting, editing, the time line |
+| `docs/notes/writing.md` | The write screen: one screen for both halves, and how it knows which it is |
 | `docs/notes/saving.md` | The browser-first layer: the queue, the cards, and the two ways it could lose writing |
 | `docs/notes/design.md` | How it looks and how it got there |
 | `docs/notes/decisions.md` | Why it is built this way, and the vault import |
@@ -66,12 +67,13 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **53**, passing |
-| Views | One stream, and a search page with two chips: Everything · Archived |
+| Tests | **60**, passing |
+| Views | One stream, a search page with two chips, and **one write screen** for new saves and for editing |
 | AI in the app | One call: `api/categorise.js` at save time. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
-**Gone, and not coming back:** the vault importer, the Cards view, the tab bar,
+**Gone, and not coming back:** the add panel and its three kind tabs, the
+reader's in-place editor with its Save and Cancel, the vault importer, the Cards view, the tab bar,
 the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 *Re-read all pages*, the AI's 111 pages and every connection derived from them.
 
@@ -110,10 +112,13 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 - **A highlight whose text has changed stops drawing.** By design — the row and
   its note stay — but nothing tells her it has happened. If re-extraction ever
   becomes common, an orphaned highlight needs somewhere to show itself.
-- **The thought box is a fixed six rows**, whatever is typed into it. Noticed
-  2026-12-15, left alone; it grows with the text if it ever gets annoying.
-  **The write view is where this gets fixed properly** — the diary's composer
-  is one row that grows, capped at `52dvh`, and that is the shape to copy.
+- ~~**The thought box is a fixed six rows**~~ — **fixed 2026-12-16** with the
+  write screen, which grows with the text and is capped, as the diary's
+  composer is.
+- **The write screen has never been used signed in.** Built and checked signed
+  out on 2026-12-16 — the screen needs no session, because saving goes to the
+  browser first. The round trip, the tags written on commit, the file upload and
+  the recogniser are all untried. `docs/notes/writing.md`.
 - **The categoriser has never run against the real model.** Every failure path
   is tested and every success path is not. First real save with
   `LIBRARY_AI_KEY` set will be the first time anyone sees what it says.
@@ -189,6 +194,12 @@ now built into `schema.sql`:
 - **Do not add `woocommerce`, `tribe`, or any plugin name to `JUNK_PATTERN`.**
   WordPress puts them all in the body's class attribute;
   `docs/notes/extractor.md`.
+- **A name is not evidence, and `JUNK_PATTERN` is only ever a hint.** Three
+  posts have now been deleted for what their wrapper was called —
+  `container-with-sidebar`, the WordPress body classes, and Substack's
+  `newsletter-post`. Anything acting on the pattern needs a second reason to
+  believe the element is furniture: `holdsArticle`, its size, its link density.
+  Same note.
 - **Do not gate `removeCardLists` on link density.** It was tried; a real
   related-posts block measures 0.10. `docs/notes/extractor.md`.
 - **`lib/frontmatter.js` is not a YAML parser and must not become one.** It
@@ -224,25 +235,18 @@ read the five points at the top of this file before proposing anything.
    there. Then save one page from each of her five categories and see what
    comes back; the model path has never run. Parked to 2026-12-17 at her word:
    *"Tomorrow."*
-1. **The write view.** Her answers of 2026-12-16 settle its shape: one screen
-   for new saves *and* for editing a clipped page, no kind tabs (text arriving in
-   one block is from outside, character by character is hers), a grey
-   non-editable date, title and author as their own small fields for captured
-   content only, the why-popup for captured content only and closeable empty,
-   `#note` as the only default tag with the five categories one tap away,
-   `#diary` dropped, and **no Save button** — step 1 of this, the browser-first
-   layer, is built.
-   **Both dates, agreed 2026-12-16.** An item reads `saved 4 Aug · edited
-   yesterday`: `updated_at` is already correct and shown nowhere, so an hour
-   spent writing into a clipping leaves no trace. The **order of the stream
-   stays by `created_at`** — Keep moves an edited note to the top and can,
-   with twenty notes; with 126 that reshuffles the stream under her every time
-   she touches something old and loses her place in it. Two facts, neither
-   pretending to be the other. **Check first** whether the 121 imported
-   clippings carry the import date in `updated_at`: if they do, every one of
-   them would read "edited 13 Dec", which is true and useless, so "edited"
-   shows only where she has actually written.
-   Her earlier words, 2026-12-15:
+1. ~~**The write view.**~~ **Built 2026-12-16**, both steps: the browser-first
+   layer (`docs/notes/saving.md`) and the screen itself
+   (`docs/notes/writing.md`). One screen for new saves *and* for editing a
+   clipped page, no kind tabs, a grey non-editable date, title and author only
+   when something came with them, the why asked once for captured content,
+   `#note` as the only default tag, `#diary` dropped, both dates on an item, and
+   **no Save button**. What is left of it is her own use of it.
+   **Still to check against the real rows:** whether the 121 imported clippings
+   carry their import moment in `updated_at`. "edited" is shown only when the
+   gap is a day or more, which is right if the import wrote the two columns
+   seconds apart and wrong if it wrote them a day apart.
+   Her words when she asked for it, 2026-12-15:
    *"next would be to make the write view (not save) look more modern, and
    focus on writing and or editing a text that was 'clipped'."* Two things, and
    the second is the interesting one: the add panel should be brought into the

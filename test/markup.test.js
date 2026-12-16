@@ -1,0 +1,55 @@
+/* The app and its page, kept in step.
+ *
+ * `app.js` reaches for elements by id and `index.html` is where they live, and
+ * nothing connects the two but spelling. Removing the add panel broke this in
+ * three places at once — `$('url')`, `$('drop')` and the whole inline editor —
+ * and none of it threw until the line ran, which for a drop handler is when a
+ * file is dropped and not before.
+ *
+ * So: every id the app asks for must exist. This is the test that would have
+ * caught it, and it costs nothing to keep.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+const idsInPage = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+const idsAskedFor = new Set([...app.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]));
+
+test('every element the app asks for is in the page', () => {
+  const missing = [...idsAskedFor].filter((id) => !idsInPage.has(id)).sort();
+  assert.deepEqual(missing, [],
+    `app.js reaches for ${missing.join(', ')}, which index.html does not have`);
+});
+
+test('the page and the stylesheet are cache-busted together with app.js', () => {
+  // A changed stylesheet served from a phone's cache looks like a styling bug
+  // that cannot be reproduced. The diary lost an evening to this.
+  for (const file of ['app.js', 'style.css', 'store.js']) {
+    const found = new RegExp(`${file.replace('.', '\\.')}\\?v=(\\d+)`).exec(html);
+    assert.ok(found, `${file} is loaded without a ?v= version`);
+  }
+});
+
+test('nothing is left pointing at the form the write screen replaced', () => {
+  // These were the add panel and the reader's inline editor. If a name comes
+  // back, it is a half-finished revert rather than a new feature.
+  for (const gone of ['addPanel', 'saveBtn', 'kindTab', 'rdBodyEdit', 'rdTitleEdit']) {
+    assert.ok(!app.includes(`'${gone}'`), `app.js still refers to ${gone}`);
+    assert.ok(!html.includes(`id="${gone}"`), `index.html still has ${gone}`);
+  }
+});
+
+test('the write screen is there, and has no Save button', () => {
+  for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'whyAsk']) {
+    assert.ok(idsInPage.has(id), `the write screen is missing ${id}`);
+  }
+  // The point of the thing: it saves while she writes.
+  assert.ok(!/>\s*Save\s*</.test(html), 'the write screen must not grow a Save button');
+});

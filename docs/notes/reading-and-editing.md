@@ -101,6 +101,15 @@ Checked by drawing her three real rows in a throwaway page against the live
 
 ## Editing an item after it is saved (2026-12-15)
 
+> **Overtaken 2026-12-16 by the write screen.** Everything below describes the
+> in-place editor, which no longer exists: **Edit** now opens the write screen
+> on the item, because editing a clipped page and writing a new thought are the
+> same act — her decision. `docs/notes/writing.md`. What survived unchanged is
+> the stored-markdown rule, how highlights behave, and `canEdit`. What went is
+> Save, Cancel and the "leave without saving?" question: nothing can be left
+> unsaved now, so there is nothing to ask about. The reasoning below is kept
+> because the one claim it got wrong is worth having in writing.
+
 **Edit** in the reader's top bar turns the title into a field and the text into
 a textarea. Her words: *"option to edit a note after it's saved, from the full
 note view."*
@@ -108,11 +117,14 @@ note view."*
 - **What is edited is the stored markdown, not the rendered copy.** A note
   written as a list comes back as a list; nothing is lost in a round trip
   through HTML.
-- **Save and Cancel, not save-as-you-type.** The `why` autosaves because it is
-  three lines and losing it would be the worst small failure here. A body is
-  the whole note, and a stray keystroke in a long snapshot should be something
-  she can walk away from — so Cancel is the undo, and leaving with unsaved
-  words asks first.
+- ~~**Save and Cancel, not save-as-you-type.**~~ **Wrong, and reversed a day
+  later.** The argument was that a stray keystroke in a long snapshot should be
+  something she can walk away from, so the body got Save and Cancel while the
+  `why` autosaved. She chose otherwise for the write screen: no Save button
+  anywhere. The flaw in the reasoning was treating Cancel as an undo — it only
+  undoes the keystroke you have not yet saved, and it does nothing at all about
+  the far more likely loss, a closed tab. A real undo is version history, which
+  this does not have either way.
 - **Highlights survive it.** They are anchored to their quote, so a mark whose
   sentence is still there is found and re-drawn after a save. One whose text
   she removed stops drawing, which is how an orphaned highlight has always
