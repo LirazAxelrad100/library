@@ -285,12 +285,17 @@ function extract(html, url) {
 
   const title = readable.getTitle(tree, url);
   const author = readable.getAuthors(tree).join(', ');
-  const published = readable.getPublished(tree);
   const description = readable.metaContent(tree, 'og:description', 'description', 'twitter:description');
+  // Read before cleaning: the JSON-LD this looks at lives in <script> tags,
+  // which clean removes.
+  const fromHead = readable.getPublished(tree);
 
   // Clean first, then choose. See findContent's note on why that order matters.
   readable.clean(tree);
   const content = readable.findContent(tree);
+  // Only then the fallback, and only inside the article: a <time> elsewhere on
+  // the page belongs to something else. See publishedInContent.
+  const published = fromHead || readable.publishedInContent(content);
   const markdown = toMarkdown(content, url);
 
   return {

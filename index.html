@@ -139,25 +139,29 @@
   <footer class="foot" id="foot">
     <button type="button" data-scope="archived">Archived</button>
     <button type="button" data-scope="ai">AI notes</button>
+    <button type="button" id="rereadAll">Re-read all pages</button>
     <button type="button" id="signOut">Sign out</button>
   </footer>
+  <p class="state" id="footState" role="status" hidden></p>
 
   <!-- ------------------------------------------------------------- reader -->
   <article id="reader" class="reader" hidden>
     <div class="readerBar">
       <button class="quiet" id="backBtn" type="button">&larr; Back</button>
       <span class="spacer"></span>
+      <button class="quiet" id="rereadBtn" type="button">Re-read</button>
       <button class="quiet" id="editBtn" type="button">Edit</button>
       <button class="quiet" id="archiveBtn" type="button">Archive</button>
       <button class="quiet danger" id="deleteBtn" type="button">Delete</button>
     </div>
+    <p class="state" id="readState" role="status"></p>
 
     <header class="readerHead">
       <h1 id="rdTitle" dir="auto"></h1>
       <input id="rdTitleEdit" class="titleEdit" dir="auto" hidden
              aria-label="Title" placeholder="Untitled">
       <p class="meta" id="rdMeta"></p>
-      <div class="whyBox">
+      <div class="whyBox" id="whyBox">
         <h2>Why I saved this</h2>
         <blockquote class="whyRead" id="rdWhyRead" dir="auto" hidden></blockquote>
         <button class="quiet" id="whyEdit" type="button" hidden>Edit</button>

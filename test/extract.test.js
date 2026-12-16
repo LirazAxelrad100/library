@@ -247,3 +247,109 @@ test('"fetch failed" is never what the person is shown', () => {
     assert.match(said, /finance\.yahoo\.com/);
   }
 });
+
+// --- lists of other posts, and layout wrappers that read as furniture --------
+//
+// Found on a real save: a talk on buddhism-israel.org came back as the site's
+// shopping cart, its breadcrumbs, and five links to other talks, with the talk
+// itself missing. Three separate causes, one per test below.
+
+const CARD = (n) => `
+  <div class="card">
+    <h3><a href="/other-${n}">Another piece entirely, number ${n}</a></h3>
+    <div class="tags"><a href="/t/a">one</a><a href="/t/b">two</a></div>
+    <p>An excerpt long enough to count as a sentence of prose, which is exactly
+       why a list of these can out-score the article it sits under, number ${n}.</p>
+  </div>`;
+
+const PAGE_WITH_RELATED = `<html><body>
+  <div class="page">
+    <div class="article-text">
+      <p>${'The article itself, which is what was saved and what should come back. '.repeat(12)}</p>
+      <p>${'A second paragraph of the same article, so the prose is clearly the bulk of this page. '.repeat(12)}</p>
+    </div>
+    <div class="more"><h3>More items</h3>
+      <div class="cards">${CARD(1)}${CARD(2)}${CARD(3)}${CARD(4)}</div>
+    </div>
+  </div>
+</body></html>`;
+
+test('a list of other posts is dropped, heading and all', () => {
+  const tree = parse(PAGE_WITH_RELATED);
+  readable.clean(tree);
+  const text = textOf(tree);
+  assert.ok(text.includes('The article itself'));
+  assert.ok(!text.includes('Another piece entirely'), 'the cards are gone');
+  assert.ok(!text.includes('More items'), 'and so is the heading that named them');
+});
+
+test('the article wins once the related list is out of the way', () => {
+  const tree = parse(PAGE_WITH_RELATED);
+  readable.clean(tree);
+  const body = readable.findContent(tree);
+  assert.ok(textOf(body).includes('The article itself'));
+  assert.ok(!textOf(body).includes('Another piece'));
+});
+
+test('an index page is not emptied by the same rule', () => {
+  // Here the list of links *is* the page: there is no article under it, so
+  // removing the cards would leave nothing at all.
+  const tree = parse(`<html><body><div class="listing">
+    ${CARD(1)}${CARD(2)}${CARD(3)}${CARD(4)}${CARD(5)}
+  </div></body></html>`);
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('Another piece entirely'));
+});
+
+test('two sections with linked headings are not a list', () => {
+  const tree = parse(`<html><body><div class="article-text">
+    <h3><a href="#a">Part one</a></h3><p>${'Prose. '.repeat(20)}</p>
+    <h3><a href="#b">Part two</a></h3><p>${'More prose. '.repeat(20)}</p>
+  </div></body></html>`);
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('Part one'));
+});
+
+test('a cart, a breadcrumb trail and a widget are furniture', () => {
+  const tree = parse(`<html><body>
+    <div class="site-header-cart"><p>Continue shopping, your basket is empty</p></div>
+    <div class="breadcrumbs"><a href="/">Home</a> / <a href="/library">Library</a></div>
+    <div class="widget woocommerce widget_shopping_cart"><p>Total cost of products</p></div>
+    <div class="article-text"><p>${'The article itself. '.repeat(20)}</p></div>
+  </body></html>`);
+  readable.clean(tree);
+  const text = textOf(tree);
+  assert.ok(text.includes('The article itself'));
+  assert.ok(!text.includes('Continue shopping'));
+  assert.ok(!text.includes('Total cost'));
+  assert.ok(!text.includes('Library'));
+});
+
+test("the body's own class list is never read as furniture", () => {
+  // WordPress writes its plugin list into <body class="…">, and one of those
+  // plugins is called woocommerce. Matching it there removes the document.
+  const tree = parse('<html><body class="woocommerce-active tribe-no-js menu-open">'
+    + `<div class="article-text"><p>${'Still here. '.repeat(20)}</p></div></body></html>`);
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('Still here'));
+});
+
+test('a layout wrapper named after a sidebar keeps its <main>', () => {
+  // dhammatalks.org wraps every sutta in <div class="container-with-sidebar">.
+  const tree = parse('<html><body><div class="container-with-sidebar">'
+    + `<main><p>${'The sutta itself. '.repeat(20)}</p></main></div></body></html>`);
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('The sutta itself'));
+  const body = readable.findContent(tree);
+  assert.ok(textOf(body).includes('The sutta itself'));
+});
+
+test('a real sidebar beside <main> still goes', () => {
+  const tree = parse('<html><body><div class="wrap">'
+    + `<main><p>${'The article. '.repeat(20)}</p></main>`
+    + '<div class="sidebar"><p>Subscribe to the newsletter today, every week.</p></div>'
+    + '</div></body></html>');
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('The article'));
+  assert.ok(!textOf(tree).includes('Subscribe to the newsletter'));
+});

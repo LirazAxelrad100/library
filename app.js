@@ -117,18 +117,46 @@ function autolink(text) {
     (m, before, url) => `${before}[${linkLabel(url)}](${url})`);
 }
 
-/* Which way a block of her writing runs.
+/* Which way a line of her writing runs.
  *
  * It has to be worked out and written down, not left to dir="auto": the lines
- * inside are isolated with <bdi>, and an isolate is invisible to the browser's
- * own guess, so a Hebrew poem would quietly come out aligned left. Decided per
- * block, so a Hebrew stanza and an English one each sit on their own side.
+ * inside are isolated, and an isolate is invisible to the browser's own guess,
+ * so a Hebrew poem would quietly come out aligned left.
+ *
+ * **Counted, not first-strong.** The Unicode rule is "whichever strong letter
+ * comes first decides", and on her library that rule is wrong often enough to
+ * be the bug she reported: a Hebrew line that opens with an English book title
+ * — `Listening to the Heart מתוך הספר`, `M.A. בפסיכותרפיה` — is a Hebrew line,
+ * and first-strong put it on the left. Her reading is full of these: Pali
+ * terms, English titles, Latin names inside Hebrew prose.
+ *
+ * So the letters are counted instead. A line with a real share of Hebrew in it
+ * is Hebrew. A quarter is the line, which is low on purpose — **Hebrew never
+ * aligns left**, and an English sentence quoting one Hebrew word stays well
+ * under it.
  */
 const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const RTL_RUN = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
+const LTR_RUN = /[A-Za-z\u00C0-\u024F]/g;
+const RTL_SHARE = 0.25;
 
 function baseDir(text) {
-  const first = String(text || '').match(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|[A-Za-z]/);
-  return first && RTL_CHAR.test(first[0]) ? 'rtl' : 'ltr';
+  const line = String(text || '');
+  const rtl = (line.match(RTL_RUN) || []).length;
+  if (!rtl) return 'ltr';
+  const ltr = (line.match(LTR_RUN) || []).length;
+  return rtl / (rtl + ltr) >= RTL_SHARE ? 'rtl' : 'ltr';
+}
+
+/* Set an element's direction from the text it is about to show.
+ *
+ * `dir="auto"` in the markup is left on the fields she types into, where the
+ * browser should follow her keystrokes. Everywhere text is *shown* it is set
+ * here instead, because auto is first-strong and first-strong is what put
+ * "Listening to the Heart מתוך הספר" on the left.
+ */
+function setDir(el, text) {
+  if (el) el.dir = baseDir(text);
 }
 
 /* Each line, on its own side.
@@ -211,7 +239,7 @@ function renderMarkdown(source) {
     if (heading) {
       flushParagraph(buffer);
       const level = Math.min(heading[1].length + 1, 6);   // a snapshot's h1 is an h2 here
-      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      out.push(`<h${level} dir="${baseDir(heading[2])}">${inline(heading[2])}</h${level}>`);
       i += 1; continue;
     }
 
@@ -225,7 +253,8 @@ function renderMarkdown(source) {
       while (i < lines.length && /^\s*&gt;/.test(lines[i])) {
         quoted.push(lines[i].replace(/^\s*&gt;\s?/, '')); i += 1;
       }
-      out.push(`<blockquote>${renderMarkdown(unescapeForNest(quoted.join('\n')))}</blockquote>`);
+      out.push(`<blockquote dir="${baseDir(quoted.join(' '))}">`
+        + `${renderMarkdown(unescapeForNest(quoted.join('\n')))}</blockquote>`);
       continue;
     }
 
@@ -242,19 +271,25 @@ function renderMarkdown(source) {
         }
       }
       const tag = ordered ? 'ol' : 'ul';
-      out.push(`<${tag}>${items.map((t) => `<li>${inline(t)}</li>`).join('')}</${tag}>`);
+      // The list is given the side its items mostly take, so the bullets sit on
+      // the right of a Hebrew list; each item then keeps its own direction, so
+      // one English line among them still reads from the left.
+      out.push(`<${tag} dir="${baseDir(items.join(' '))}">`
+        + `${items.map((t) => `<li dir="${baseDir(t)}">${inline(t)}</li>`).join('')}</${tag}>`);
       continue;
     }
 
     if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
       flushParagraph(buffer);
-      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
+      const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const cell = (tag, c) => `<${tag} dir="${baseDir(c)}">${inline(c)}</${tag}>`;
       const head = cells(line);
       i += 2;
       const rows = [];
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(cells(lines[i])); i += 1; }
-      out.push(`<table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead>`
-        + `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      out.push(`<table dir="${baseDir(head.join(' '))}">`
+        + `<thead><tr>${head.map((c) => cell('th', c)).join('')}</tr></thead>`
+        + `<tbody>${rows.map((r) => `<tr>${r.map((c) => cell('td', c)).join('')}</tr>`).join('')}</tbody></table>`);
       continue;
     }
 
@@ -585,8 +620,8 @@ async function expandRow(item, row, box) {
 
   box.dataset.filled = '1';
   box.innerHTML = `
-    ${item.why ? `<p class="tlWhy" dir="auto">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
-    ${opening ? `<div class="tlText" dir="auto">${isPlainNote(item) ? renderPlain(opening) : renderMarkdown(opening)}</div>` : ''}
+    ${item.why ? `<p class="tlWhy" dir="${baseDir(item.why)}">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
+    ${opening ? `<div class="tlText" dir="${baseDir(opening)}">${isPlainNote(item) ? renderPlain(opening) : renderMarkdown(opening)}</div>` : ''}
     ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
     <button class="quiet tlOpen" type="button">Open</button>`;
 
@@ -639,8 +674,8 @@ function renderTimeline(rows, list) {
           ${isAiNote(it) ? '<span class="ai">AI</span>' : ''}
         </span>
         <span class="tlMain">
-          <span class="tlTitle" dir="auto">${esc(it.title || 'Untitled')}</span>
-          ${it.why ? `<span class="tlLine" dir="auto">${esc(it.why)}</span>` : ''}
+          <span class="tlTitle" dir="${baseDir(it.title)}">${esc(it.title || 'Untitled')}</span>
+          ${it.why ? `<span class="tlLine" dir="${baseDir(it.why)}">${esc(it.why)}</span>` : ''}
           <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
         </span>
       </button>
@@ -752,6 +787,7 @@ async function openItem(id) {
   }
 
   $('rdTitle').textContent = item.title || 'Untitled';
+  setDir($('rdTitle'), item.title);
   const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
   if (item.author) bits.push(item.author);
   if (item.source_date) bits.push(`written ${when(item.source_date)}`);
@@ -764,10 +800,13 @@ async function openItem(id) {
   showWhy(item.why);
   say($('whyState'), '');
   $('archiveBtn').textContent = item.status === 'archived' ? 'Restore' : 'Archive';
+  $('rereadBtn').hidden = !canReread(item);
+  say($('readState'), '');
   stopEdit();                                  // a reader opens reading
 
   if (item.body) {
     $('rdBody').innerHTML = renderBody(item);
+    setDir($('rdBody'), item.body);
   } else if (item.storage_path) {
     const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
     const url = data?.signedUrl;
@@ -790,6 +829,153 @@ async function openItem(id) {
   $('tagLine').hidden = true;
   closeFind({ clear: false });
   window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------- reading it again
+ * **Re-read** fetches the page again and replaces the stored text with a fresh
+ * extraction.
+ *
+ * It exists because the extractor keeps getting better and the snapshots do
+ * not. A page saved before a fix carries that fix's bug for ever — one of hers
+ * came back with the site's shopping cart, its breadcrumbs and five links to
+ * other articles welded around the talk she wanted. Fixing the extractor did
+ * nothing for the copy already in the table, and deleting and saving again
+ * would have thrown away the `why`, the tags and the highlights.
+ *
+ * What is kept: everything except the text. The title is offered only if the
+ * item has none, because she may well have renamed it herself. Highlights are
+ * anchored to their quote, so the ones whose sentence survives are drawn again;
+ * one whose passage the new extraction dropped stops drawing, which is how an
+ * orphaned highlight already behaves.
+ *
+ * Asked first, because it overwrites words — including any editing she has done
+ * by hand.
+ */
+function canReread(item) {
+  return Boolean(item) && Boolean(safeUrl(item.source_url)) && !item.storage_path;
+}
+
+/** Fetch a page again and hand back the extraction. Throws with a sentence. */
+async function readAgain(url) {
+  const { data: session } = await db.auth.getSession();
+  const res = await fetch('/api/extract', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${session?.session?.access_token || ''}`,
+    },
+    body: JSON.stringify({ url }),
+  });
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error || 'That page could not be read');
+  if (!out.body || !out.body.trim()) throw new Error('Nothing readable came back');
+  return out;
+}
+
+/* ------------------------------------------------- reading them all again
+ * **Re-read all pages**, in the foot.
+ *
+ * One page at a time is not a product when 121 of them were saved by an
+ * extractor that has since been fixed three times. This walks every saved page
+ * that has an address, reads it again, and says how it went.
+ *
+ * - **It does not try to spare items she has edited**, and that was a bug worth
+ *   writing down: `updated_at` looked like the signal, and it is not. The
+ *   import backdated `created_at` to the vault's own date while `updated_at`
+ *   defaulted to `now()`, so all 232 imported items read as "edited" and the
+ *   run found nothing to do. Nothing in the schema can tell her edit from the
+ *   importer's write, so the confirmation says plainly that hand-edited text is
+ *   replaced too, and the choice is hers.
+ * - **A few at a time, not all at once.** Each one is a real fetch of someone
+ *   else's site through a serverless function; 121 in parallel is rude and
+ *   times out.
+ * - **It can be stopped**, and what has already been written stays written.
+ * - A page that fails is counted and named, not retried. Sites go down, and a
+ *   run that stops on the first failure would never finish.
+ */
+let readingAll = false;
+
+async function rereadAll() {
+  const btn = $('rereadAll');
+  const line = $('footState');
+  if (readingAll) { readingAll = false; btn.textContent = 'Re-read all pages'; return; }
+
+  const { data, error } = await db.from('items')
+    .select('id, title, source_url, storage_path')
+    .eq('deleted', false).not('source_url', 'is', null);
+  if (error) { line.hidden = false; say(line, 'The list could not be read.', true); return; }
+
+  const pages = (data || []).filter((it) => !it.storage_path && safeUrl(it.source_url));
+
+  if (!pages.length) {
+    line.hidden = false;
+    say(line, 'Nothing to re-read \u2014 no saved page here has a web address.');
+    return;
+  }
+  if (!confirm(`Read ${pages.length} saved pages again and replace their text?\n\n`
+    + 'This fetches each page from its own website, so it takes a few minutes.\n\n'
+    + 'Your reasons, tags and highlights are kept. Any page whose text you have '
+    + 'edited by hand is replaced too.')) return;
+
+  readingAll = true;
+  btn.textContent = 'Stop';
+  line.hidden = false;
+  let done = 0; let failed = 0;
+  const queue = pages.slice();
+
+  const worker = async () => {
+    while (readingAll && queue.length) {
+      const it = queue.shift();
+      try {
+        const out = await readAgain(it.source_url);
+        const patch = { body: out.body, updated_at: new Date().toISOString() };
+        const { error: bad } = await db.from('items').update(patch).eq('id', it.id);
+        if (bad) throw new Error('not saved');
+        done += 1;
+      } catch { failed += 1; }
+      say(line, `Re-reading\u2026 ${done + failed} of ${pages.length}`
+        + (failed ? ` \u2014 ${failed} could not be read` : ''));
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+
+  const stopped = readingAll === false && (done + failed) < pages.length;
+  readingAll = false;
+  btn.textContent = 'Re-read all pages';
+  say(line, `${stopped ? 'Stopped. ' : ''}${done} page${done === 1 ? '' : 's'} read again`
+    + (failed ? `, ${failed} could not be read` : '') + '.', Boolean(failed));
+  await loadItems();
+}
+
+async function reread() {
+  const item = state.open;
+  if (!canReread(item)) return;
+  if (!confirm('Read this page again and replace the saved text?\n\n'
+    + 'Any edits you made to the text here are lost. The why, the tags and '
+    + 'the highlights are kept.')) return;
+
+  const btn = $('rereadBtn');
+  btn.disabled = true;
+  say($('readState'), 'Reading the page again\u2026');
+  try {
+    const out = await readAgain(item.source_url);
+    const patch = { body: out.body, updated_at: new Date().toISOString() };
+    if (!item.title && out.title) patch.title = out.title;
+    const { error } = await db.from('items').update(patch).eq('id', item.id);
+    if (error) throw new Error('Not saved. Check the connection.');
+
+    Object.assign(item, patch);
+    const row = state.items.find((i) => i.id === item.id);
+    if (row) Object.assign(row, patch);
+    $('rdBody').innerHTML = renderBody(item);
+    setDir($('rdBody'), item.body);
+    await renderHighlights();
+    say($('readState'), `Read again \u2014 ${out.words} words.`);
+  } catch (err) {
+    say($('readState'), err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /* ------------------------------------------------------------- editing it
@@ -872,7 +1058,9 @@ async function saveEdit() {
   if (row) { row.title = title; row.body = body; }
 
   $('rdTitle').textContent = title || 'Untitled';
+  setDir($('rdTitle'), title);
   $('rdBody').innerHTML = renderBody(state.open);
+  setDir($('rdBody'), state.open.body);
   stopEdit();
   await renderHighlights();
 }
@@ -883,15 +1071,30 @@ async function saveEdit() {
  * looked exactly like an empty form: three lines tall, scrolling if it was
  * long, and easy to read as "nothing here yet". It is the one field this whole
  * library is built around, so now it reads as prose and becomes a field only
- * when she clicks Edit. An empty one is still a field — there is nothing to
- * show, and asking her to click first would only be in the way.
+ * when she clicks Edit.
+ *
+ * **An item with no reason shows nothing at all.** Her words, 2026-12-16:
+ * *"this should appear only the first time an item is saved, not every time (we
+ * have a way to add thoughts)."* The reason is asked for once, while saving,
+ * when it is strongest. An empty box standing over every one of the 121
+ * imported items — none of which has a reason, and she has said she is not
+ * going back to add them — is a form asking to be filled in on every page she
+ * opens to read. **+ Add a thought**, under the text, is where a later thought
+ * goes.
+ *
+ * This reverses the note from 2026-12-15 that an empty why should still be a
+ * field. That was reasoned from the save flow; this is from reading.
  */
-function showWhy(why) {
+function showWhy(why, keep = false) {
+  // `keep` is for the field she is standing in: clearing a reason and tabbing
+  // away must not make the box she is using vanish under her.
   const written = Boolean(String(why || '').trim());
   $('rdWhyRead').textContent = why || '';
+  setDir($('rdWhyRead'), why);
   $('rdWhyRead').hidden = !written;
   $('whyEdit').hidden = !written;
-  $('rdWhy').hidden = written;
+  $('rdWhy').hidden = written || !keep;
+  $('whyBox').hidden = !written && !keep;
 }
 
 /* The connections on an item — the 1,051 [[links]] she drew in the vault,
@@ -924,8 +1127,13 @@ async function renderLinks() {
   ];
   if (!edges.length) return;
 
+  // `deleted = false` is not optional here. A delete in this app is a tombstone,
+  // not a removal, and row level security still hands her own hidden rows back —
+  // so the 111 AI notes went on showing as connections after they were hidden,
+  // which is how she found this.
   const { data: others } = await db.from('items')
-    .select('id, title, file_path, status').in('id', [...new Set(edges.map((e) => e.other))]);
+    .select('id, title, file_path, status').eq('deleted', false)
+    .in('id', [...new Set(edges.map((e) => e.other))]);
   const byId = new Map((others || []).map((o) => [o.id, o]));
 
   // Grouped by what the relationship is called from this end, so a page reads
@@ -933,7 +1141,7 @@ async function renderLinks() {
   const groups = new Map();
   for (const edge of edges) {
     const item = byId.get(edge.other);
-    if (!item) continue;                       // the other end is deleted
+    if (!item) continue;                       // the other end is gone or hidden
     const heading = sideOfLink(edge.reason, edge.outgoing);
     if (!groups.has(heading)) groups.set(heading, []);
     groups.get(heading).push(item);
@@ -993,7 +1201,7 @@ async function renderNotes() {
     .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
   const rows = data || [];
   $('rdNotes').innerHTML = rows.map((n) => `
-    <li dir="auto">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+    <li dir="${baseDir(n.body)}">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
   $('rdNotesHead').hidden = rows.length === 0;
   $('noteRow').hidden = true;
   $('noteOpen').hidden = false;
@@ -1075,6 +1283,7 @@ function showTip(rect, { adding, note }) {
   $('hlDrop').hidden = adding;
   text.hidden = adding || !note;
   text.textContent = note || '';
+  setDir(text, note);
   $('hlNote').textContent = note ? 'Edit' : 'Note';
   tip.hidden = false;
   const left = window.scrollX + rect.left + (rect.width / 2) - (tip.offsetWidth / 2);
@@ -1298,6 +1507,7 @@ async function fetchUrl() {
 
     state.pending = out;
     $('pvTitle').textContent = out.title;
+    setDir($('pvTitle'), out.title);
     $('pvMeta').textContent = [out.author, out.source_date, `${out.words} words`]
       .filter(Boolean).join(' · ');
     // Strip the Markdown properly rather than just deleting its punctuation.
@@ -1310,6 +1520,7 @@ async function fetchUrl() {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 240);
+    setDir($('pvOpening'), $('pvOpening').textContent);
     $('preview').hidden = false;
     offerTags(out.title || '', out.body || out.description || '');
     say($('fetchState'), out.note || 'Read. Now say why you are saving it.', Boolean(out.note));
@@ -1607,6 +1818,7 @@ function wire() {
     closeReader();
   });
 
+  $('rereadBtn').addEventListener('click', reread);
   $('editBtn').addEventListener('click', startEdit);
   $('editSave').addEventListener('click', saveEdit);
   $('editCancel').addEventListener('click', () => {
@@ -1708,7 +1920,7 @@ function wire() {
   // flight (the save below waits 600ms), so what she can see is what is in the
   // field — never a stale copy of it. If the save then fails, the line under it
   // says so and the words are still on screen.
-  $('rdWhy').addEventListener('blur', (e) => showWhy(e.target.value));
+  $('rdWhy').addEventListener('blur', (e) => showWhy(e.target.value, true));
 
   // The why is saved as it is typed — it is the field that matters, and losing
   // it to a closed tab would be the worst small failure this app could have.
@@ -1720,6 +1932,7 @@ function wire() {
     if (error) { say($('whyState'), 'Not saved. Check the connection.', true); return; }
     state.open.why = why;
     $('rdWhyRead').textContent = why;
+    setDir($('rdWhyRead'), why);
     say($('whyState'), 'Saved.');
   }, 600));
 
@@ -1758,6 +1971,8 @@ function wire() {
     closeReader();
     await loadItems();
   });
+
+  $('rereadAll').addEventListener('click', rereadAll);
 
   $('signOut').addEventListener('click', async () => {
     await db.auth.signOut();

@@ -14,6 +14,33 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
+## Status — 2026-12-16 (morning)
+
+**The AI's 111 notes are out.** Run 2026-12-16: **123 showing, 114 hidden**, and
+her verdict on the stream afterwards: *"ok, better."* The near-duplicate pairs —
+her clipping and the AI's write-up of it, almost the same title, one above the
+other — were most of what she had been reading as a bug. They are hidden, not
+destroyed; `docs/ai-notes-out.sql` brings them back.
+
+**The original decision, kept for the reasoning**, at her word: *"as we are spending a
+lot of time on those ai notes, let's drop them, remove them for now, and get
+the essence of the product working properly."* The statement is written and
+waiting in `docs/ai-notes-out.sql` — **she runs it; it had not been run when
+this was written.** They are hidden (`deleted = true`), not destroyed, and the
+same file brings them back. This closes the open question that had been left
+for a month of her behaviour to answer; the behaviour answered it in a day.
+
+**Mixed Hebrew and English now take a side per line, everywhere.** See
+"Direction, counted not guessed" below.
+
+**The extractor was saving the furniture around an article, not the article.**
+She opened a saved talk from buddhism-israel.org and found the site's shopping
+cart, its breadcrumbs and a run of links to other talks — and almost none of the
+talk. Fixed, with tests, plus a **Re-read** button so the snapshots already in
+the table can be taken again. See "The extractor, three bugs" below.
+**Not committed or pushed yet, and not tried against the live database** — the
+re-read needs her signed-in session.
+
 ## Status — 2026-12-15 (evening)
 
 **The home page was redesigned and rebuilt: C2 roomy, the reading page.** See
@@ -225,6 +252,216 @@ She is not sure they add anything, and none of them has been opened in the app
 yet — so this gets decided by reading three of them, not by arguing about the
 vault. The tag is what makes either outcome cheap: a bulk archive is one
 statement.
+
+## The extractor, three bugs (2026-12-16)
+
+One real save, three separate causes. All three are in `lib/readable.js` and
+each has its own test in `test/extract.test.js`.
+
+**1. A list of other posts out-scores the article.** "More items", "Related
+posts", an events widget — each entry is a heading that is nothing but a link
+plus a sentence of excerpt, and the excerpt is real prose, so the scorer counted
+it and chose a container holding the article *and* the list. `removeCardLists`
+now drops any container with three or more cards side by side.
+
+- **Link density is useless here**, which is why it is not used: the
+  buddhism-israel block measured **0.10**, as link-light as the article. The
+  cards' excerpts drown the links out.
+- **Direct children only.** Asking `isCard` about every descendant says yes to
+  the wrapper too — its first heading is the first card's heading — and five
+  cards then count as one.
+- **The guard that stops this emptying an index page**: a list holding more than
+  half the page's prose is the page, and is left alone. The BBC front page comes
+  out the same before and after.
+- It climbs to the wrapper (`listWrapper`) so the heading over the list
+  ("פריטים נוספים") goes with it rather than standing over nothing.
+
+**2. `<body class="woocommerce-active …">` removed the whole document.**
+WordPress writes its plugin list into the body's class attribute, and the junk
+pattern matched it. `isJunk` now refuses to judge `body` and `html` at all. This
+is why `woocommerce` is **not** in `JUNK_PATTERN` — `cart`, `basket`, `checkout`
+and `widget` are, which is what the cart markup is actually called. The pattern
+also matches plurals now, so `breadcrumbs` goes the way `breadcrumb` always did.
+
+**3. A layout wrapper named after a sidebar took the article with it.**
+dhammatalks.org wraps every sutta in `<div class="container-with-sidebar">`.
+Nothing that contains a `<main>` or `[role=main]` is furniture now (`holdsMain`),
+because `<main>` says outright which part of the page is the page.
+
+**Checked against seven real pages**, before and after:
+
+| | before | after |
+|---|---|---|
+| buddhism-israel.org (hers) | 49 words, a related-posts card | **1,005**, the article |
+| dhammatalks.org MN 118 | 4 words | **2,963** |
+| en.wikipedia.org | 0 words | **13,584** |
+| accesstoinsight.org | 5,334 | 5,334, unchanged |
+| producttalk.org | 977 | 977, unchanged |
+| bbc.com (an index page) | 2,017 | 2,017, unchanged |
+
+Two of those — Wikipedia and dhammatalks — were silently broken before anyone
+noticed, and both are sites she saves from.
+
+## Re-read (2026-12-16)
+
+A **Re-read** button in the reader's top bar fetches the page again and replaces
+the stored text. It exists because **the extractor keeps getting better and the
+snapshots do not**: a page saved before a fix carries that fix's bug for ever,
+and deleting and saving again would throw away the `why`, the tags and the
+highlights.
+
+- **Everything except the text is kept.** The title is only taken if the item has
+  none, because she may have renamed it herself.
+- **It asks first**, because it overwrites words — including her own edits.
+- **Highlights survive** by the same anchoring that survives an edit: a mark
+  whose sentence is still there is drawn again, one whose passage the new
+  extraction dropped stops drawing.
+- Offered only where it can work: an item with a `source_url` and no uploaded
+  original.
+- The reader bar now wraps (`flex-wrap`), because five buttons do not fit 375px
+  in one line. Checked at 375 and at desktop.
+
+**Run for real, 2026-12-16**, on the buddhism-israel talk: *"the button is there
+and it did clean the page."* One thing cost half an hour first — **the browser
+was serving a cached `app.js`, so the button was simply absent** and every
+explanation of where to find it was wrong. A hard refresh fixed it. Say that
+first next time a newly added control "is not there".
+
+### Re-read is a debugging tool, not a feature (settled 2026-12-16)
+
+Her words, at the end of the day: *"it should not be at all, it's a debugging
+tool, as you describe it. we can keep it there for now and focus on new
+content, not the one that we imported, as that is missing the point really."*
+
+**So both Re-read buttons stay for now and are on their way out.** They exist
+because the extractor was wrong four times in one week and 121 snapshots were
+taken with the broken version. That is a repair job, not something a person
+should see in a reading app. When the imported pages have been read again and
+the extractor has stopped moving, remove them — the single button first.
+
+**And the bigger instruction, which is the one to keep:** *the imported content
+is not the product.* The 232 rows are a starting library, not the thing being
+built, and a day spent making old clippings pretty is a day not spent on what
+happens when she saves something new. **Judge the next piece of work by what it
+does for the next save, not for the 232.** Her own next task, named a day
+earlier, already says this: the write view — saving and editing should feel
+like writing.
+
+### Re-read all pages (2026-12-16)
+
+One page at a time is not a product when 121 of them were saved by an extractor
+that has since been fixed three times. **Re-read all pages** is in the foot,
+beside Archived and AI notes: it walks every saved page that has an address,
+reads it again, and says how it went.
+
+- **It does not spare items she has edited, and must not pretend to.** That
+  was the first version and it found **nothing to re-read**: the import
+  backdated `created_at` to the vault's own date while `updated_at` defaulted
+  to `now()`, so all 232 imported items looked edited. Nothing in the schema
+  tells her edit from the importer's write. The confirmation says plainly that
+  hand-edited text goes too. **Do not reach for `updated_at` as "she touched
+  this" again.**
+- **Three at a time.** Each is a real fetch of someone else's site through a
+  serverless function; 121 at once is rude and times out.
+- **Stoppable**, and what is already written stays written. A page that fails is
+  counted, not retried — a run that stopped on the first failure would never
+  finish.
+- Both paths share one `readAgain(url)`, so the single and the bulk can never
+  drift apart.
+
+**Not run against the real 121 yet.** Wired, checked in the browser, no console
+errors; the run itself is hers.
+
+## Direction, counted not guessed (2026-12-16)
+
+Her ask: *"would be good to solve the hebrew english issue, showing both
+language in one note in the correct direction per language."*
+
+**`dir="auto"` and the old `baseDir` both used the Unicode first-strong rule —
+whichever strong letter comes first decides — and on her library that rule is
+simply wrong.** A Hebrew line that opens with an English book title is a Hebrew
+line: `Listening to the Heart מתוך הספר`, `M.A. בפסיכותרפיה`. First-strong put
+both on the left. Her reading is full of these — Pali terms, English titles,
+Latin names inside Hebrew prose.
+
+**So the letters are counted.** A line whose letters are at least a quarter
+Hebrew is a Hebrew line. The quarter is low on purpose: **Hebrew never aligns
+left**, and an English sentence quoting one Hebrew word stays well under it.
+Verified both ways on screen — "This is an English paragraph about chanda, with
+one Hebrew word תשוקה in it" stays left.
+
+**And it is applied everywhere text is shown, not only to paragraphs.** That was
+the other half of the bug: headings, list items, blockquotes and table cells
+carried no direction at all, so a Hebrew heading inherited whatever the
+container had guessed. Now every one of them gets its own, and so do the stream
+rows (title and `why`), the reader's title, the `why` blockquote, a highlight's
+note, the preview and the later thoughts. `setDir(el, text)` does it for text
+set from JavaScript.
+
+**`dir="auto"` stays on the fields she types into** — a textarea or an input
+should follow her keystrokes as she writes, not a count made before she started.
+
+A list takes the side of its items, and each item keeps its own, so an English
+line among Hebrew ones has its bullet on the left. That looks slightly ragged
+and it is correct: a line belongs to the language it is in.
+
+**Checked by driving the page**, which is the rule for browser code here — a
+mixed reader body and a mixed stream, both screenshotted. **Not checked at
+375px**, and not on a phone.
+
+## A date from the wrong part of the page (2026-12-16)
+
+Her screenshot had three dates on one screen and none of them agreed. One was
+simply wrong: a talk from 2018 was filed as **written 18 December 2026**, two
+days in the future.
+
+`getPublished` fell back to "the first `<time datetime>` anywhere in the
+document", and on buddhism-israel.org that is the **upcoming-events widget**.
+Others in the same widget reach 2034.
+
+- The `<time>` fallback now looks **only inside the chosen article**
+  (`publishedInContent`), never the whole page.
+- **A date in the future is not a publication date**, and is refused.
+- **An `Event`'s dates are the event's**, so JSON-LD of that type is skipped.
+- The two halves run at opposite ends of the extraction and that is forced:
+  `clean` removes the `<script>` tags holding the JSON-LD, so the head is read
+  **before** cleaning and the `<time>` fallback **after**. A first attempt put
+  the whole thing after `clean` and the JSON-LD test failed at once.
+
+**That page now reports no date at all, and that is the right answer.** Its real
+date is in prose as `06/02/2018`, which cannot be told from `02/06/2018`.
+Nothing here guesses — the clipper's lesson again.
+
+**What is still confusing on screen, and is not a bug:** the margin date is when
+a thing *entered the library*, and "written …" is when it was *published*,
+shown only when they differ. Both are labelled, deliberately. Some imported
+items carry a `source_date` from the vault's own frontmatter that is really the
+day she clipped it, so a few will read as written after they were saved. A
+re-read does not correct that — **Re-read replaces the text only**, never the
+title, author or date. Worth deciding later whether it should.
+
+## Two found by her on the reading page (2026-12-16)
+
+**A hidden item still showed as a connection.** The 111 AI notes went out, and
+the first item she opened said *Linked from: WIKI — Thanissara on Chanda*,
+which is one of them. `renderLinks` fetched the other end by id and never asked
+whether it was deleted — a delete here is a tombstone, and row level security
+hands her own hidden rows straight back. `.eq('deleted', false)` now. **Any
+query that resolves an id to an item needs it.**
+
+**An item with no reason shows no `why` box at all.** Her words: *"this should
+appear only the first time an item is saved, not every time (we have a way to
+add thoughts)."* The reason is asked for once, while saving, when it is
+strongest; an empty box over every one of the 121 imported items is a form
+asking to be filled in on every page she opens to read. **This reverses
+yesterday's note** that an empty why should still be a field — that was
+reasoned from the save flow, this is from reading, and reading wins.
+
+- Clearing a reason and tabbing out does **not** make the box vanish under her
+  (`showWhy(value, keep)`); it vanishes next time the item is opened.
+- There is deliberately no "+ Add a reason". **+ Add a thought** under the text
+  is the way back in, and she has said she is not going back to fill in the old
+  ones.
 
 ## Picking this up again
 
@@ -812,7 +1049,14 @@ now built into `schema.sql`:
   of text that nothing is reading. `CARD_COLUMNS` in `app.js` exists for this.
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
+- **Do not use `dir="auto"` for text that is shown.** It is first-strong, and
+  first-strong puts Hebrew lines on the left. `baseDir` / `setDir`. Fields she
+  types into are the exception. See above.
 - `clean()` must run before `findContent()`, never after.
+- **Do not add `woocommerce`, `tribe`, or any plugin name to `JUNK_PATTERN`.**
+  WordPress puts them all in the body's class attribute; see the bug above.
+- **Do not gate `removeCardLists` on link density.** It was tried; a real
+  related-posts block measures 0.10. See above.
 - **`lib/frontmatter.js` is not a YAML parser and must not become one.** It
   handles the shapes the vault actually contains, which were counted first.
 - **Never write a Supabase URL or key down twice.** `lib/supabase.js` reads them
@@ -822,6 +1066,9 @@ now built into `schema.sql`:
 - See "Gotchas" above before chasing a row count that looks wrong.
 
 ## Next up
+
+**Read this first: the imported 232 are not the product.** See "Re-read is a
+debugging tool" above. Work on what happens when she saves something new.
 
 1. **The write view** — her own next task, named 2026-12-15 as she stopped:
    *"next would be to make the write view (not save) look more modern, and

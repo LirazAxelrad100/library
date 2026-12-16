@@ -261,7 +261,10 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 /* -------------------------------------------------------------- reader */
 
 .reader { max-width: var(--wide); margin: 0 auto; padding: 16px 16px 90px; }
-.readerBar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+.readerBar { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+/* Five buttons do not fit a phone in one line, and a wrapped one that breaks
+   mid-word ("Re-" / "read") reads as two. Let the bar wrap, never the word. */
+.readerBar button { white-space: nowrap; }
 .readerBar select { width: auto; }
 .readerHead { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 26px; }
 .readerHead h1 { font-size: 28px; letter-spacing: -.01em; }
