@@ -603,16 +603,14 @@ conversation. Until one of those is true, do not start one.
 **Splitting the library into its own Supabase project — asked and settled,
 2026-12-16: no, keep it as it is.** She raised it herself (*"i am starting to
 think that building this new product in the same project was a mistake, it's
-adding so much noise"*), and the argument went back and forth before the facts
-closed it. Both of these are the answer, and neither is about tidiness:
+adding so much noise"*), and the argument went back and forth before one fact
+closed it, which is not about tidiness:
 
 - **The free plan allows 2 active projects and she has 2** — the `diary`
   project, which the library shares, and `expenses`, which has its own. A third
-  means paying or pausing one.
-- **Free projects pause after a week of inactivity.** The library in its own
-  project would put itself to sleep and the live site would break until she
-  woke it up by hand. It stays awake because it shares a project with the diary,
-  which she writes in.
+  means paying or pausing one. *Expenses having its own project is inferred from
+  its repo (its own `schema.sql`, its `config.js` the one file not committed),
+  not read off the dashboard — confirm it there before relying on it.*
 
 **The cost of moving was never the reason, and the claim that it was is on
 record as wrong.** The counts, taken that day: **5 items saved since the library
