@@ -475,6 +475,14 @@ function withTag(rows) {
  * `claude-written` is still how an AI note is known: the tag is the fact, and
  * anything the AI writes later carries it by itself. Archived is the one state
  * she sets by hand, and the only thing `status` still decides.
+ *
+ * All 111 of them were hidden on 2026-12-16, and the controls that narrowed to
+ * them went with it — the "AI notes" and "Only mine" chips and the foot's AI
+ * link. With nothing tagged, "Only mine" showed exactly what "Everything"
+ * showed and "AI notes" showed an empty page: three controls answering a
+ * question that no longer exists. The filtering below is kept, so restoring
+ * the rows restores the behaviour; only the buttons are gone, and each is one
+ * line in the git history.
  */
 function isAiNote(item) {
   return (state.itemTags?.[item.id] || []).includes('claude-written');
@@ -731,9 +739,7 @@ function renderList() {
         ? `Nothing tagged “${state.tag}” here.`
         : state.scope === 'archived'
           ? 'Nothing archived.'
-          : state.scope === 'ai'
-            ? 'No AI notes.'
-            : 'Nothing saved yet.';
+          : 'Nothing saved yet.';
   }
 }
 
@@ -872,87 +878,13 @@ async function readAgain(url) {
   return out;
 }
 
-/* ------------------------------------------------- reading them all again
- * **Re-read all pages**, in the foot.
- *
- * One page at a time is not a product when 121 of them were saved by an
- * extractor that has since been fixed three times. This walks every saved page
- * that has an address, reads it again, and says how it went.
- *
- * - **It does not try to spare items she has edited**, and that was a bug worth
- *   writing down: `updated_at` looked like the signal, and it is not. The
- *   import backdated `created_at` to the vault's own date while `updated_at`
- *   defaulted to `now()`, so all 232 imported items read as "edited" and the
- *   run found nothing to do. Nothing in the schema can tell her edit from the
- *   importer's write, so the confirmation says plainly that hand-edited text is
- *   replaced too, and the choice is hers.
- * - **A few at a time, not all at once.** Each one is a real fetch of someone
- *   else's site through a serverless function; 121 in parallel is rude and
- *   times out.
- * - **It can be stopped**, and what has already been written stays written.
- * - A page that fails is counted and named, not retried. Sites go down, and a
- *   run that stops on the first failure would never finish.
- */
-let readingAll = false;
-
-async function rereadAll() {
-  const btn = $('rereadAll');
-  const line = $('footState');
-  if (readingAll) { readingAll = false; btn.textContent = 'Re-read all pages'; return; }
-
-  const { data, error } = await db.from('items')
-    .select('id, title, source_url, storage_path')
-    .eq('deleted', false).not('source_url', 'is', null);
-  if (error) { line.hidden = false; say(line, 'The list could not be read.', true); return; }
-
-  const pages = (data || []).filter((it) => !it.storage_path && safeUrl(it.source_url));
-
-  if (!pages.length) {
-    line.hidden = false;
-    say(line, 'Nothing to re-read \u2014 no saved page here has a web address.');
-    return;
-  }
-  if (!confirm(`Read ${pages.length} saved pages again and replace their text?\n\n`
-    + 'This fetches each page from its own website, so it takes a few minutes.\n\n'
-    + 'Your reasons, tags and highlights are kept. Any page whose text you have '
-    + 'edited by hand is replaced too.')) return;
-
-  readingAll = true;
-  btn.textContent = 'Stop';
-  line.hidden = false;
-  let done = 0; let failed = 0;
-  const queue = pages.slice();
-
-  const worker = async () => {
-    while (readingAll && queue.length) {
-      const it = queue.shift();
-      try {
-        const out = await readAgain(it.source_url);
-        const patch = { body: out.body, updated_at: new Date().toISOString() };
-        const { error: bad } = await db.from('items').update(patch).eq('id', it.id);
-        if (bad) throw new Error('not saved');
-        done += 1;
-      } catch { failed += 1; }
-      say(line, `Re-reading\u2026 ${done + failed} of ${pages.length}`
-        + (failed ? ` \u2014 ${failed} could not be read` : ''));
-    }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-
-  const stopped = readingAll === false && (done + failed) < pages.length;
-  readingAll = false;
-  btn.textContent = 'Re-read all pages';
-  say(line, `${stopped ? 'Stopped. ' : ''}${done} page${done === 1 ? '' : 's'} read again`
-    + (failed ? `, ${failed} could not be read` : '') + '.', Boolean(failed));
-  await loadItems();
-}
-
 async function reread() {
   const item = state.open;
   if (!canReread(item)) return;
   if (!confirm('Read this page again and replace the saved text?\n\n'
-    + 'Any edits you made to the text here are lost. The why, the tags and '
-    + 'the highlights are kept.')) return;
+    + 'Anything you wrote into the text yourself is replaced by what the page '
+    + 'says. Undo is offered straight afterwards, and only then.\n\n'
+    + 'The why, the tags and the highlights are kept.')) return;
 
   const btn = $('rereadBtn');
   btn.disabled = true;
@@ -964,18 +896,58 @@ async function reread() {
     const { error } = await db.from('items').update(patch).eq('id', item.id);
     if (error) throw new Error('Not saved. Check the connection.');
 
+    const was = item.body;
     Object.assign(item, patch);
     const row = state.items.find((i) => i.id === item.id);
     if (row) Object.assign(row, patch);
     $('rdBody').innerHTML = renderBody(item);
     setDir($('rdBody'), item.body);
     await renderHighlights();
-    say($('readState'), `Read again \u2014 ${out.words} words.`);
+    offerUndo(item, was, out.words);
   } catch (err) {
     say($('readState'), err.message, true);
   } finally {
     btn.disabled = false;
   }
+}
+
+/* Undo, offered the moment the text is replaced.
+ *
+ * This is here because a bulk re-read destroyed a poem she had typed herself:
+ * she had saved a Tumblr post in English and Finnish and written the Hebrew
+ * third of it by hand, and re-reading replaced the lot with what the page
+ * actually says. There is no history on `items.body` — the row is overwritten —
+ * so the only copy of her words was the one on screen.
+ *
+ * Kept in memory, for this reading only. It is a flinch after a wrong click,
+ * not a version history; if she navigates away it is gone, and that is said
+ * plainly rather than implied by a button that quietly stops working.
+ */
+function offerUndo(item, was, words) {
+  const line = $('readState');
+  line.textContent = `Read again \u2014 ${words} words. `;
+  line.classList.remove('bad');
+  if (!was || was === item.body) return;
+
+  const undo = document.createElement('button');
+  undo.className = 'quiet';
+  undo.type = 'button';
+  undo.textContent = 'Undo';
+  undo.addEventListener('click', async () => {
+    undo.disabled = true;
+    const patch = { body: was, updated_at: new Date().toISOString() };
+    const { error } = await db.from('items').update(patch).eq('id', item.id);
+    if (error) { say(line, 'The old text could not be put back.', true); return; }
+    Object.assign(item, patch);
+    const row = state.items.find((i) => i.id === item.id);
+    if (row) Object.assign(row, patch);
+    $('rdBody').innerHTML = renderBody(item);
+    setDir($('rdBody'), item.body);
+    await renderHighlights();
+    say(line, 'Put back as it was.');
+  });
+  line.appendChild(undo);
+  line.append(' \u2014 only until you leave this page.');
 }
 
 /* ------------------------------------------------------------- editing it
@@ -1971,8 +1943,6 @@ function wire() {
     closeReader();
     await loadItems();
   });
-
-  $('rereadAll').addEventListener('click', rereadAll);
 
   $('signOut').addEventListener('click', async () => {
     await db.auth.signOut();

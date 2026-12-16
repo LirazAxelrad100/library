@@ -353,3 +353,22 @@ test('a real sidebar beside <main> still goes', () => {
   assert.ok(textOf(tree).includes('The article'));
   assert.ok(!textOf(tree).includes('Subscribe to the newsletter'));
 });
+
+test("a list of likes and reblogs goes, a footnote stays", () => {
+  // Tumblr ends a post with <ol class="notes"> — thirty lines of avatars and
+  // "liked this". Access to Insight and dhammatalks.org use the *singular*
+  // class="note" for footnotes, which are the text. Plural goes, singular stays.
+  const tree = parse(`<html><body><main>
+    <p>${'The poem itself, line after line of it. '.repeat(8)}</p>
+    <div class="note"><p>${'A footnote that belongs to the text. '.repeat(8)}</p></div>
+    <ol class="notes">
+      <li class="note like"><a href="/a">someone</a> liked this</li>
+      <li class="note reblog"><a href="/b">someone else</a> reblogged this</li>
+    </ol>
+  </main></body></html>`);
+  readable.clean(tree);
+  const text = textOf(tree);
+  assert.ok(text.includes('The poem itself'));
+  assert.ok(text.includes('A footnote that belongs'), 'a singular note is content');
+  assert.ok(!text.includes('liked this'), 'the plural notes list is furniture');
+});

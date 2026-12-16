@@ -17,7 +17,13 @@ password. There is no separate login for the library.
 ## Status — 2026-12-16 (morning)
 
 **The AI's 111 notes are out.** Run 2026-12-16: **123 showing, 114 hidden**, and
-her verdict on the stream afterwards: *"ok, better."* The near-duplicate pairs —
+her verdict on the stream afterwards: *"ok, better."* **The controls that
+narrowed to them went with them** — the *AI notes* and *Only mine* chips on the
+search page and the *AI notes* link in the foot. With nothing carrying the tag,
+*Only mine* showed exactly what *Everything* showed and *AI notes* opened an
+empty page: three controls answering a question that no longer exists. The
+filtering behind them is kept in `visible()`, so putting the rows back puts the
+behaviour back; only the buttons are gone. The near-duplicate pairs —
 her clipping and the AI's write-up of it, almost the same title, one above the
 other — were most of what she had been reading as a bug. They are hidden, not
 destroyed; `docs/ai-notes-out.sql` brings them back.
@@ -96,7 +102,8 @@ borders between entries.
 - **The four tabs became four chips on a search page.** Everything · Only mine ·
   AI notes · Archived. They cost nothing while she is not looking for
   something. The tab bar was four permanent buttons answering a question asked
-  about once a week.
+  about once a week. **Two of the four went on 2026-12-16** when the AI notes
+  were hidden — see the status above. Everything · Archived is what is left.
 - **Search is a page, not a field in the bar.** It opens from the magnifier and
   closes on Escape. It is a page on purpose: *"show me everything I have about
   X"* will one day live here and that answer needs room.
@@ -104,7 +111,8 @@ borders between entries.
   answer "where am I", which the date in the margin now answers while reading.
 - **Archiving is on the entry, on hover.** Hidden on a phone, where archiving
   stays one tap further inside the item.
-- **Sign out moved to the foot**, with `Archived` and `AI notes` — the only
+- **Sign out moved to the foot**, with `Archived` (and `AI notes`, until that
+  went on 2026-12-16) — the only
   place in the app where a word is spent on them. Pressing one opens the search
   page already narrowed, so there is one way to narrow the library, not two.
 - **The `why` is clamped to three lines.** Roomy, but one long reason cannot run
@@ -348,7 +356,47 @@ does for the next save, not for the 232.** Her own next task, named a day
 earlier, already says this: the write view — saving and editing should feel
 like writing.
 
-### Re-read all pages (2026-12-16)
+### It destroyed her writing, and that is why the bulk button is gone
+
+**Read this before adding anything that rewrites `items.body`.**
+
+She had saved a Tumblr post of Eeva Kilpi's *He Stepped Inside My Door* — the
+poem in English and Finnish — and **made it her own**: she wrote the Hebrew
+third herself, and she had set the lines the way she wanted them, *"Welcome"*
+standing alone. Her `why` said as much: *"שיר בשלוש שפות"*, a poem in three
+languages. Re-read all pages fetched the page, found English and Finnish — the
+page has no Hebrew on it at all, checked character by character — and replaced
+the lot. Her words and her line breaks are gone. There is no history on
+`items.body`.
+
+**This is the lesson, and it is bigger than the button.** A saved item is not a
+copy of a web page. The moment she writes into it, it is hers, and the app had
+no idea — it treated the body as a cache it was free to refresh. **Nothing may
+assume the stored text is still the page's.**
+
+**The guard that would have caught it was removed the same morning**, because it
+did not work: `updated_at` later than `created_at` was supposed to mean "she has
+edited this", and the import had backdated `created_at` on all 232 rows, so it
+matched everything and the run found nothing to do. The fix was to drop the
+guard and warn in the confirmation. A warning is not a guard.
+
+**What was done about it:**
+
+- **Re-read all pages is removed.** It had one job — the 121 snapshots taken by
+  the broken extractor — and it did it. Everything left for it to do was
+  overwrite her writing.
+- **The single Re-read offers Undo**, in the line under the bar, right after it
+  replaces the text. In memory, for that reading only, and it says so: *"only
+  until you leave this page."* A flinch after a wrong click, not a history.
+
+**The rule to take from this:** nothing in this app may replace text she may
+have written without an immediate way back. The next time that is not enough,
+the answer is a `body_previous` column, not a bigger warning.
+
+### Re-read all pages — removed (2026-12-16)
+
+*What it was, kept because the reasoning still applies if a bulk repair is ever
+needed again.*
 
 One page at a time is not a product when 121 of them were saved by an extractor
 that has since been fixed three times. **Re-read all pages** is in the foot,
@@ -440,6 +488,17 @@ items carry a `source_date` from the vault's own frontmatter that is really the
 day she clipped it, so a few will read as written after they were saved. A
 re-read does not correct that — **Re-read replaces the text only**, never the
 title, author or date. Worth deciding later whether it should.
+
+## Tumblr's likes and reblogs are not the poem (2026-12-16)
+
+Every Tumblr post ends with `<ol class="notes">` — thirty lines of avatars,
+*liked this*, *reblogged this from*. It was being saved as part of the poem.
+
+**`notes` is in `JUNK_PATTERN` as the plural, and must stay plural.** Singular
+`note` is a footnote: Access to Insight and dhammatalks.org both use it for real
+content, and matching it would cut the notes off the end of a sutta. There is a
+test holding that line. The poem comes out at 71 words instead of 89, and all
+18 of the difference were avatars.
 
 ## Two found by her on the reading page (2026-12-16)
 
