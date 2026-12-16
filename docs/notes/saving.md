@@ -62,14 +62,46 @@ knows when it was created, so only they may pass it.
 Worth keeping as the general shape: **a default that is correct for a new thing
 can be destructive for an old one.**
 
+## The bug that did ship, and was caught on her first real edit
+
+The queue sent every change as `db.from('items').upsert(row)`. It looked right,
+the tests passed, and the first test she ran — changing a `why` — appeared to
+work. The second, two lines typed into a page, did not: the lines stayed in the
+browser and the pill sat at `↑ 1`.
+
+**An upsert has to be able to insert.** So Postgres checks the whole proposed row
+against the table's constraints *before* it looks for the conflict that would
+turn the statement into an update. A patch carrying `title` and `body` has no
+`kind`, and `kind` is the one column in `items` that is `not null` with no
+default, so the statement was refused outright. Nothing was lost — the queue did
+its job and held her words — but nothing went up either.
+
+Now `sendRow` **updates what is there**, asks PostgREST which rows it changed
+(`.select('id')`), and only treats the row as new, and inserts it, if the update
+matched nothing. An insert is the one case that always carries a `kind`, because
+whoever creates an item knows what it is.
+
+Two things worth keeping from this:
+
+- **A convenience that does two jobs does neither.** `upsert` reads as "save
+  this", and the two statements underneath it have different requirements.
+- **The tests could not have caught it and still cannot.** Everything in
+  `store.test.js` is the queue's own logic; what failed was the one line that
+  talks to Postgres, and there is no Postgres in `node --test`. The check that
+  found it was her, editing one real item. Keep that step: a green suite here
+  says the queue is right, never that a write lands.
+
+Since then the pill also carries what the server last refused, in its tooltip, so
+a count that will not go down can be asked instead of guessed at.
+
 ## Known, accepted
 
 - **A patch for a row the server does not have cannot be inserted.** If an item
   were deleted on another device while a change to it sat in the queue, the
-  upsert would try to insert a row with no `kind`, which is `not null` with no
-  default, and be refused. The row stays queued and the count stays at `1`. That
-  is deliberate: a number that will not go down is a visible fault, and quietly
-  throwing her words away is the other kind. Nothing has made this happen yet.
+  insert would be refused for want of a `kind`. The row stays queued and the
+  count stays at `1`, with the reason in the pill's tooltip. That is deliberate:
+  a number that will not go down is a visible fault, and quietly throwing her
+  words away is the other kind.
 - **Search still needs the network.** `search_items` is a server function and
   the cache has no `body` to search. The stream works offline; search does not.
   Offline search is the diary's trick and can be copied later if she wants it.

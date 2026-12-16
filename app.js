@@ -47,6 +47,7 @@ const store = window.LibraryStore.makeStore(window.localStorage);
 
 let flushing = false;
 let flushTimer = null;
+let lastRefusal = '';          // what the server last said no to, for the pill
 
 /** Try again in a while. Also the debounce: typing settles before an upsert. */
 function later(ms = 20000) {
@@ -54,14 +55,40 @@ function later(ms = 20000) {
   flushTimer = setTimeout(() => { flush(); }, ms);
 }
 
-/* Send what is waiting, one row at a time.
+/* Changing a row that exists and creating one that does not are two different
+ * statements, and one `upsert` does neither.
  *
- * One at a time because PostgREST refuses a bulk upsert whose rows do not all
- * carry the same columns, and a patch of `why` and a patch of `body` never do.
+ * This was tried as an upsert first and it failed on the very first real edit.
+ * An upsert has to be able to insert, so Postgres checks the whole proposed row
+ * before it looks for the conflict — and a patch carrying only `title` and
+ * `body` has no `kind`, which is the one column in `items` with no default. The
+ * statement was refused outright, the row stayed queued, and two lines she had
+ * written sat in the browser with the pill reading `↑ 1`.
+ *
+ * So: update what is there. Only if nothing was updated is this an item the
+ * server has never seen, and only then is it an insert — which is the one case
+ * that carries a `kind`, because whoever creates an item knows what it is.
+ */
+async function sendRow(row) {
+  const { id, ...fields } = row;
+
+  const { data, error } = await db.from('items')
+    .update(fields).eq('id', id).select('id');
+  if (error) return error;
+  if (data && data.length) return null;        // it was there, and now holds hers
+
+  const { error: insertError } = await db.from('items').insert(row);
+  return insertError || null;
+}
+
+/* Send what is waiting, one row at a time — PostgREST refuses a bulk write whose
+ * rows do not all carry the same columns, and a patch of `why` and a patch of
+ * `body` never do.
  *
  * A row the server keeps refusing stays in the queue and the count stays at 1.
  * That is on purpose: a number that will not go down is a visible fault, and
- * quietly throwing the row away would be the other kind.
+ * quietly throwing her words away would be the other kind. What the server said
+ * is kept, so the pill can be asked rather than guessed at.
  */
 async function flush() {
   if (flushing || !state.user) return;
@@ -71,10 +98,15 @@ async function flush() {
   const sent = [];
   try {
     for (const item of store.waiting()) {
-      const { error } = await db.from('items').upsert(item.row);
-      if (error) { console.error('not sent', item.id, error); continue; }
+      const refusal = await sendRow(item.row);
+      if (refusal) {
+        lastRefusal = refusal.message || String(refusal);
+        console.error('not sent', item.id, refusal);
+        continue;
+      }
       sent.push(item);
     }
+    if (sent.length) lastRefusal = '';
   } finally {
     store.settle(sent);
     flushing = false;
@@ -142,7 +174,9 @@ function showSync() {
     : (n ? `\u2191 ${n}` : '');
   el.title = offline
     ? 'No connection. Your writing is kept here and goes up when it comes back.'
-    : `${n} change${n === 1 ? '' : 's'} still to go. Tap to try now.`;
+    : lastRefusal
+      ? `The server refused this: ${lastRefusal}. Your writing is safe here.`
+      : `${n} change${n === 1 ? '' : 's'} still to go. Tap to try now.`;
 }
 
 const KIND_LABEL = {

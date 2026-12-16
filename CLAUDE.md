@@ -174,6 +174,11 @@ now built into `schema.sql`:
   rendering and link hrefs are checked. Keep it that way.
 - **Do not write to `items` anywhere but `changeItem`.** Two routes to one table
   is a bug nobody will find. `docs/notes/saving.md`.
+- **Do not write a queued change with `upsert`.** An upsert must be able to
+  insert, so Postgres checks the whole row before finding the conflict, and a
+  patch without `kind` is refused outright — this reached her and stalled two
+  lines she had written. Update, then insert only if nothing was updated.
+  `docs/notes/saving.md`.
 - **Do not invent a `created_at`.** A default that is right for a new item
   rewrites history on an old one — it nearly reset the saved date of every page
   she edits. Same note.
