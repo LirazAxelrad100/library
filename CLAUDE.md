@@ -6,6 +6,29 @@ this is the decisions.
 
 ## What it is
 
+**What this product is, agreed with her 2026-12-16. Read these five before
+proposing anything.**
+
+1. **The library is a new product.** Three days old. Not a continuation of the
+   vault, not a front end for it.
+2. **It will not replace the [[diary]] — at least not now.** She has said she
+   will not decide anything about the diary until the library is worth using on
+   its own. Design nothing that assumes they converge.
+3. **It is Google Keep with the content kept, and with writing and editing on
+   top — not bookmarks.** Her correction, same day: *"not bookmarks, more like
+   google keep with the options to add text and edits."* A bookmark is a pointer
+   you follow somewhere else; here **the thing itself lives in the library and
+   is hers to write into and change.** That is why a page is stored as a
+   snapshot rather than a link, why Edit exists, and why nothing may overwrite
+   what she has written. It also settles the shape of the next work: half of
+   this product is writing, so the write view is the product, not a nicety.
+4. **The import is finished. Only her clippings are kept.** The AI's pages, the
+   wiki links and the connections derived from them are deleted outright —
+   `docs/ai-pages-delete.sql`. Nothing about them comes back.
+5. **Hebrew and English must both work properly**, in the same item, line by
+   line. Not a feature; a condition of the thing working at all.
+
+
 A place to save web pages, PDFs, images and thoughts, each with the reason it was
 saved. Replaces bookmarks, Google Keep and an Obsidian vault.
 
