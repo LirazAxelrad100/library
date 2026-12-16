@@ -153,6 +153,17 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }
 
+/* Unsent changes, or no connection. Hidden whenever there is nothing to say,
+   which is almost always — so it is allowed to be a word rather than an icon,
+   and it is grey because it is machinery and not something she did. */
+.sync {
+  padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink-faint);
+  font: 500 11px/1.5 'Assistant', sans-serif; letter-spacing: .04em;
+  white-space: nowrap;
+}
+.sync:hover { color: var(--ink); }
+
 /* The search page. The field takes the top of the page, and what used to be
    tabs are chips underneath it: reachable the moment she is looking for
    something, invisible the rest of the time. */

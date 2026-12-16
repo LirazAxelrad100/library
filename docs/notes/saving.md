@@ -1,0 +1,96 @@
+# Saving, and why the browser now holds the first copy
+
+Built 2026-12-16, as step 1 of the write view. `store.js`, `test/store.test.js`,
+and the `changeItem` / `flush` / `showSync` block at the top of `app.js`.
+
+## Why this exists at all
+
+Until now every change went straight to Supabase and nothing stayed in the
+browser. That was the right shape while saving was a button pressed once.
+
+The write view, agreed with her the same day, has **no Save button**: writing
+saves itself and the piece moves up into the stream when she stops, which is the
+diary's arrangement and the one she has lived in for three months. Typing
+straight at a network is the wrong shape for that — a save every two seconds,
+every one of them able to fail, and nothing left on the machine when one does.
+
+So the browser became the first copy and Supabase the second. **No schema change
+was needed:** `items` was already built for it — ids are made in the browser,
+every row carries `updated_at`, and a delete is a tombstone. The policy is
+`for all`, so an upsert may both insert and update.
+
+## What is kept, and what is not
+
+| | |
+|---|---|
+| `library.cards.v1` | the last good answer from the server, so the stream draws instantly and still draws with no signal. No `body`, same as `CARD_COLUMNS` |
+| `library.queue.v1` | changes that have not reached the server. **The only copy of her words**, so this is what the file protects. May carry `body` |
+
+**Only `items`.** Notes, tags, highlights and files stay direct calls, because
+nothing writes to them while she types. Every `items` write goes through
+`changeItem`; the one exception is the first insert in `save()`, which the write
+view replaces and which is followed immediately by a reload, so it cannot leave
+the cache stale. **Do not add a second route.** Two ways of writing one table is
+the bug that would be impossible to find later.
+
+## The two ways a queue like this loses writing
+
+Both are tested, because neither is visible when it happens.
+
+1. **Dropping a change because an older copy of it arrived.** A keystroke landing
+   while an upsert is in the air would otherwise be thrown away by the response
+   to the earlier one — at exactly the moment the connection is slowest, which is
+   when she would least believe the app. Every queued row carries a `_seq`, and
+   `settle` only drops a row whose `_seq` is still the one that was sent.
+2. **Dropping it because the disk was full of things that did not matter.**
+   localStorage is a few megabytes and a long snapshot she is editing is a real
+   share of one. If it fills, the **cards** go — one fetch away from being
+   back — and the queue is written again into the room that frees.
+
+## The bug that was nearly shipped, 2026-12-16
+
+`change()` stamped `created_at: now()` onto any id it had not seen before. For a
+brand new item that is a default; **for an item that already exists it is a
+lie.** One edit to the `why` of a page saved in August would have moved it to the
+top of the stream and overwritten its real saved date in the table.
+
+It was found by running the store in the browser and printing the view — not by
+the tests, which did not have a case for editing something old. Two tests now
+do. `created_at` is never invented in `store.js`: only whoever creates an item
+knows when it was created, so only they may pass it.
+
+Worth keeping as the general shape: **a default that is correct for a new thing
+can be destructive for an old one.**
+
+## Known, accepted
+
+- **A patch for a row the server does not have cannot be inserted.** If an item
+  were deleted on another device while a change to it sat in the queue, the
+  upsert would try to insert a row with no `kind`, which is `not null` with no
+  default, and be refused. The row stays queued and the count stays at `1`. That
+  is deliberate: a number that will not go down is a visible fault, and quietly
+  throwing her words away is the other kind. Nothing has made this happen yet.
+- **Search still needs the network.** `search_items` is a server function and
+  the cache has no `body` to search. The stream works offline; search does not.
+  Offline search is the diary's trick and can be copied later if she wants it.
+- **Signing out clears both keys.** Nothing of hers stays on a machine she has
+  signed out of.
+
+## What has been checked
+
+- `npm test` — 53 tests, 11 of them this layer's.
+- In a real browser against real `localStorage`: the view overlays queued changes
+  onto cards, a tombstone leaves the stream at once, an old item keeps its date
+  and its place, a change made mid-flush survives settling, and the indicator
+  reads `↑ 1`, `Offline`, `Offline · 1`, or nothing.
+- ~~**Not checked signed in.**~~ **Checked by her the same day, and it works.**
+  Claude has no password for the account and does not type one, so for about an
+  hour this layer had never made a real round trip. She then ran both tests on
+  localhost: changing a `why` showed `↑ 1` and cleared, and with the wifi off her
+  text survived a reload and went up by itself when the connection came back. So
+  the upsert, the queue, the cold start from a real cache and the indicator are
+  all confirmed against the real database.
+- **The offline test only works on localhost.** With no connection the Vercel
+  site cannot serve the page at all — there is no offline copy of the app, only
+  of her writing. Worth knowing before anyone reads a blank live site as this
+  layer failing. A service worker would fix it and is not planned.

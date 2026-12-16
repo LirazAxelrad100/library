@@ -31,6 +31,120 @@ const state = {
   mark: null,        // the highlight she just clicked, if any
 };
 
+/* ------------------------------------------------- the browser's own copy
+ *
+ * `store.js` holds the reasoning. In short: her changes are written here first
+ * and go to Supabase afterwards, so writing does not wait on a network and
+ * survives not having one.
+ *
+ * Every change to an `items` row goes through `changeItem` below. The one
+ * exception is the first insert in `save()`, which the write view replaces, and
+ * which is followed straight away by a reload — so it cannot leave this copy
+ * holding something stale.
+ */
+
+const store = window.LibraryStore.makeStore(window.localStorage);
+
+let flushing = false;
+let flushTimer = null;
+
+/** Try again in a while. Also the debounce: typing settles before an upsert. */
+function later(ms = 20000) {
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => { flush(); }, ms);
+}
+
+/* Send what is waiting, one row at a time.
+ *
+ * One at a time because PostgREST refuses a bulk upsert whose rows do not all
+ * carry the same columns, and a patch of `why` and a patch of `body` never do.
+ *
+ * A row the server keeps refusing stays in the queue and the count stays at 1.
+ * That is on purpose: a number that will not go down is a visible fault, and
+ * quietly throwing the row away would be the other kind.
+ */
+async function flush() {
+  if (flushing || !state.user) return;
+  if (!navigator.onLine) { showSync(); return; }
+
+  flushing = true;
+  const sent = [];
+  try {
+    for (const item of store.waiting()) {
+      const { error } = await db.from('items').upsert(item.row);
+      if (error) { console.error('not sent', item.id, error); continue; }
+      sent.push(item);
+    }
+  } finally {
+    store.settle(sent);
+    flushing = false;
+    showSync();
+    if (store.unsent()) later();
+  }
+}
+
+/* One place where an item changes.
+ *
+ * Queues it and keeps the three copies of a row in step: the queue, the item
+ * being read, and the card in the stream. It cannot fail, so nothing that calls
+ * it needs an error branch any more — which is why "Saved." is now true the
+ * moment it is said instead of one round trip later.
+ */
+function changeItem(id, fields) {
+  const queued = store.change(id, fields);
+  if (state.open && state.open.id === id) Object.assign(state.open, fields);
+  const card = state.items.find((it) => it.id === id);
+  if (card) Object.assign(card, fields);
+  showSync();
+  later(1200);
+  return Boolean(queued);
+}
+
+/* Anything the server hands back may be older than what is still waiting to go
+ * up to it. Opening a page she edited with no signal has to show her text, not
+ * the copy the server still has: the old text reads as writing that was lost,
+ * and the natural response to that is to type it again, on top of itself.
+ */
+function withQueued(row) {
+  if (!row) return row;
+  const waiting = store.queue()[row.id];
+  if (!waiting) return row;
+  const fields = { ...waiting };
+  delete fields._seq;
+  return { ...row, ...fields };
+}
+
+/** The snapshot, which the list query leaves out. Hers wins if she has one. */
+async function loadBody(item) {
+  if (item.body !== undefined) return item.body;
+  const waiting = store.queue()[item.id];
+  if (waiting && typeof waiting.body === 'string') {
+    item.body = waiting.body;
+    return item.body;
+  }
+  const { data } = await db.from('items').select('body').eq('id', item.id).maybeSingle();
+  item.body = data?.body || '';
+  return item.body;
+}
+
+/* The only thing in the top bar about syncing, and only when there is something
+ * to say: how many changes have not gone, or that there is no connection.
+ * Tapping it tries now. Silent when everything has landed.
+ */
+function showSync() {
+  const el = $('sync');
+  if (!el) return;
+  const n = store.unsent();
+  const offline = !navigator.onLine;
+  el.hidden = !n && !offline;
+  el.textContent = offline
+    ? (n ? `Offline \u00b7 ${n}` : 'Offline')
+    : (n ? `\u2191 ${n}` : '');
+  el.title = offline
+    ? 'No connection. Your writing is kept here and goes up when it comes back.'
+    : `${n} change${n === 1 ? '' : 's'} still to go. Tap to try now.`;
+}
+
 const KIND_LABEL = {
   article: 'Web page', pdf: 'PDF', image: 'Image',
   file: 'File', note: 'Thought', doc: 'Document',
@@ -414,8 +528,21 @@ const CARD_COLUMNS = 'id, kind, title, author, source_url, source_date, '
 
 async function loadItems() {
   const { data, error } = await db.rpc('search_items', { q: state.query }).select(CARD_COLUMNS);
-  if (error) { console.error(error); return; }
-  state.items = data || [];
+
+  /* No signal, or the server said no. Draw this browser's copy rather than
+   * nothing: before this layer existed, a failed fetch left an empty page that
+   * looked exactly like having saved nothing. */
+  if (error) {
+    console.error(error);
+    state.items = store.view();
+    renderList();
+    showSync();
+    return;
+  }
+
+  // Only the whole stream is worth keeping; a search result is a slice of it.
+  if (!state.query) store.remember(data || []);
+  state.items = store.view(data || []);
 
   // Tags, for the suggestion row and the entries.
   const ids = state.items.map((it) => it.id);
@@ -617,10 +744,7 @@ async function expandRow(item, row, box) {
   box.hidden = !open;
   if (!open || box.dataset.filled) return;
 
-  if (item.body === undefined) {
-    const { data } = await db.from('items').select('body').eq('id', item.id).maybeSingle();
-    item.body = data?.body || '';
-  }
+  await loadBody(item);
   const tags = (state.itemTags?.[item.id] || []).filter(Boolean);
   // Enough to judge something by without opening it, drawn the way it was
   // written: a list stays a list, a heading stays a heading, a link is a link.
@@ -645,9 +769,7 @@ const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" st
 
 async function setArchived(item, archived) {
   const status = archived ? 'archived' : 'inbox';
-  const { error } = await db.from('items')
-    .update({ status, updated_at: new Date().toISOString() }).eq('id', item.id);
-  if (error) return;
+  changeItem(item.id, { status });
   item.status = status;
   renderList();
 }
@@ -782,15 +904,10 @@ async function openItem(id) {
   if (!item) {
     const { data } = await db.from('items').select('*').eq('id', id).maybeSingle();
     if (!data) return;
-    item = data;
+    item = withQueued(data);
   }
   state.open = item;
-
-  // The snapshot was left out of the list query; fetch it now, once.
-  if (item.body === undefined) {
-    const { data } = await db.from('items').select('body').eq('id', id).maybeSingle();
-    item.body = data?.body || '';
-  }
+  await loadBody(item);
 
   $('rdTitle').textContent = item.title || 'Untitled';
   setDir($('rdTitle'), item.title);
@@ -891,15 +1008,12 @@ async function reread() {
   say($('readState'), 'Reading the page again\u2026');
   try {
     const out = await readAgain(item.source_url);
-    const patch = { body: out.body, updated_at: new Date().toISOString() };
+    const patch = { body: out.body };
     if (!item.title && out.title) patch.title = out.title;
-    const { error } = await db.from('items').update(patch).eq('id', item.id);
-    if (error) throw new Error('Not saved. Check the connection.');
 
     const was = item.body;
+    changeItem(item.id, patch);
     Object.assign(item, patch);
-    const row = state.items.find((i) => i.id === item.id);
-    if (row) Object.assign(row, patch);
     $('rdBody').innerHTML = renderBody(item);
     setDir($('rdBody'), item.body);
     await renderHighlights();
@@ -935,12 +1049,8 @@ function offerUndo(item, was, words) {
   undo.textContent = 'Undo';
   undo.addEventListener('click', async () => {
     undo.disabled = true;
-    const patch = { body: was, updated_at: new Date().toISOString() };
-    const { error } = await db.from('items').update(patch).eq('id', item.id);
-    if (error) { say(line, 'The old text could not be put back.', true); return; }
-    Object.assign(item, patch);
-    const row = state.items.find((i) => i.id === item.id);
-    if (row) Object.assign(row, patch);
+    changeItem(item.id, { body: was });
+    item.body = was;
     $('rdBody').innerHTML = renderBody(item);
     setDir($('rdBody'), item.body);
     await renderHighlights();
@@ -1017,10 +1127,7 @@ async function saveEdit() {
   const body = $('rdBodyEdit').value;
   say($('editState'), 'Saving…');
 
-  const { error } = await db.from('items')
-    .update({ title, body, updated_at: new Date().toISOString() })
-    .eq('id', state.open.id);
-  if (error) { say($('editState'), 'Not saved. Check the connection.', true); return; }
+  changeItem(state.open.id, { title, body });
 
   state.open.title = title;
   state.open.body = body;
@@ -1993,9 +2100,7 @@ function wire() {
   $('rdWhy').addEventListener('input', debounce(async (e) => {
     if (!state.open) return;
     const why = e.target.value;
-    const { error } = await db.from('items')
-      .update({ why, updated_at: new Date().toISOString() }).eq('id', state.open.id);
-    if (error) { say($('whyState'), 'Not saved. Check the connection.', true); return; }
+    changeItem(state.open.id, { why });
     state.open.why = why;
     $('rdWhyRead').textContent = why;
     setDir($('rdWhyRead'), why);
@@ -2009,8 +2114,7 @@ function wire() {
   $('archiveBtn').addEventListener('click', async (e) => {
     if (!state.open) return;
     const status = state.open.status === 'archived' ? 'inbox' : 'archived';
-    await db.from('items').update({ status, updated_at: new Date().toISOString() })
-      .eq('id', state.open.id);
+    changeItem(state.open.id, { status });
     state.open.status = status;
     e.target.textContent = status === 'archived' ? 'Restore' : 'Archive';
     await loadItems();
@@ -2033,12 +2137,14 @@ function wire() {
   $('deleteBtn').addEventListener('click', async () => {
     if (!state.open) return;
     if (!confirm(`Delete “${state.open.title}”? This cannot be undone.`)) return;
-    await db.from('items').update({ deleted: true }).eq('id', state.open.id);
+    changeItem(state.open.id, { deleted: true });
     closeReader();
-    await loadItems();
+    renderList();
+    flush();
   });
 
   $('signOut').addEventListener('click', async () => {
+    store.forget();
     await db.auth.signOut();
     location.reload();
   });
@@ -2055,6 +2161,17 @@ function wire() {
     await start();
   });
 
+  /* When to try the queue again. Coming back to the tab and coming back online
+   * are the two moments something changed outside the app; leaving the tab is
+   * the moment most likely to be followed by closing it. */
+  window.addEventListener('online', () => { showSync(); flush(); });
+  window.addEventListener('offline', showSync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') flush();
+    else if (store.unsent()) flush();
+  });
+  $('sync').addEventListener('click', () => { showSync(); flush(); });
+
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (state.open) { closeReader(); return; }
@@ -2070,6 +2187,15 @@ async function start() {
   state.user = session.user;
   $('gate').hidden = true;
   $('shell').hidden = false;
+
+  /* Draw what this browser already has before asking the network anything. The
+   * stream is up immediately, and it is still up if the network never answers.
+   * Then send anything last session could not. */
+  state.items = store.view();
+  if (state.items.length) renderList();
+  showSync();
+  flush();
+
   await Promise.all([loadItems(), loadTags()]);
 }
 

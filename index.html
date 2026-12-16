@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -35,6 +35,9 @@
   <header class="topbar">
     <button class="logo" id="homeBtn" type="button">Library</button>
     <span class="spacer"></span>
+    <!-- Only ever seen when there is something to say: changes that have not
+         reached the server, or no connection to reach it with. Tap to try. -->
+    <button class="sync" id="sync" type="button" hidden></button>
     <button class="iconBtn" id="findBtn" type="button" title="Search" aria-label="Search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     </button>
@@ -214,6 +217,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=15"></script>
+<script src="store.js?v=1"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

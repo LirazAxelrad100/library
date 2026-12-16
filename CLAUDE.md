@@ -11,6 +11,7 @@ they are needed:
 | `docs/notes/tags.md` | Tags, her five categories, and the recogniser |
 | `docs/notes/text-and-direction.md` | Hebrew and English, and her own writing as plain text |
 | `docs/notes/reading-and-editing.md` | The reading page, highlighting, editing, the time line |
+| `docs/notes/saving.md` | The browser-first layer: the queue, the cards, and the two ways it could lose writing |
 | `docs/notes/design.md` | How it looks and how it got there |
 | `docs/notes/decisions.md` | Why it is built this way, and the vault import |
 | `docs/notes/history.md` | Day by day. Its numbers were true when written |
@@ -65,9 +66,10 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **42**, passing |
+| Tests | **53**, passing |
 | Views | One stream, and a search page with two chips: Everything · Archived |
 | AI in the app | One call: `api/categorise.js` at save time. Nothing else |
+| Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the vault importer, the Cards view, the tab bar,
 the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
@@ -170,6 +172,11 @@ now built into `schema.sql`:
   of text that nothing is reading. `CARD_COLUMNS` in `app.js` exists for this.
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
+- **Do not write to `items` anywhere but `changeItem`.** Two routes to one table
+  is a bug nobody will find. `docs/notes/saving.md`.
+- **Do not invent a `created_at`.** A default that is right for a new item
+  rewrites history on an old one — it nearly reset the saved date of every page
+  she edits. Same note.
 - **Do not use `dir="auto"` for text that is shown.** It is first-strong, and
   first-strong puts Hebrew lines on the left. `baseDir` / `setDir`. Fields she
   types into are the exception. `docs/notes/text-and-direction.md`.
@@ -212,7 +219,25 @@ read the five points at the top of this file before proposing anything.
    there. Then save one page from each of her five categories and see what
    comes back; the model path has never run. Parked to 2026-12-17 at her word:
    *"Tomorrow."*
-1. **The write view** — her own next task, named 2026-12-15 as she stopped:
+1. **The write view.** Her answers of 2026-12-16 settle its shape: one screen
+   for new saves *and* for editing a clipped page, no kind tabs (text arriving in
+   one block is from outside, character by character is hers), a grey
+   non-editable date, title and author as their own small fields for captured
+   content only, the why-popup for captured content only and closeable empty,
+   `#note` as the only default tag with the five categories one tap away,
+   `#diary` dropped, and **no Save button** — step 1 of this, the browser-first
+   layer, is built.
+   **Both dates, agreed 2026-12-16.** An item reads `saved 4 Aug · edited
+   yesterday`: `updated_at` is already correct and shown nowhere, so an hour
+   spent writing into a clipping leaves no trace. The **order of the stream
+   stays by `created_at`** — Keep moves an edited note to the top and can,
+   with twenty notes; with 126 that reshuffles the stream under her every time
+   she touches something old and loses her place in it. Two facts, neither
+   pretending to be the other. **Check first** whether the 121 imported
+   clippings carry the import date in `updated_at`: if they do, every one of
+   them would read "edited 13 Dec", which is true and useless, so "edited"
+   shows only where she has actually written.
+   Her earlier words, 2026-12-15:
    *"next would be to make the write view (not save) look more modern, and
    focus on writing and or editing a text that was 'clipped'."* Two things, and
    the second is the interesting one: the add panel should be brought into the
