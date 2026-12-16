@@ -100,6 +100,39 @@ Two small things, no new machinery: a `TAGS` label above the field, in the same
 voice as `LIBRARY` in the top bar, and a `+` on every pill. The `+` is the whole
 explanation — it turns a label into a button without a word of instruction.
 
+## A tag she deleted kept coming back (2026-12-16)
+
+Her words: *"i keep removing the tag 'notes' that appeared by default and is
+mistaken and then saving, and it keep coming back."*
+
+Two faults, one report.
+
+**`saveTags` only ever added.** It was written for the add panel, where an item
+was created once and tags could only accumulate — true until the write screen
+became the editor as well. Deleting a tag from the field did nothing at all: the
+`item_tags` row stayed, and the next time the field was filled from the database
+the tag was back in it. Emptying the field was the same bug at its worst, since
+the function returned before touching anything.
+
+It now makes the item's tags **exactly what the field says** — what is gone is
+deleted, what is new is added. The `tags` rows themselves are left when the last
+item stops using one: a name she has used before is worth keeping in the
+suggestions, and it sorts itself to the bottom because that list is ordered by
+how often a tag is used.
+
+**And `note` should not have been there.** It is the default for *her own
+writing* — her choice, "`#note` only, the rest offered" — and an article someone
+else wrote is not a note. The screen now drops it the moment the thing turns out
+to be a page or a file, and only while the field is still untouched: the check
+is against the exact default string, so a tag she typed is never removed.
+
+**Known, and not fixed:** tags do not go through the browser-first layer. They
+are written straight to Supabase when a writing session ends, so **tag changes
+made with no connection are lost**, while the writing itself is safe. `store.js`
+covers `items` only, deliberately — but the reason given there was that nothing
+writes to the other tables *while she types*, and this writes when she stops.
+Worth revisiting if she ever edits offline in earnest.
+
 ## Both dates
 
 Her question: *"maybe after editing it should show the last edit date?"*

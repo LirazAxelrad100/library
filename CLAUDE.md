@@ -177,6 +177,12 @@ now built into `schema.sql`:
   of text that nothing is reading. `CARD_COLUMNS` in `app.js` exists for this.
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
+- **A field that shows what something has must be able to take it away.**
+  `saveTags` only added, so a tag she deleted came straight back on the next
+  load, and clearing the field did nothing. It syncs now.
+  `docs/notes/writing.md`.
+- **Tag changes are not covered by the offline layer** and are lost with no
+  connection. The writing is not. Same note.
 - **Do not write to `items` anywhere but `changeItem`.** Two routes to one table
   is a bug nobody will find. `docs/notes/saving.md`.
 - **Do not write a queued change with `upsert`.** An upsert must be able to

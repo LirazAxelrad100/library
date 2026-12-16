@@ -1566,6 +1566,13 @@ const SAVE_MS = 900;                    // how long typing settles before a save
 const WRITE_IDLE_MS = 5 * 60 * 1000;    // a writing session this quiet has ended
 const BLOCK_CHARS = 40;                 // a jump this big did not come from a keyboard
 
+/* What a new, empty piece of her own writing starts tagged as — her choice,
+ * "#note only, the rest offered". It is also the exact string the screen checks
+ * against before dropping it: `note` describes a thought she typed, and an
+ * article someone else wrote is not one. Once she has touched the field this no
+ * longer matches, and nothing of hers is ever removed. */
+const NEW_NOTE_TAGS = 'note, ';
+
 let writeSaveTimer = null;
 let writeIdleTimer = null;
 let lastTextLength = 0;
@@ -1613,7 +1620,7 @@ function openWrite() {
   $('wTitle').value = '';
   $('wAuthor').value = '';
   $('wText').value = '';
-  $('tags').value = 'note, ';       // the floor, and the only one she chose
+  $('tags').value = NEW_NOTE_TAGS;  // the floor, and the only one she chose
   $('file').value = '';
   say($('fileState'), '');
   say($('writeState'), '');
@@ -1677,8 +1684,8 @@ async function openWriteFor(item) {
 function arrivedFromOutside(text) {
   const w = state.write;
   w.captured = true;
-  if (w.kind === 'note' && !w.sourceUrl) w.kind = 'note';
   showWriteFields();
+  dropTheNoteDefault();
 
   const url = text.trim();
   if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
@@ -1845,6 +1852,18 @@ async function readPageInto(url) {
   }
 }
 
+/* `note` was put there for a thought she was about to type. The moment the
+ * thing turns out to be someone else's page or a file, it is wrong — and it was
+ * never her word, so it goes rather than waiting to be deleted by hand. If she
+ * has already typed in the field, this does not match and nothing is touched.
+ */
+function dropTheNoteDefault() {
+  if ($('tags').value === NEW_NOTE_TAGS) {
+    $('tags').value = '';
+    renderTagHints();
+  }
+}
+
 function kindOfFile(file) {
   const type = file.type || '';
   if (type.includes('pdf')) return 'pdf';
@@ -1863,6 +1882,7 @@ async function takeFile(file) {
 
   w.kind = kindOfFile(file);
   w.captured = true;
+  dropTheNoteDefault();
   w.file = file.size > MAX_UPLOAD_BYTES ? null : file;
   w.tooBig = file.size > MAX_UPLOAD_BYTES;
   w.fileName = file.name;
@@ -1903,10 +1923,44 @@ async function uploadPending() {
   changeItem(w.id, { storage_path: path });
 }
 
+/* The tags on an item become exactly what the field says — added *and*
+ * removed.
+ *
+ * This only ever added. It was written for the add panel, where an item was
+ * created once and tags could only accumulate, and that was true until the
+ * write screen became the editor too. Her report, 2026-12-16: *"i keep removing
+ * the tag 'notes' that appeared by default and is mistaken and then saving, and
+ * it keep coming back."* It came back because deleting it from the field did
+ * nothing at all — the join row stayed, and the next time the field was filled
+ * from the database the tag was in it again. Emptying the field entirely was
+ * the same bug at its worst: the function returned before doing anything.
+ *
+ * The `tags` rows themselves are left alone when the last item stops using one.
+ * A name she has used before is worth keeping in the suggestions, and the row
+ * sorts itself to the bottom because that list is ordered by how often a tag is
+ * actually used.
+ */
 async function saveTags(itemId, raw) {
-  const names = [...new Set(raw.split(',').map((t) => t.trim()).filter(Boolean))];
-  if (!names.length) return;
-  for (const name of names) {
+  const wanted = new Map(
+    raw.split(',').map((t) => t.trim()).filter(Boolean).map((t) => [t.toLowerCase(), t]),
+  );
+
+  const { data: joins } = await db.from('item_tags')
+    .select('tag_id, tags(name)').eq('item_id', itemId);
+  const have = new Map();
+  for (const row of joins || []) {
+    if (row.tags?.name) have.set(row.tags.name.toLowerCase(), row.tag_id);
+  }
+
+  // Taken out of the field.
+  for (const [key, tagId] of have) {
+    if (wanted.has(key)) continue;
+    await db.from('item_tags').delete().eq('item_id', itemId).eq('tag_id', tagId);
+  }
+
+  // Put into it.
+  for (const [key, name] of wanted) {
+    if (have.has(key)) continue;
     let { data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle();
     let tagId = existing?.id;
     if (!tagId) {
