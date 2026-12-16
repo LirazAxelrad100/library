@@ -169,8 +169,12 @@ than a second, the threshold is wrong, not the idea.
 
 ## Not checked
 
-- **Signed in.** The round trip, the tag writing on commit, the file upload and
-  the recogniser all need her account.
+- ~~**Signed in.**~~ **Checked by her the same day**, in this order, each
+  finding something: writing a thought (worked), capturing a page (two bugs),
+  the extraction itself (two more), and deleting a tag (one). The round trip,
+  the capture, the extractor and the tag sync are all confirmed against her real
+  account. **The file upload and the recogniser are not** — no PDF or image has
+  been through this app, and `LIBRARY_AI_KEY` is still unset.
 - **The real phone.** 375px in a browser is not iOS, and this screen is a
   textarea that grows — the diary needed four attempts to get that right against
   the iOS keyboard. Its rules are in the diary's `CLAUDE.md` and were followed

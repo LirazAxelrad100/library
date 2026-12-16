@@ -115,10 +115,11 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 - ~~**The thought box is a fixed six rows**~~ — **fixed 2026-12-16** with the
   write screen, which grows with the text and is capped, as the diary's
   composer is.
-- **The write screen has never been used signed in.** Built and checked signed
-  out on 2026-12-16 — the screen needs no session, because saving goes to the
-  browser first. The round trip, the tags written on commit, the file upload and
-  the recogniser are all untried. `docs/notes/writing.md`.
+- **The write screen's file upload and the recogniser are still untried.** She
+  used the rest of it signed in on 2026-12-16 — writing, capturing, the
+  extractor and the tag sync are all confirmed — but no PDF or image has ever
+  been through this app and `LIBRARY_AI_KEY` is still unset.
+  `docs/notes/writing.md`.
 - **The categoriser has never run against the real model.** Every failure path
   is tested and every success path is not. First real save with
   `LIBRARY_AI_KEY` set will be the first time anyone sees what it says.
