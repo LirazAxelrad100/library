@@ -67,7 +67,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **60**, passing |
+| Tests | **63**, passing |
 | Views | One stream, a search page with two chips, and **one write screen** for new saves and for editing |
 | AI in the app | One call: `api/categorise.js` at save time. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
@@ -194,12 +194,14 @@ now built into `schema.sql`:
 - **Do not add `woocommerce`, `tribe`, or any plugin name to `JUNK_PATTERN`.**
   WordPress puts them all in the body's class attribute;
   `docs/notes/extractor.md`.
-- **A name is not evidence, and `JUNK_PATTERN` is only ever a hint.** Three
-  posts have now been deleted for what their wrapper was called —
-  `container-with-sidebar`, the WordPress body classes, and Substack's
-  `newsletter-post`. Anything acting on the pattern needs a second reason to
-  believe the element is furniture: `holdsArticle`, its size, its link density.
-  Same note.
+- **A name is not evidence, and `JUNK_PATTERN` is only ever a hint about a
+  container.** Four things have now been deleted for what they were called —
+  `container-with-sidebar`, the WordPress body classes, Substack's
+  `newsletter-post`, and every subheading on Substack (`header-anchor-post`).
+  The pattern must never be applied to something that is not furniture by
+  nature: `body`, `html` and `h1`–`h6` are excluded outright, and a container
+  needs a second reason — `holdsArticle`, its size, its link density. Same
+  note.
 - **Do not gate `removeCardLists` on link density.** It was tried; a real
   related-posts block measures 0.10. `docs/notes/extractor.md`.
 - **`lib/frontmatter.js` is not a YAML parser and must not become one.** It

@@ -2140,7 +2140,11 @@ function renderTagHints() {
   for (const { name } of matches) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = name;
+    // The + is the whole explanation: these are not the tags on this item, they
+    // are tags she can add. Without it a row of grey pills under a field that
+    // already says "note," reads as though everything is already applied.
+    b.textContent = `+ ${name}`;
+    b.title = `Add the tag ${name}`;
     b.addEventListener('click', () => {
       const field = $('tags');
       const words = field.value.split(',').map((t) => t.trim());

@@ -344,6 +344,46 @@ test('a layout wrapper named after a sidebar keeps its <main>', () => {
   assert.ok(textOf(body).includes('The sutta itself'));
 });
 
+test('a subheading is never junk because of its own class', () => {
+  /* Her second report on the same capture, 2026-12-16: "her subtitles were
+     removed". Substack puts class="header-anchor-post" on every subheading in
+     a post — it is the anchor link beside it — and JUNK_PATTERN matched
+     "header-". All eleven subheadings of the article were deleted and it came
+     back as one wall of text.
+
+     Fourth time a thing has been removed for what it is called. A heading is
+     structure: it is never furniture on the strength of its own class. */
+  const tree = parse('<html><body><div class="post-content">'
+    + '<h2 class="header-anchor-post">1. Crying at work</h2>'
+    + '<p>' + 'Some real text. '.repeat(30) + '</p>'
+    + '</div></body></html>');
+  readable.clean(tree);
+  assert.ok(textOf(tree).includes('Crying at work'),
+    'the subheading was removed because its class contains "header-"');
+});
+
+test('a heading inside real furniture still goes with it', () => {
+  // The other half: nothing is kept that was not kept before, except a heading
+  // standing on its own. One inside a footer is removed because the footer is.
+  const tree = parse('<html><body>'
+    + '<div class="post-content"><p>' + 'The article. '.repeat(30) + '</p></div>'
+    + '<footer class="site-footer"><h2>Follow us</h2><p>Links and things</p></footer>'
+    + '</body></html>');
+  readable.clean(tree);
+  assert.ok(!textOf(tree).includes('Follow us'));
+});
+
+test('a numbered subheading is not escaped into a backslash', () => {
+  // "### 1\. Crying at work" — correct markdown, and one more thing to read
+  // past in a screen that shows the stored text as text. After "### " a number
+  // cannot start a list, so the guard is not needed there.
+  const md = toMarkdown(parse('<h3>1. Crying at work</h3>'), 'https://example.test');
+  assert.ok(md.includes('### 1. Crying at work'), md);
+  // Outside a heading it must still be escaped, or it becomes a list.
+  const para = toMarkdown(parse('<p>2. not a heading</p>'), 'https://example.test');
+  assert.ok(para.includes('2\\. not a heading'), para);
+});
+
 test('a Substack post survives being called a newsletter', () => {
   /* Her first real capture, 2026-12-16. Substack wraps every post in
      <article class="typography newsletter-post post">, the junk pattern matched

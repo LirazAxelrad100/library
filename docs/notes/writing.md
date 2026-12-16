@@ -88,6 +88,18 @@ again later would move it.
 **The shape of the mistake:** "the row needs this to be created" was treated as
 "this is known when the row is created". For anything fetched, it is not.
 
+## The tag row said nothing about itself (2026-12-16)
+
+Her words, looking at the foot of the screen: *"also what this is is not
+clear"*. The field held `note,` and under it sat a row of grey pills —
+`buddhism`, `literature`, `research` — and nothing said that the field was the
+tags on this item and the pills were tags she could add. They read as though
+everything shown was already applied.
+
+Two small things, no new machinery: a `TAGS` label above the field, in the same
+voice as `LIBRARY` in the top bar, and a `+` on every pill. The `+` is the whole
+explanation — it turns a label into a button without a word of instruction.
+
 ## Both dates
 
 Her question: *"maybe after editing it should show the last edit date?"*

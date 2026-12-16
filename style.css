@@ -289,6 +289,13 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .write .wText::placeholder { color: var(--ink-faint); }
 
 .writeFoot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* Says what the field under it is. Same voice as LIBRARY in the top bar:
+   small, spaced, grey — a label, not a heading. */
+.writeLabel {
+  display: block; margin-bottom: 6px;
+  font: 500 11px/1 'Assistant', sans-serif;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--ink-faint);
+}
 .write .writeFoot input {
   border: none; background: none; padding: 0;
   font: 400 13px/1.5 'Assistant', sans-serif; color: var(--ink-soft);

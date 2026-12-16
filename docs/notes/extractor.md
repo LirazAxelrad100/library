@@ -98,6 +98,38 @@ dhammatalks.org MN118 19,488, productcompass.pm 7,620 — all under 60 ms.
 **Anything she captured before the fix still holds the empty text.** Re-read in
 the reader fetches the page again and replaces it.
 
+## Her subheadings, deleted by the anchor link beside them (2026-12-16)
+
+Same capture, reported minutes after the one above: *"and her subtitles were
+removed"*. True — **all eleven of them**, and the post came back as one wall of
+text.
+
+Substack puts `class="header-anchor-post"` on every subheading in a post. It is
+for the little anchor link that appears beside a heading on hover. The junk
+pattern matches `header-`, so `isJunk` removed each `<h3>` on its own.
+
+`isJunk` now answers **false for `h1`–`h6` outright**, as it already did for
+`body` and `html`, and for the same reason: these are structure, and a class
+test run against structure removes the document. A heading inside real furniture
+still goes, because the furniture does — the footer's `<h2>` leaves with the
+footer. The only thing now kept that was not before is a heading whose list of
+related posts is a *sibling* rather than its parent: one stray line, against the
+structure of every post on Substack. Both halves are tested.
+
+**That is the fourth time**, and the three before it are above and in CLAUDE.md.
+The pattern is not that the junk list is wrong. It is that **the junk list is a
+hint about a container**, and it keeps being applied to things that are not
+containers: a document, a post wrapper, a heading.
+
+Numbered subheadings also came out as `### 1\. Crying at work`. Correct
+markdown — a leading `1.` would otherwise start an ordered list — but after
+`### ` it cannot, and the write screen shows the stored text as text, so the
+backslash was hers to read past. Unescaped in the heading case only.
+
+After this: the post is 11,272 characters with all eleven subheadings;
+accesstoinsight.org 6,085, dhammatalks.org MN118 19,488, productcompass.pm
+7,620, all unchanged and all under 61 ms.
+
 ## A date from the wrong part of the page (2026-12-16)
 
 Her screenshot had three dates on one screen and none of them agreed. One was
