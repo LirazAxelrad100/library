@@ -161,10 +161,14 @@ project exists to avoid. The vault was the part worth keeping.
    article, the other is what she made of it. The library holds both without
    deciding that either is a copy of the other.
 
-**Phase 4 is an open question, not a plan.** The spec below assumed the clipper
-would simply be repointed at the library. That assumption no longer holds: the
-vault's clip-then-write-a-page method is being replaced, and both will not be
-supported. What the new saving process should be is hers to decide first.
+**Phase 4, updated 2026-12-16.** The spec below assumed the clipper would simply
+be repointed. Two things have changed since. The vault's clip-then-write-a-page
+method is gone and both will not be supported. And the clipper's job is now
+named: *"the clipper should be able to recognize my writing, a research, a
+literature text, etc."* — **that recogniser is already built**, as
+`api/categorise.js`, and it sits behind the save so the clipper inherits it.
+What is left to decide is the capture itself: where I am when I want to save
+something.
 
 **Phase 3 — reading and highlighting.** *Built 2026-12-15, except the last
 sentence.* Select text, highlight it, attach a note to the highlight. The page
@@ -178,9 +182,17 @@ Drop: `classify.js`, `rules.json`, `inbox.js` and the confirm-the-folder step
 (~370 lines) — folder machinery for folders I never opened.
 The popup then asks one thing: why am I saving this.
 
-**Phase 5 — connections.** AI reads the items, the comments and the highlights,
+**Phase 5 — connections.** AI reads the items, the reasons and the highlights,
 and proposes links between them with reasons. Proposals, always — I accept or
 reject. An AI guess silently recorded as fact is worse than no guess.
+
+*Updated 2026-12-16: it starts from nothing.* The 1,051 imported connections
+came entirely from the AI's wiki pages and went when those were deleted — the
+count is zero, which proved not one of them joined two things I had saved
+myself. So phase 5 begins with my highlights and my reasons, which is the better
+starting point anyway. And it is a **pull**, not a push: "show me everything I
+have about X", asked when I want it. Nothing digests on a schedule; that is what
+the wiki layer was.
 
 **Phase 6 — Google Docs and the rest.** Pull in Google Docs, and whatever other
 sources still hold things worth keeping.
@@ -188,6 +200,8 @@ sources still hold things worth keeping.
 ## Open questions
 
 - Does the app run only when I open it, or quietly in the background all day?
+  *Leaning: only when opened. The one AI call runs at save time and nothing else
+  runs at all.*
 - ~~Copy files in, or point at them where they are?~~ Leaning: records and
   extracted text are stored; the original is pointed at on disk, and uploaded
   only when small and wanted on the phone. 294 MB in Downloads against Supabase's
@@ -195,8 +209,14 @@ sources still hold things worth keeping.
 - Images with text in them (song lyrics, screenshots) need OCR to be searchable.
   Worth doing, but it is a real piece of work — which phase?
 - Does a phone ever need to reach this, or is a desk app genuinely enough?
-- **Storage, still open.** The strongest argument so far is the diary: it is
-  already a Supabase `entries` table, so putting the library in the same project
-  lets Phase 5 connect what I saved to what I was thinking that week — which is
-  the tool I actually described wanting. Against it: 294 MB of originals versus a
-  free 1 GB. Hence the split above.
+- ~~**Storage, still open.**~~ **Settled 2026-12-16: one Supabase project,
+  shared with the diary, and it stays that way.** Splitting the library into its
+  own project was raised and closed: the free plan allows two active projects and
+  both are taken. The move itself would have been trivial — six rows — so cost
+  was never the reason, and the claim that it meant moving the whole import was
+  wrong. Records and extracted text are stored; large originals stay on disk.
+- **The library and the diary are two products**, and the library is not going
+  to replace the diary. That is a condition I have not decided, not a plan.
+- **An export is missing from both of them.** Everything I write lives in one
+  hosted database with no way to get it out. That is the real protection, and it
+  is not built.

@@ -37,6 +37,30 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
+## What is true right now (2026-12-16, end of day)
+
+**Much of this file below is a record of how things got here, and some of its
+numbers are history. These are the live ones.**
+
+| | |
+|---|---|
+| Items | **126** — her 121 clippings and the 5 she has saved through the app |
+| Hidden (`deleted = true`) | 3, all her own doing |
+| Connections | **0.** All 1,051 came from the AI's pages and went with them |
+| Tags | **8** that survived, plus her five standing categories in `app.js` |
+| Highlights | 1 |
+| Tests | **42**, passing |
+| Views | One stream, and a search page with two chips: Everything · Archived |
+| AI in the app | One call: `api/categorise.js` at save time. Nothing else |
+
+**Gone, and not coming back:** the vault importer, the Cards view, the tab bar,
+the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
+*Re-read all pages*, the AI's 111 pages and every connection derived from them.
+
+**Never tested, still:** the phone (375px in a browser is not iOS), file upload
+(no PDF or image has ever been through it), and the model path of
+`api/categorise.js` (it needs `LIBRARY_AI_KEY` in Vercel).
+
 ## Status — 2026-12-16 (evening)
 
 **The AI's 111 pages are deleted, for good.** Her decision: *"the importing part
@@ -282,11 +306,12 @@ is ever wanted.
 entries a screen) was drawn beside it and not chosen. That closes the open
 question from this morning. It is still one number in the stylesheet.
 
-**AI notes stay in the stream, marked quietly** — a small `AI` under the date
-and nothing else. Her own saves carry no mark, because the unmarked case is the
-common one and should cost no ink. This also closes an open question, in the
-gentlest way: nothing is hidden, and a month of her own behaviour will say
-whether the mark should become a filter or the notes should go.
+~~**AI notes stay in the stream, marked quietly.**~~ **Overtaken the next day:
+the notes are deleted.** The plan was a small `AI` under the date and a month of
+her behaviour to decide the rest; the behaviour took one day. The mark's own
+reasoning still holds for anything else that might ever be marked — her own
+saves carry no mark, because the unmarked case is the common one and should cost
+no ink.
 
 **An AI icon in the bar was drawn and rejected.** Both meanings were mocked up —
 a filter that empties the stream of AI notes, and a button opening them as a
@@ -332,13 +357,15 @@ as a thought tagged `ask`. Ten of those and the feature designs itself out of
 real wishes. **Do not design phase 5 from first principles before those exist.**
 
 **One fact, not an argument:** the 1,051 connections came out of the 111 AI
-pages' `[[links]]`, so the pages and the link graph are somewhat tied together.
-Worth knowing before any deleting happens. Still *"do not argue for them"*.
+pages' `[[links]]`, so the pages and the link graph were tied together.
+**Confirmed when they were deleted — the connection count went to zero**, so
+not one of them was between two of her own saves. Phase 5 starts from her
+highlights and her writing, not from a link graph.
 
 ### Checked, and not checked
 
-- `npm test` — 33 tests, passing. `node --check app.js` clean. No console
-  errors on load.
+- `npm test` — 33 tests, passing at the time (**42 now**). `node --check
+  app.js` clean. No console errors on load.
 - The layout was drawn against the real `style.css` at desktop and 375px in
   `docs/preview-home.html` — a throwaway harness with made-up rows, kept
   because signing in needs her password and that is hers to type. **Delete it
@@ -411,11 +438,10 @@ Done in SQL, not in code: one `tags` row, 111 `item_tags`, confirmed at 111 and
 visible on the cards. Out again with
 `delete from tags where name = 'claude-written';` (it cascades).
 
-**Open, and hers to settle: whether those 111 pages are worth keeping at all.**
-She is not sure they add anything, and none of them has been opened in the app
-yet — so this gets decided by reading three of them, not by arguing about the
-vault. The tag is what makes either outcome cheap: a bulk archive is one
-statement.
+~~**Open, and hers to settle: whether those 111 pages are worth keeping at
+all.**~~ **Settled 2026-12-16: they are deleted.** Hidden in the morning, gone
+in the evening. The tag is what made it cheap, exactly as predicted — both
+statements named only `claude-written` and nothing else.
 
 ## The extractor, three bugs (2026-12-16)
 
@@ -983,6 +1009,7 @@ each exercised in a browser and screenshotted.
 
 - **The tag suggestions were the alphabet.** `renderTagHints` took
   `state.tags.slice(0, 12)` from a list ordered by name, and 14 of her 215 tags
+  (as they then were)
   begin with "a" — so every suggestion was `agents`, `ai`, `ajahn-…`. She could
   not reach a tag she actually uses. Now typing narrows the row (so all 215 are
   reachable) and an empty field shows the twelve **most used**, counted from
@@ -1053,6 +1080,13 @@ everything. The right shape for it depends on what twenty of them look like.
 
 **Time line · Cards · WIKI AI · Archived**, and the time line is what the app
 opens on.
+
+**History — three of those four are gone.** Cards was removed the same evening
+(*"Keep it gone"*), the tab bar itself went with the home-page redesign, and
+WIKI AI went when the AI's pages were deleted. What is left is one stream, and
+Archived as a chip on the search page. The reasoning below is kept because it is
+how the question *whose note is this* got answered, and that answer is what
+eventually deleted the AI's pages.
 
 The old Inbox / Kept / Everything made no sense once she said what was actually
 in them: *"kept are all wiki notes, that is, notes made by AI… the notes I
@@ -1221,14 +1255,19 @@ Latin word in it, and wrong about what the note was.
 - **One passing mention is not evidence.** A tag of 4 characters or fewer now
   needs 3 mentions, 5–7 needs 2, 8 or more needs 1. A tag in the **title**
   always counts, because that is a decision rather than an accident.
-- **Two tags come from what a thing is, not from a word inside it.** Her 215
-  tags contain **no Hebrew at all** (counted), so a Hebrew note can only ever
-  match a stray Latin word. A thought she writes herself is offered
-  `own-writing` (already on 50 of her notes) and a mostly-Hebrew text is
-  offered `hebrew` (already on 2). Both only if the tag is already hers.
+- **A tag can come from what a thing is, not from a word inside it.** Her tags
+  contain **no Hebrew at all** (counted), so a Hebrew note can only ever match a
+  stray Latin word; a mostly-Hebrew text is offered `hebrew`, if that tag is
+  already hers.
 
-That Hebrew note now comes back `own-writing, hebrew`; an English note that
-mentions AI once comes back `own-writing` alone.
+  **`own-writing` was the other one and has been removed (2026-12-16).** It was
+  offered for anything she typed into the app, and that is not what the category
+  means — *"my writing is for things i wrote in my blog or website or
+  linkedin."* Authorship is now settled in `api/categorise.js`, by address for
+  the sites she publishes on and otherwise by the model.
+
+*Numbers here are from 2026-12-15, when she had 215 tags. She has 8 now; see
+"What is true right now" at the top.*
 
 Verified against a slice of her real vocabulary: a ProductTalk evals piece came
 back `evals, ai, product-discovery, pm`; a dharma talk `anxiety,
@@ -1283,16 +1322,13 @@ now built into `schema.sql`:
   `delete` sets `deleted = true` and the row stays. It can be undone with one
   update. Either soften the wording or make a second delete really remove it —
   but decide which, because right now the app is harsher than the truth.
-- **Five tag pairs share a prefix and are not the same subject** — `israel` /
-  `israel-gaza-war`, `teaching` / `teaching-prep`, `facebook` /
-  `facebook-post`, `israel` / `israel-berlin`, `work` / `work-pm`. Leave them.
-  A shared prefix is not evidence.
-- **13 `[[links]]` in the vault point at notes that do not exist.** They are
-  dangling in the vault itself, not lost in the import. Nothing to fix here.
-- **A WIKI page is labelled "Thought" in the reader's kind line** when it has no
-  vault folder to show. Cards show the folder instead; the reader falls back.
-- **No way to see all connections at once** — they are only visible from inside
-  an item. A graph or a list across everything is a phase 5 question.
+- ~~Five tag pairs share a prefix~~, ~~13 dangling `[[links]]`~~, ~~a WIKI page
+  labelled "Thought"~~, ~~no way to see all connections at once~~ — **all four
+  stopped existing on 2026-12-16** when the AI's pages went. The tags were
+  cleared with them, the links are at zero, and there are no WIKI pages left to
+  mislabel. The lesson that outlived them: **a shared prefix is not evidence**
+  — `israel` and `israel-gaza-war` were never the same subject, and nothing
+  should merge tags on a guess.
 - **No way to see all highlights at once** either, for the same reason and with
   the same answer: build it after twenty exist, not before.
 - **A highlight whose text has changed stops drawing.** By design — the row and
@@ -1300,6 +1336,15 @@ now built into `schema.sql`:
   becomes common, an orphaned highlight needs somewhere to show itself.
 - **The thought box is a fixed six rows**, whatever is typed into it. Noticed
   2026-12-15, left alone; it grows with the text if it ever gets annoying.
+  **The write view is where this gets fixed properly** — the diary's composer
+  is one row that grows, capped at `52dvh`, and that is the shape to copy.
+- **The categoriser has never run against the real model.** Every failure path
+  is tested and every success path is not. First real save with
+  `LIBRARY_AI_KEY` set will be the first time anyone sees what it says.
+- **Nothing can be exported.** Her items, reasons and highlights exist only in
+  Supabase, and neither this app nor the diary has a way to get them out. Raised
+  2026-12-16 and not yet built; it is an afternoon, and it is the only thing
+  that protects her writing from any mistake of ours.
 
 ## Things to avoid
 
@@ -1324,6 +1369,20 @@ now built into `schema.sql`:
   A test enforces it. See the bug below.
 - Do not import Downloads. See above.
 - See "Gotchas" above before chasing a row count that looks wrong.
+- **Do not build anything that rewrites her saved text in bulk.** One did, and
+  it destroyed a poem she had written a third of herself. A warning in a dialog
+  is not a guard. See "It destroyed her writing" above.
+- **Do not argue from how little she has used something unfinished.** Twice in
+  one day I read "5 items saved" as evidence about the product; it is evidence
+  that the product is three days old. Her words: *"please dont assume useage
+  before we finish it."* Arguments come from design, or from the diary, which
+  works and which she lives in.
+- **Do not turn one of her conditionals into a plan.** *"If I like it I might
+  write my diary here"* became an architecture and then an argument against
+  something she wanted. A maybe stays a maybe until she decides it.
+- **Do not make her tag things by hand.** Offered five buttons to tap, her
+  answer was *"no reason for me to do it manually."* Buttons are for fixing a
+  wrong guess, never for doing the work.
 
 ## Next up
 
@@ -1354,10 +1413,14 @@ read the five points at the top of this file before proposing anything.
    of phase 3 deliberately left out. Its shape depends on what twenty of them
    look like, so it waits for step 2.
 5. **Phase 4 — saving from the browser.** The clipper, stripped and repointed.
-   **Start by asking her what the new saving process should be**: the vault's
-   raw → WIKI two-step is gone and she will not support both, so the shape is
-   hers to decide, not the old clipper's to inherit. There is no importer any
-   more and there will be no further imports.
+   **She has now said what it is for** (2026-12-16): *"going forward, we want to
+   have a clipper. the clipper should be able to recognize my writing, a
+   research, a literature text, etc."* That recogniser is already built and
+   lives behind the save (`api/categorise.js`), so the clipper inherits it and
+   does not need its own. What is left for phase 4 is the capture itself —
+   where she is when she wants to save: the browser, the phone's share sheet,
+   a message someone sent her. **Ask her that before building**, and remember
+   the vault's raw → WIKI two-step is gone and she will not support both.
 6. **Phase 5 — connections.** Read "How AI is allowed to work here" first; it
    changes what this is. The groundwork is in: 1,051 of her own links,
    highlights that carry a note, and `claude-written` to tell her thinking from
@@ -1369,10 +1432,14 @@ read the five points at the top of this file before proposing anything.
   beside it and not chosen.
 - ~~Whether the AI's notes should be marked in the time line~~ — **settled
   2026-12-15:** a small `AI` in the margin, her own saves unmarked.
-- **Whether the 111 AI notes are worth keeping at all.** Still open, and now
-  with a way to answer it: they are in the stream, reachable from a chip, and a
-  month of her own behaviour will say whether she ever reaches for one. Do not
-  argue for them.
-- **Hebrew tags.** She has none — 0 of 215 — so Hebrew writing can only be
-  tagged `hebrew` and `own-writing` until she starts naming subjects in Hebrew.
-  The matcher picks them up the day she does.
+- ~~Whether the 111 AI notes are worth keeping at all~~ — **settled
+  2026-12-16: deleted.** Hidden in the morning, gone in the evening. It was
+  expected to take a month of her behaviour and took one day of looking at them.
+- **Hebrew tags.** She has none, so Hebrew writing can only be tagged `hebrew`
+  until she starts naming subjects in Hebrew. The matcher picks them up the day
+  she does — and the categoriser can already read Hebrew, so the five
+  categories work whatever language a thing is in.
+- **Whether the categoriser is right often enough.** Unknowable until it runs.
+  If it is wrong a lot, the answer is a better prompt or fewer categories, not
+  more buttons. **And do not judge it from a handful of saves** — see the rule
+  below about usage before launch.
