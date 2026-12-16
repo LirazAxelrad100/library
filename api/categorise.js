@@ -32,7 +32,11 @@ const CATEGORIES = ['buddhism', 'literature', 'research', 'my-writing', 'work-pm
 // Where she publishes. A page from one of these is her writing as a matter of
 // fact, not of judgement, so it never costs a model call and is never wrong.
 // Add to this list when she writes somewhere new.
-const HER_SITES = ['lirazaxelrad.substack.com', 'strategyshots.substack.com'];
+const HER_SITES = [
+  'lirazaxelrad.com',                 // her own site, where the blog now lives
+  'lirazaxelrad.substack.com',
+  'strategyshots.substack.com',
+];
 
 const MODEL = 'claude-haiku-5-5';   // picking from five named categories is an
                                     // easy judgement; Sonnet is not needed.
@@ -82,13 +86,33 @@ module.exports = async function handler(req, res) {
   // Decided without a model where it can be. Free, instant, and always right.
   const structural = hersByAddress(url) ? ['my-writing'] : [];
 
+  /* Every answer from here carries a `reason`, and a fault carries `fault: true`.
+   *
+   * This was added on 2026-12-16 after an evening lost to the opposite. The
+   * four ways this can come back empty — no key, nothing to read, the service
+   * refusing, the model declining — all returned the same silent empty list,
+   * so the first time anyone tried to set it up there was no way to tell which
+   * one it was. The save still never breaks and she is still never shown an
+   * error for an untagged item; `fault` separates "it could not run" from
+   * "it ran and chose none", and only the first is worth saying out loud.
+   *
+   * `reason` is this call's own word, not the item's `why`, which is hers.
+   */
   const key = process.env.LIBRARY_AI_KEY;
-  // No key configured is not an error the person should see. The save goes on
-  // untagged, which is the same thing that happens when the model declines.
-  if (!key) return res.status(200).json({ tags: structural, asked: false });
+  if (!key) {
+    return res.status(200).json({
+      tags: structural, asked: false, fault: true,
+      reason: 'no key set on the server',
+    });
+  }
 
   const body = `${title}\n\n${String(text).slice(0, MAX_CHARS)}`.trim();
-  if (!body) return res.status(200).json({ tags: structural, asked: false });
+  if (!body) {
+    // Not a fault: an image or a PDF has no text yet, and that is expected.
+    return res.status(200).json({
+      tags: structural, asked: false, reason: 'nothing to read in it',
+    });
+  }
 
   const stop = AbortSignal.timeout(TIMEOUT_MS);
   try {
@@ -112,12 +136,19 @@ module.exports = async function handler(req, res) {
       }),
     });
 
-    if (!r.ok) return res.status(200).json({ tags: structural, asked: true, model: false });
+    if (!r.ok) {
+      // 401 is the key being wrong, 404 the model name, 429 the rate limit.
+      return res.status(200).json({
+        tags: structural, asked: true, model: false, fault: true,
+        reason: `the model service answered ${r.status}`,
+      });
+    }
 
     const data = await r.json();
     const raw = (data?.content || []).map((p) => p.text || '').join('').trim();
     let picked = [];
-    try { picked = JSON.parse(raw); } catch { picked = []; }
+    let read = true;
+    try { picked = JSON.parse(raw); } catch { read = false; }
 
     // Only ever her five, however the model replies. A label she did not name
     // cannot arrive here by accident or by a prompt in the page it just read.
@@ -126,9 +157,26 @@ module.exports = async function handler(req, res) {
       .filter((t) => CATEGORIES.includes(t));
 
     const tags = [...new Set([...structural, ...clean])];
-    return res.status(200).json({ tags, asked: true, model: true });
-  } catch {
+    if (!read) {
+      return res.status(200).json({
+        tags, asked: true, model: true, fault: true,
+        reason: 'the model replied in a shape this could not read',
+      });
+    }
+    return res.status(200).json({
+      tags, asked: true, model: true,
+      // Not a fault. Her own instruction to the model is to choose none rather
+      // than guess, so an empty list here is the thing working.
+      reason: tags.length ? 'tagged' : 'none of the five fitted it',
+    });
+  } catch (err) {
     // Slow, offline, rate-limited, anything: the save must not care.
-    return res.status(200).json({ tags: structural, asked: true, model: false });
+    const timedOut = err && err.name === 'TimeoutError';
+    return res.status(200).json({
+      tags: structural, asked: true, model: false, fault: true,
+      reason: timedOut
+        ? `the model did not answer within ${TIMEOUT_MS / 1000} seconds`
+        : 'the model could not be reached',
+    });
   }
 };

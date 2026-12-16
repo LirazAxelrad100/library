@@ -165,3 +165,51 @@ back `evals, ai, product-discovery, pm`; a dharma talk `anxiety,
 ajahn-sucitto, satipatthana, thai-forest`; a Hebrew note with Latin terms
 `satipatthana, buddhism`; and a page about nothing in particular, correctly,
 nothing.
+
+## The key went in, and nothing could be seen — 2026-12-16, evening
+
+`LIBRARY_AI_KEY` was set in the library's Vercel project (Secret, Production,
+added 18:29) and a rebuild went up after it. The recogniser still showed no
+tags, and it took an hour to find out why, because **not one of the attempts
+was a test of the recogniser at all**:
+
+- **The local dev server has no key.** `dev.js` requires `api/` directly and
+  loads no env file, and there is no `.env` in the project. So on
+  `127.0.0.1:4242` `process.env.LIBRARY_AI_KEY` is undefined, `categorise.js`
+  takes its `if (!key)` branch, and no tag can ever appear. **Anything about the
+  recogniser has to be tested on the live site, or `dev.js` needs to read a
+  key file.**
+- **An image carries no text.** `takeFile` reads a file's contents only when
+  the kind is `note`; a screenshot or PDF saves the file and leaves the body
+  empty, so `categorise.js` returns at `if (!body)` before the model. Expected,
+  but it looks identical to a broken key.
+- **Her own site blocks the fetch.** `https://lirazaxelrad.com/posts/what-else`
+  answers an automated request with **HTTP 429 and a Vercel Security
+  Checkpoint** page, so `api/extract.js` is handed a bot challenge instead of
+  the post and the app correctly reports "The site answered 429". Her blog is
+  on Vercel too; this is its firewall, not a bug here.
+
+**What was verified, and does not need checking again:** the key is valid, and
+`claude-haiku-5-5` answered `["buddhism"]` to a sample dharma text in a direct
+call using this file's own prompt and model — HTTP 200, 9 output tokens. The
+model path itself works. The variable is in the right project under the right
+name. The live `app.js` is byte-identical to the local one.
+
+~~**Still true: nobody has yet seen the recogniser run inside the app.**~~
+**Overtaken the same evening.** She copied two paragraphs out of an old
+Substack post of hers, pasted them as the first thing into a fresh write screen
+on the live site, and the tag appeared. **The recogniser has never been broken.**
+Every empty field today came from a path that could not reach it: the local
+server with no key, an image with no text, and a URL the extractor was never
+allowed to fetch. The only thing missing was a way to tell those apart, which
+is what `reason` and `fault` are for now.
+
+**`lirazaxelrad.com` is not in `HER_SITES`** — only the two Substacks are. Her
+blog lives on her own domain, so a post of hers gets no `my-writing` from
+`hersByAddress()`. One line, not yet changed.
+
+**The lesson, and it is the expensive one: a feature that fails silently cannot
+be set up.** Four different causes return the same empty list with no reason,
+by design, so the first run had no way to say which it was. If this is picked
+up again, the first change should be a reason on the response — and a way to
+see it that does not involve developer tools, because she will not open them.

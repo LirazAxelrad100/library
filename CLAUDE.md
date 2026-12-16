@@ -77,9 +77,10 @@ reader's in-place editor with its Save and Cancel, the vault importer, the Cards
 the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 *Re-read all pages*, the AI's 111 pages and every connection derived from them.
 
-**Never tested, still:** the phone (375px in a browser is not iOS), file upload
-(no PDF or image has ever been through it), and the model path of
-`api/categorise.js` (it needs `LIBRARY_AI_KEY` in Vercel).
+**Never tested, still:** the phone (375px in a browser is not iOS) and file
+upload (no PDF or image has ever been through it). ~~The model path of
+`api/categorise.js`~~ — **it ran for the first time on the evening of 2026-12-16**, and
+tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
 
 ## Picking this up again
 
@@ -115,14 +116,19 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 - ~~**The thought box is a fixed six rows**~~ — **fixed 2026-12-16** with the
   write screen, which grows with the text and is capped, as the diary's
   composer is.
-- **The write screen's file upload and the recogniser are still untried.** She
-  used the rest of it signed in on 2026-12-16 — writing, capturing, the
-  extractor and the tag sync are all confirmed — but no PDF or image has ever
-  been through this app and `LIBRARY_AI_KEY` is still unset.
-  `docs/notes/writing.md`.
-- **The categoriser has never run against the real model.** Every failure path
-  is tested and every success path is not. First real save with
-  `LIBRARY_AI_KEY` set will be the first time anyone sees what it says.
+- **The write screen's file upload is still untried.** She used the rest of it
+  signed in on 2026-12-16 — writing, capturing, the extractor, the tag sync and
+  now the recogniser are all confirmed — but no PDF or image has ever been
+  through this app. `docs/notes/writing.md`.
+- ~~**The categoriser has never run against the real model.**~~ **It has, from
+  2026-12-16 evening.** `LIBRARY_AI_KEY` is set in Vercel (Secret, Production)
+  and pasting two paragraphs of her own Substack into a fresh write screen
+  brought a tag back. What is still unknown is whether it is *right* often
+  enough, and that needs real saves, not a verdict tonight.
+- **An image or a PDF still cannot be tagged**, and this is not a bug: `takeFile`
+  reads a file's text only when the kind is `note`, so a screenshot reaches
+  `api/categorise.js` with an empty body and comes back `nothing to read in it`.
+  It looks exactly like a broken key. It is not.
 - **Nothing can be exported.** Her items, reasons and highlights exist only in
   Supabase, and neither this app nor the diary has a way to get them out. Raised
   2026-12-16 and not yet built; it is an afternoon, and it is the only thing
@@ -145,6 +151,17 @@ that were pushed perfectly well. `git ls-remote origin refs/heads/main` asks
 GitHub directly and is the check to use.
 
 **zsh globs an unquoted `?` in a URL.** Quote any URL passed to a shell command.
+
+**The local dev server has no API key, so the recogniser can never tag anything
+on `127.0.0.1:4242`.** `dev.js` requires `api/` directly and loads no env file,
+and there is no `.env` in the project, so `process.env.LIBRARY_AI_KEY` is
+undefined and `api/categorise.js` returns at its `if (!key)`. This is the single
+biggest reason 2026-12-16's evening went the way it did: the key was correctly
+set in Vercel and being tested against a server that could never see it.
+**Anything about the recogniser has to be tested on the live site**, or `dev.js`
+needs teaching to read a key file. The app now says so out loud — the tags field
+reads *"not tagged — no key set on the server"* — but it will say that
+constantly in local development, which is accurate and will get annoying.
 
 ## Running SQL in Supabase — read this before the next schema change
 
@@ -239,11 +256,25 @@ now built into `schema.sql`:
 debugging tool" in `docs/notes/extractor.md`. Work on what happens when she saves something new. And
 read the five points at the top of this file before proposing anything.
 
-0. **`LIBRARY_AI_KEY` in the library's Vercel project** — hers to set, one
-   field, and the recogniser in `api/categorise.js` does nothing until it is
-   there. Then save one page from each of her five categories and see what
-   comes back; the model path has never run. Parked to 2026-12-17 at her word:
-   *"Tomorrow."*
+0. ~~**`LIBRARY_AI_KEY` in the library's Vercel project.**~~ **Done
+   2026-12-16.** The recogniser is live and has tagged real text. What is left
+   of it is use: save things from each of her five categories over the coming
+   days and see whether the answers are worth having. **Do not judge it from a
+   handful** — see the rule about usage before launch.
+0a. **Her blog cannot be read by the extractor, and turning the block off is
+   not the answer.** `lirazaxelrad.com` answers every automated request with
+   **HTTP 429 and a Vercel Security Checkpoint** — Attack Challenge Mode, which
+   **she turned on deliberately**: *"we activate it because many bots were
+   visiting the site screwing up the stats."* So it stays on. A browser
+   user-agent does not get past it (tested), every path is challenged (`/rss.xml`,
+   `/feed.xml`, `/index.xml`, the post — all 429), and an IP allowlist is no use
+   because the library's function has no fixed IP. **The way through is a Vercel
+   firewall custom rule on the `homepage` project**: bypass the challenge for a
+   request carrying a secret header, which `api/extract.js` then sends for her
+   own hosts only. Bots never send it and her stats stay clean. **Unverified:
+   whether custom firewall rules are included on her Hobby plan — check that
+   before building anything on it.** Until then, pasting the text works and
+   needs nothing.
 1. ~~**The write view.**~~ **Built 2026-12-16**, both steps: the browser-first
    layer (`docs/notes/saving.md`) and the screen itself
    (`docs/notes/writing.md`). One screen for new saves *and* for editing a

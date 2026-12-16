@@ -1572,6 +1572,7 @@ const BLOCK_CHARS = 40;                 // a jump this big did not come from a k
  * article someone else wrote is not one. Once she has touched the field this no
  * longer matches, and nothing of hers is ever removed. */
 const NEW_NOTE_TAGS = 'note, ';
+const TAGS_PLACEHOLDER = 'none yet — type one, or tap below';
 
 let writeSaveTimer = null;
 let writeIdleTimer = null;
@@ -1621,6 +1622,7 @@ function openWrite() {
   $('wAuthor').value = '';
   $('wText').value = '';
   $('tags').value = NEW_NOTE_TAGS;  // the floor, and the only one she chose
+  tagsFault('');
   $('file').value = '';
   say($('fileState'), '');
   say($('writeState'), '');
@@ -2127,6 +2129,25 @@ function offerTags(title, body, opts = {}) {
  * It only ever adds. Anything she has typed since is left exactly as it is,
  * and a category already in the field is not repeated.
  */
+/* A fault in the tagger, said in the one place she is already looking.
+ *
+ * It goes in the tags field's own placeholder rather than a banner, because
+ * it is only ever true of an empty field and it disappears the moment she
+ * types. An item with no tags is normal and must never look like an error, so
+ * this is shown only when the server reports `fault` — "it could not run" —
+ * and never when the model simply chose none of the five.
+ *
+ * Why it exists: on 2026-12-16 the key went into Vercel and nothing happened,
+ * four times over, and there was no way to see which of four silent returns
+ * it was. An evening went on that. She will not open developer tools, and she
+ * should not have to.
+ */
+function tagsFault(reason) {
+  const field = $('tags');
+  if (!field) return;
+  field.placeholder = reason ? `not tagged — ${reason}` : TAGS_PLACEHOLDER;
+}
+
 async function recognise(title, body, opts = {}) {
   const before = $('tags').value;
   try {
@@ -2144,8 +2165,14 @@ async function recognise(title, body, opts = {}) {
         author: opts.author || '',
       }),
     });
-    if (!res.ok) return;
-    const { tags } = await res.json();
+    if (!res.ok) {
+      // 401 here is her session, not the key: the tagger wants her signed in.
+      tagsFault('the tagger could not be reached');
+      return;
+    }
+    const out = await res.json();
+    if (out && out.fault) tagsFault(out.reason || 'it could not run');
+    const tags = out && out.tags;
     if (!Array.isArray(tags) || !tags.length) return;
 
     // She may have typed while it was thinking. Her words win; this only adds.
@@ -2158,7 +2185,9 @@ async function recognise(title, body, opts = {}) {
     field.value = `${[...have.filter(Boolean), ...add].join(', ')}, `;
     renderTagHints();
   } catch {
-    // Nothing to tell her. An untagged item is normal and the buttons are there.
+    // The request itself fell over — offline, most likely. Worth saying, since
+    // it is a fault rather than the model declining.
+    tagsFault('no connection to the tagger');
   }
 }
 
