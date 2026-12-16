@@ -577,6 +577,53 @@ posting to a save endpoint buys the share sheet with no app and no new stack.
 If *reading* is the pain, that is when a native app becomes a real
 conversation. Until one of those is true, do not start one.
 
+**Splitting the library into its own Supabase project — asked and settled,
+2026-12-16: no, keep it as it is.** She raised it herself (*"i am starting to
+think that building this new product in the same project was a mistake, it's
+adding so much noise"*), and the argument went back and forth before the facts
+closed it. Both of these are the answer, and neither is about tidiness:
+
+- **The free plan allows 2 active projects and she has 2** — the `diary`
+  project, which the library shares, and `expenses`, which has its own. A third
+  means paying or pausing one.
+- **Free projects pause after a week of inactivity.** The library in its own
+  project would put itself to sleep and the live site would break until she
+  woke it up by hand. It stays awake because it shares a project with the diary,
+  which she writes in.
+
+**The cost of moving was never the reason, and the claim that it was is on
+record as wrong.** The counts, taken that day: **5 items saved since the library
+existed, all 5 with a reason, 1 highlight, 237 rows in all with 114 hidden.** So
+the move would have been **six rows** — not the 232 items, 1,051 connections
+and 215 tags that were argued against it. Her correction, which is the rule to
+keep: *"moving only what is needed, not the wiki, not the connection"* — the
+111 AI pages and the links derived from them would simply not have come.
+
+**And the assumption underneath it, which was mine and is wrong: the library is
+not going to replace the diary.** Her words: *"i dont want to decide anything
+about the diary before bringing this product to a state that adds value to me"*,
+and *"if i like the new product — i will start using it as diary as well"* is a
+**condition, not a plan**. Nothing is ever migrated backwards either: *"i care
+less about the past and more about the future."* **Do not design anything that
+assumes the two converge, and do not reopen the database question** until the
+library is worth using on its own.
+
+**What the real worry actually needs is an export** — her writing exists in one
+hosted database she cannot read without SQL, and there is no way to get it out
+of either app. That protects her against every version of this, including a
+mistake of ours, and it is an afternoon. A separate project only pretended to.
+
+**And a warning about that count of 5, because it was misread the same day.**
+It was offered as evidence that saving costs too much. It is not evidence of
+anything. **The library is three days old and not finished**, and those three
+days were spent building it, not using it — her correction: *"i did not start
+yet to use the library because it's not ready yet, it did not exist 3 days
+ago."* The number sized the move and nothing else. **There is no usage data for
+this product and there will not be until it is ready**, so do not reason about
+her behaviour from these counts. The case for the write view rests on the
+comparison with the diary — a composer that asks nothing against a panel that
+asks for five things — which is a design argument and needs no numbers.
+
 **Same Supabase project as the diary.** This is the reason the library is hosted
 rather than local. The diary's `entries` and the library's `items` sit in one
 project under one account, so phase 5 can ask "what did I save the week I wrote
