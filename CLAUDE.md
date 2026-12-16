@@ -1327,9 +1327,15 @@ now built into `schema.sql`:
 
 ## Next up
 
-**Read this first: the imported 232 are not the product.** See "Re-read is a
-debugging tool" above. Work on what happens when she saves something new.
+**Read this first: the imported items are not the product.** See "Re-read is a
+debugging tool" above. Work on what happens when she saves something new. And
+read the five points at the top of this file before proposing anything.
 
+0. **`LIBRARY_AI_KEY` in the library's Vercel project** — hers to set, one
+   field, and the recogniser in `api/categorise.js` does nothing until it is
+   there. Then save one page from each of her five categories and see what
+   comes back; the model path has never run. Parked to 2026-12-17 at her word:
+   *"Tomorrow."*
 1. **The write view** — her own next task, named 2026-12-15 as she stopped:
    *"next would be to make the write view (not save) look more modern, and
    focus on writing and or editing a text that was 'clipped'."* Two things, and
