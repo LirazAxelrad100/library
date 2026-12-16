@@ -56,6 +56,47 @@ tag could in principle return if the AI ever writes here again.
 **What is left in the library is only hers**: her clippings, and what she has
 saved since. **This is the state the write view is built on.**
 
+### Recognising what a thing is — the direction for the clipper (2026-12-16)
+
+Her words: *"going forward, we want to have a clipper. the clipper should be
+able to recognize my writing, a research, a literature text, etc."*
+
+**Why text matching can never do this.** A research paper does not contain the
+word "research"; a short story does not say "literature". The existing matcher
+finds tags whose words are present, which works for `buddhism` and
+`satipatthana` and cannot work for the three categories she cares about most.
+That is a limit of the method, not a reason to make her type them.
+
+**Why this is not the clipper's old `rules.json`.** That was ~370 lines of
+`if the URL contains X, file it under Y`, and it filed — one folder, decided
+before saving. This reads the text and **proposes**: zero, one or several of a
+closed set of five, all of them editable, none required, and an untagged item
+stays normal.
+
+**The shape when it is built:**
+- **`my-writing` needs no model at all.** If she wrote it in the app it is hers;
+  her own Substack is a known host. Structural, free, always right.
+- **The other four are a judgement about content**, which is what a small model
+  is for — the first few hundred words, a closed set of five, zero or more
+  chosen. Cheap, one call at save time.
+- **It must never block or slow a save.** If the call fails or is slow the item
+  saves untagged, silently. A save that waits on a network round trip is a save
+  she stops making.
+- **She corrects it, and nothing learns from the correction.** No feedback loop,
+  no drift, no model of her that gets quietly wrong.
+- **The set stays closed and stays hers.** Five categories she named. Growing
+  the list is her decision, never the model's.
+
+**This is the first AI in the library, and it needs a key.** There is none in
+the repo today — it would be a Vercel environment variable and a serverless
+function, the pattern the spellcheck extension already uses with Haiku. Worth
+knowing before it is started: it is the first thing here that costs money per
+save.
+
+**Build it in the web app's save flow first, not in the clipper.** The clipper
+is another way into the same save; whatever recognises a text should sit behind
+the save so both get it, and so it can be tried without waiting for phase 4.
+
 ### Her five categories, always offered (2026-12-16)
 
 Deleting the AI's pages took the tag vocabulary from 215 to 8, so she named the
@@ -70,10 +111,21 @@ words appear in the text, and three of her five cannot work that way:
 piece of research does not contain the word "research". Text matching is blind
 to exactly the categories she cares about most.
 
-**This is not the clipper's rules file returning.** Nothing reads a text and
-decides. They are five buttons; she taps them or she does not. **The moment
-anything in this list is applied automatically, it has become the thing that
-killed the vault.**
+**That rule was written as "nothing may ever apply these automatically", and it
+was wrong — she disagreed the same hour and she is right.** What she wants is
+the opposite: *"going forward, we want to have a clipper. the clipper should be
+able to recognize my writing, a research, a literature text, etc."*
+
+The comparison to the vault does not hold. The vault's folders were
+**compulsory filing** — one place, chosen before anything could be saved. A
+category the app proposes and she deletes in a keystroke is not that. Her own
+rule for AI here already permits it outright: *"AI at save time does only cheap
+things — a title, suggested tags, a clean extraction."* **Recognising what a
+text is, is a suggested tag.**
+
+So these five are the beginning of that, not a replacement for it — buttons
+today because nothing reads the text yet, and the set a recogniser will choose
+from tomorrow. See "Recognising what a thing is" below.
 
 `contextTags` now offers `my-writing` for a note she wrote herself — it needs
 no existing tag row, because she named it. `own-writing` is not renamed onto it:
