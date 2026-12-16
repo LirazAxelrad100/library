@@ -1620,11 +1620,32 @@ async function saveTags(itemId, raw) {
   }
 }
 
+/* The five categories she actually thinks in, named by her on 2026-12-16.
+ *
+ * These are always offered, whether or not a tag row exists yet — tapping one
+ * and saving is what creates it. They are here because **text matching cannot
+ * see them**: `research`, `my-writing` and `work-pm-ai` describe what a thing
+ * is *to her*, and those words do not appear in the thing itself. A piece of
+ * research does not say "research" anywhere in it.
+ *
+ * Her words: *"never mind old items, use this as suggested tags: buddhism,
+ * literature, research, my writing, work-pm-ai."*
+ *
+ * This is **not** the rules file coming back. Nothing here reads a text and
+ * decides; these five are five buttons, and she taps them or does not. The
+ * moment anything in this list starts being applied automatically, it has
+ * become the thing that killed the vault.
+ */
+const HER_CATEGORIES = ['buddhism', 'literature', 'research', 'my-writing', 'work-pm-ai'];
+
 /* The suggestion row under the tag field.
  *
  * Twelve is all that fits, so which twelve matters: what she is typing narrows
- * the list, and an empty field shows the twelve she uses most. Between them
- * every one of the 215 is reachable without her remembering how it was spelled.
+ * the list, and an empty field shows her five standing categories first, then
+ * the tags she already has. Between them every tag is reachable without her
+ * remembering how it was spelled. (This said "every one of the 215" until the
+ * AI's pages were deleted and 207 of those tags went with them — see the
+ * status in CLAUDE.md. Eight were ever on her own saves.)
  *
  * The last comma-separated word is the one being typed; the ones before it are
  * finished and are never suggested back.
@@ -1687,7 +1708,9 @@ function contextTags(title, body, { own }) {
   const latin = (text.match(/[A-Za-z]/g) || []).length;
 
   const out = [];
-  if (own && has('own-writing')) out.push('own-writing');
+  // `my-writing` is one of her five standing categories, so it needs no tag row
+  // to exist first — she named it. `hebrew` is still gated on being hers.
+  if (own) out.push('my-writing');
   if (hebrew > latin && has('hebrew')) out.push('hebrew');
   return out;
 }
@@ -1732,7 +1755,18 @@ function renderTagHints() {
   const typing = (parts[parts.length - 1] || '').toLowerCase();
   const done = new Set(parts.slice(0, -1).map((t) => t.toLowerCase()).filter(Boolean));
 
-  const matches = state.tags
+  // Her five first and always, then her existing tags. A name is listed once
+  // however it arrives, so a category that now has a tag row does not double.
+  const seen = new Set();
+  const pool = [];
+  for (const name of [...HER_CATEGORIES, ...state.tags.map((t) => t.name)]) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pool.push({ name });
+  }
+
+  const matches = pool
     .filter((t) => !done.has(t.name.toLowerCase()))
     .filter((t) => !typing || t.name.toLowerCase().includes(typing))
     .slice(0, 12);

@@ -56,6 +56,38 @@ tag could in principle return if the AI ever writes here again.
 **What is left in the library is only hers**: her clippings, and what she has
 saved since. **This is the state the write view is built on.**
 
+### Her five categories, always offered (2026-12-16)
+
+Deleting the AI's pages took the tag vocabulary from 215 to 8, so she named the
+ones she actually thinks in: **buddhism, literature, research, my-writing,
+work-pm-ai**. They are `HER_CATEGORIES` in `app.js`, shown first in the
+suggestion row under the tag field whether or not a tag row exists yet —
+tapping one and saving is what creates it. No SQL, no migration.
+
+**Why they are buttons and not matches.** The matcher only suggests a tag whose
+words appear in the text, and three of her five cannot work that way:
+`research`, `my-writing` and `work-pm-ai` say what a thing is *to her*, and a
+piece of research does not contain the word "research". Text matching is blind
+to exactly the categories she cares about most.
+
+**This is not the clipper's rules file returning.** Nothing reads a text and
+decides. They are five buttons; she taps them or she does not. **The moment
+anything in this list is applied automatically, it has become the thing that
+killed the vault.**
+
+`contextTags` now offers `my-writing` for a note she wrote herself — it needs
+no existing tag row, because she named it. `own-writing` is not renamed onto it:
+she said plainly it is a new tag.
+
+Checked by driving the page: an empty field offers her five then her own tags,
+`buddhism` listed once though it is in both lists; typing `wri` narrows to
+`my-writing`; a tag already in the field stops being offered; tapping appends
+correctly and completes a half-typed word. No console errors.
+
+**A correction of hers worth keeping:** she said the vault had no tags, only
+folders. The import did turn folder names into tags — but those folders were
+mostly where the AI's pages lived, which is why so few survived.
+
 ## Status — 2026-12-16 (morning)
 
 **The AI's 111 notes are out.** Run 2026-12-16: **123 showing, 114 hidden**, and
