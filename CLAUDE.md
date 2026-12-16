@@ -38,8 +38,9 @@ She opened a saved talk from buddhism-israel.org and found the site's shopping
 cart, its breadcrumbs and a run of links to other talks — and almost none of the
 talk. Fixed, with tests, plus a **Re-read** button so the snapshots already in
 the table can be taken again. See "The extractor, three bugs" below.
-**Not committed or pushed yet, and not tried against the live database** — the
-re-read needs her signed-in session.
+**Committed and pushed** as `0e12668`; the live site serves it once Vercel
+deploys. The re-read was run for real and the AI notes are hidden — both
+against the shared database, so the live site already shows them.
 
 ## Status — 2026-12-15 (evening)
 
