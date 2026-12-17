@@ -353,8 +353,19 @@ function lineSpans(lines, render = (l) => l) {
     .join('');
 }
 
+/* The addresses of the pictures in the item being rendered, read off the
+ * `[1]: https://…` lines at its foot. The extractor puts them there so that
+ * sixty characters of URL are not sitting in the middle of what she reads and
+ * writes into; this is the other half of that, and without it a clipped post
+ * shows no pictures at all. */
+let imageRefs = Object.create(null);
+
 function inline(text) {
   return autolink(text)
+    .replace(/!\[([^\]]*)\]\[(\d+)\]/g, (whole, alt, n) => {
+      const src = imageRefs[n] ? safeUrl(imageRefs[n]) : '';
+      return src ? `<img src="${src}" alt="${alt}" loading="lazy">` : '';
+    })
     .replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,
       (m, alt, src) => (safeUrl(src) ? `<img src="${safeUrl(src)}" alt="${alt}" loading="lazy">` : ''))
     .replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g,
@@ -369,7 +380,18 @@ function inline(text) {
 }
 
 function renderMarkdown(source) {
-  const lines = esc(source || '').split('\n');
+  /* The picture addresses come off the raw text, before escaping, because an
+   * escaped `&` in a query string is not the address any more. A blockquote is
+   * rendered by calling this again, so the outer item's pictures are kept and
+   * put back afterwards rather than lost halfway down the page. */
+  const outerRefs = imageRefs;
+  const found = Object.create(null);
+  const text = String(source || '')
+    .replace(/^\[(\d+)\]:\s*(\S+)[^\n]*$/gm, (whole, n, url) => { found[n] = url; return ''; })
+    .trimEnd();
+  imageRefs = Object.assign(Object.create(null), outerRefs, found);
+
+  const lines = esc(text).split('\n');
   const out = [];
   let i = 0;
 
@@ -474,6 +496,7 @@ function renderMarkdown(source) {
     i += 1;
   }
   flushParagraph(buffer);
+  imageRefs = outerRefs;
   return out.join('\n');
 }
 

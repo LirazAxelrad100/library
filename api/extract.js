@@ -280,6 +280,35 @@ function firstWords(markdown) {
   return words.length > 2 ? `${words}\u2026` : '';
 }
 
+/* Pictures, kept, with their addresses out of the way.
+ *
+ * A clipped post arrived full of lines like
+ * `![](https://lirazaxelrad.com/assets/posts/what-else/03.webp)` — sixty
+ * characters of address for every picture, in the middle of text she is meant
+ * to read and write into. Her words: *"this is making the experience
+ * unpleasant... show the visuals even in lesser quality or some other idea."*
+ *
+ * The idea is markdown's own: a reference. The text keeps `![alt][1]`, the
+ * addresses are collected at the foot of the item, and the reading page puts
+ * the picture back. Nothing is lost, nothing is uploaded, and the body is still
+ * a single piece of standard markdown — which matters, because the one thing
+ * this product still cannot do is export, and the day it can, this has to be
+ * readable anywhere.
+ */
+function withImageRefs(markdown) {
+  const urls = [];
+  const body = String(markdown || '').replace(
+    /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g,
+    (whole, alt, src) => {
+      let at = urls.indexOf(src);
+      if (at < 0) { urls.push(src); at = urls.length - 1; }
+      return `![${alt}][${at + 1}]`;
+    },
+  );
+  if (!urls.length) return body;
+  return `${body.trimEnd()}\n\n${urls.map((u, i) => `[${i + 1}]: ${u}`).join('\n')}\n`;
+}
+
 function extract(html, url) {
   const tree = parse(html);
 
@@ -293,10 +322,11 @@ function extract(html, url) {
   // Clean first, then choose. See findContent's note on why that order matters.
   readable.clean(tree);
   const content = readable.findContent(tree);
+  readable.dropRepeatedHeading(content, title);
   // Only then the fallback, and only inside the article: a <time> elsewhere on
   // the page belongs to something else. See publishedInContent.
   const published = fromHead || readable.publishedInContent(content);
-  const markdown = toMarkdown(content, url);
+  const markdown = withImageRefs(toMarkdown(content, url));
 
   return {
     kind: 'article',
@@ -432,6 +462,7 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.extract = extract;
+module.exports.withImageRefs = withImageRefs;
 module.exports.isPrivateAddress = isPrivateAddress;
 module.exports.troubleWith = troubleWith;
 module.exports.needsRawFallback = needsRawFallback;

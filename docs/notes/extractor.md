@@ -281,3 +281,55 @@ reads it again, and says how it went.
 
 **Not run against the real 121 yet.** Wired, checked in the browser, no console
 errors; the run itself is hers.
+
+## What a clipped post arrived carrying (2026-12-17)
+
+She clipped her own blog post, opened the write screen and found four things
+wrong with the top of it. All four were in the extractor, not the clipper, and
+all four are fixed in `lib/readable.js` and `api/extract.js`. Her site's built
+HTML is at `~/Documents/projects/homepage/dist/client/posts/<slug>/index.html`,
+which is **how to reproduce any of this without her**: the server cannot fetch
+`lirazaxelrad.com` at all (429), but the file the clipper would have read is on
+this disk.
+
+**1. Sixty characters of address per picture.** The body was full of
+`![](https://lirazaxelrad.com/assets/posts/what-else/03.webp)` — her words:
+*"this is making the experience unpleasant."* Pictures are now **markdown
+references**: `![alt][1]` where the text is, and `[1]: https://…` collected at
+the foot of the item (`withImageRefs`). `renderMarkdown` in `app.js` resolves
+them and hides the definition lines, so the reading page shows the pictures as
+before. Nothing is uploaded and the body is still one piece of standard
+markdown, which matters for the export that does not exist yet.
+
+**2. The title, printed twice.** The page's `<h1>` repeated the title that is
+already in its own field — and as markdown it arrived as `# מה עוד?`, which she
+read as a tag: *"what is that tag and where is it coming from?"* She had no
+reason to read it any other way. `dropRepeatedHeading` removes the first
+heading when the title already contains it **and nothing but whitespace comes
+before it**. A heading repeating the title further down is the writer's doing
+and stays.
+
+**3. The byline block.** Her picture, a link with her name and the date, which
+she described as *"multiple links and no text"*. All three are read into fields
+before cleaning runs, so what is left in the text is noise. `removeBylines`
+drops a container named `byline`, `author-info`, `post-meta`, `entry-meta` or
+`article-meta` — **gated twice**, because this project keeps relearning that a
+name is not evidence: never a container holding the article, and never one
+longer than 25 words. A `post-meta` full of prose stays.
+
+**4. The subtitle stays**, deliberately. It is the post's own standfirst and it
+reads as the opening line, even though it is also in `description`.
+
+**Checked** on her real post: 824 words, the cover picture still first as
+`![מה עוד?][1]`, the heading gone, the byline gone, the author and date still
+correct in their own fields, and the five addresses at the foot. The renderer
+was checked in a browser: both pictures drawn, no definition lines shown, and
+a blockquote in the middle does not lose the pictures after it (it renders by
+calling `renderMarkdown` again, so the references are saved and restored).
+
+**Not checked: whether her blog's pictures load at all.** Every request to
+`lirazaxelrad.com` from outside a browser session answers 429, images included
+— so they will draw for her, who has the challenge cookie, and not for anyone
+she ever shares an item with. If they turn out blank in her own reader, the
+answer is to upload them, not to keep the addresses.
+

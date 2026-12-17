@@ -455,3 +455,50 @@ test("a list of likes and reblogs goes, a footnote stays", () => {
   assert.ok(text.includes('A footnote that belongs'), 'a singular note is content');
   assert.ok(!text.includes('liked this'), 'the plural notes list is furniture');
 });
+
+// --- what a clipped post should not arrive carrying -----------------------
+
+test('pictures keep their place, and their addresses go to the foot', () => {
+  const { withImageRefs } = require('../api/extract.js');
+  const out = withImageRefs('![cover](https://x.test/a/cover.webp)\n\ntext\n\n![](https://x.test/a/01.webp)');
+  assert.ok(out.includes('![cover][1]'), 'the picture is still where it was');
+  assert.ok(out.includes('![][2]'), 'a picture with no alt text is still a picture');
+  assert.ok(!/\(https:/.test(out.split('\n\n[1]:')[0]), 'no address is left in the text');
+  assert.ok(out.trimEnd().endsWith('[2]: https://x.test/a/01.webp'), 'the addresses are at the foot');
+});
+
+test('the same picture twice gets one address', () => {
+  const { withImageRefs } = require('../api/extract.js');
+  const out = withImageRefs('![a](https://x.test/1.png)\n\n![b](https://x.test/1.png)');
+  assert.ok(out.includes('![a][1]') && out.includes('![b][1]'));
+  assert.equal((out.match(/^\[1\]: /gm) || []).length, 1);
+});
+
+test("the page's own title is not printed again at the top of the text", () => {
+  const tree = parse('<article><h1>What else</h1><p>The first real sentence of it.</p></article>');
+  readable.dropRepeatedHeading(tree, 'What else — Liraz Axelrad');
+  assert.ok(!/What else/.test(textOf(tree)), 'the repeated heading is gone');
+  assert.ok(/first real sentence/.test(textOf(tree)), 'the article is untouched');
+});
+
+test('a heading that repeats the title in the middle of a piece stays', () => {
+  const tree = parse('<article><p>An opening paragraph that came first.</p><h2>What else</h2><p>More.</p></article>');
+  readable.dropRepeatedHeading(tree, 'What else');
+  assert.ok(/What else/.test(textOf(tree)), "a writer's own heading is not furniture");
+});
+
+test('a byline block goes, and a long one with the same name does not', () => {
+  // Her blog, 2026-12-17: the author's picture, a link with their name and a
+  // date arrived at the top of the saved text as "multiple links and no text".
+  const tree = parse('<article><div class="byline"><img src="/me.jpg" alt="">'
+    + '<div class="who"><a href="/about">Liraz Axelrad</a></div>'
+    + '<div class="when"><time datetime="2026-11-27">27 November 2026</time> · Berlin</div></div>'
+    + '<p>The article itself.</p></article>');
+  readable.removeBylines(tree);
+  assert.ok(!/Liraz Axelrad/.test(textOf(tree)) && !/November/.test(textOf(tree)));
+  assert.ok(/The article itself/.test(textOf(tree)));
+
+  const prose = parse(`<article><div class="post-meta">${'word '.repeat(40)}</div></article>`);
+  readable.removeBylines(prose);
+  assert.ok(textOf(prose).trim().length > 100, 'a name is not evidence: prose stays');
+});
