@@ -170,3 +170,47 @@ reasoned from the save flow, this is from reading, and reading wins.
 - There is deliberately no "+ Add a reason". **+ Add a thought** under the text
   is the way back in, and she has said she is not going back to fill in the old
   ones.
+
+
+## The reading view loses three things and gains two icons (2026-12-17)
+
+Her annotations on a Yahoo Finance article she had just clipped, and what each
+one settled.
+
+**Re-read: "do we need this?"** No. It fetched the page again *from the
+server*, and the clipper is the admission that the server cannot reach most of
+what she saves — Yahoo, anything behind a login, anything built in the browser.
+On those it could only fail or come back with less than she already had. The
+honest replacement is clipping the page again, which runs inside the browser
+where she is already signed in, and now keeps her copy if she has worked on it.
+It was also the one control that could overwrite her own writing; a bulk
+version of it destroyed a poem once. Gone, and `offerUndo` with it — that
+existed only to catch this one mistake.
+
+**Archive: "remove".** Asked whether she meant the button or the word, her
+answer went further than either: *"no need for an archive feature, if i delete
+something let it go, remove it for the db, gone forever."* Archive and Delete
+were one feature wearing two names — both hid an item from the stream and both
+kept the row. So Archive is gone from the reader, from the timeline rows, from
+the search chips and from the foot, and **Delete now deletes**: a real `delete`
+against `items`, with the item's tags and highlights going by cascade.
+
+**The `status` column stays in the table** and nothing reads it. Removing a
+column is a migration with no benefit; leaving it costs nothing and reading it
+is now a bug anybody can see.
+
+**The dialog is finally true.** It said *"This cannot be undone"* while setting
+a flag that one update could clear — the app was harsher than the truth, which
+is its own kind of lie. It now names what goes and why there is no way back.
+
+**The top right belongs to wherever she is.** Reading, the magnifier and the
+pencil are two things she cannot want — she is already inside something — so
+Edit and Delete take their place and the reader's own row is down to `← Back`.
+Her words: *"maybe like in write view, we dont need this options here and can
+use it for the delete and edit?"* The same rule the write screen got this
+morning, now stated once in `readerActions`.
+
+**What this costs.** There is still no export, so a delete is the one action in
+this app with no way back at all. That is now true in the dialog as well as in
+the code, which is better than before, but it is an argument for the export
+sooner rather than later.

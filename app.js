@@ -19,7 +19,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const state = {
   user: null,
-  scope: 'all',      // what the page shows: all · mine · ai · archived
+  scope: 'all',      // what the page shows: all · mine · ai
   finding: false,    // is the search page open
   query: '',
   items: [],
@@ -71,6 +71,20 @@ function later(ms = 20000) {
  */
 async function sendRow(row) {
   const { id, ...fields } = row;
+
+  /* A deleted row is deleted, not flagged.
+   *
+   * `deleted: true` is still what the queue carries, because that is what
+   * marks the tombstone the stream must not draw while it waits for a
+   * connection. What reaches the server is a real `delete`: her decision,
+   * 2026-12-17 — *"if i delete something let it go, remove it for the db,
+   * gone forever."* The item's tags and highlights go with it, through the
+   * table's own `on delete cascade`.
+   */
+  if (fields.deleted === true) {
+    const { error: gone } = await db.from('items').delete().eq('id', id);
+    return gone || null;
+  }
 
   const { data, error } = await db.from('items')
     .update(fields).eq('id', id).select('id');
@@ -702,9 +716,7 @@ function isAiNote(item) {
 }
 
 function visible() {
-  const rows = withTag(state.items);
-  if (state.scope === 'archived') return rows.filter((it) => it.status === 'archived');
-  const live = rows.filter((it) => it.status !== 'archived');
+  const live = withTag(state.items);
   if (state.scope === 'ai') return live.filter(isAiNote);
   if (state.scope === 'mine') return live.filter((it) => !isAiNote(it));
   return live;                       // the home page: everything she has
@@ -849,16 +861,12 @@ async function expandRow(item, row, box) {
   }
 }
 
-const ARCHIVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
-  + 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="M4 8h16v12H4z"/><path d="M2 4h20v4H2z"/><path d="M10 12h4"/></svg>';
-
-async function setArchived(item, archived) {
-  const status = archived ? 'archived' : 'inbox';
-  changeItem(item.id, { status });
-  item.status = status;
-  renderList();
-}
+/* Archive is gone, 2026-12-17. It hid an item without deleting it, which is
+ * what Delete already did, so the two were one feature wearing two names. Her
+ * decision: *"no need for an archive feature, if i delete something let it go,
+ * remove it for the db, gone forever."* The `status` column is left in the
+ * table; nothing reads it now.
+ */
 
 function renderTimeline(rows, list) {
   const sorted = [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -878,7 +886,6 @@ function renderTimeline(rows, list) {
     row.className = 'tl';
     const written = it.source_date && when(it.source_date) !== when(it.created_at)
       ? `written ${when(it.source_date)}` : '';
-    const archived = it.status === 'archived';
     /* The why rides on the closed entry, set as prose. It is the field this
      * library is built around, and an entry that has one should not look like
      * an entry that does not — that difference is the map of what she has
@@ -895,28 +902,18 @@ function renderTimeline(rows, list) {
           <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
         </span>
       </button>
-      <span class="tlActs">
-        <button class="iconBtn" type="button"
-                title="${archived ? 'Restore' : 'Archive'}"
-                aria-label="${archived ? 'Restore' : 'Archive'}">${ARCHIVE_ICON}</button>
-      </span>
       <div class="tlBody" hidden></div>`;
 
     const box = row.querySelector('.tlBody');
     row.querySelector('.tlHead').addEventListener('click', () => expandRow(it, row, box));
-    row.querySelector('.tlActs button').addEventListener('click', (e) => {
-      e.stopPropagation();
-      setArchived(it, !archived);
-    });
     list.appendChild(row);
   }
 }
 
 function renderList() {
   const scoped = withTag(state.items);
-  const counts = { all: 0, mine: 0, ai: 0, archived: 0 };
+  const counts = { all: 0, mine: 0, ai: 0 };
   for (const it of scoped) {
-    if (it.status === 'archived') { counts.archived += 1; continue; }
     counts.all += 1;                        // the page holds both kinds
     if (isAiNote(it)) counts.ai += 1; else counts.mine += 1;
   }
@@ -945,9 +942,7 @@ function renderList() {
       ? `Nothing matches “${state.query}”.`
       : state.tag
         ? `Nothing tagged “${state.tag}” here.`
-        : state.scope === 'archived'
-          ? 'Nothing archived.'
-          : 'Nothing saved yet.';
+        : 'Nothing saved yet.';
   }
 }
 
@@ -1008,8 +1003,6 @@ async function openItem(id) {
   $('rdWhy').value = item.why || '';
   showWhy(item.why);
   say($('whyState'), '');
-  $('archiveBtn').textContent = item.status === 'archived' ? 'Restore' : 'Archive';
-  $('rereadBtn').hidden = !canReread(item);
   say($('readState'), '');
 
   if (item.body) {
@@ -1029,6 +1022,7 @@ async function openItem(id) {
   }
 
   await Promise.all([renderNotes(), renderLinks(), renderHighlights()]);
+  readerActions(true);
   $('reader').hidden = false;
   $('list').hidden = true;
   $('empty').hidden = true;
@@ -1039,111 +1033,20 @@ async function openItem(id) {
   window.scrollTo(0, 0);
 }
 
-/* ------------------------------------------------------- reading it again
- * **Re-read** fetches the page again and replaces the stored text with a fresh
- * extraction.
+/* Re-read is gone, 2026-12-17.
  *
- * It exists because the extractor keeps getting better and the snapshots do
- * not. A page saved before a fix carries that fix's bug for ever — one of hers
- * came back with the site's shopping cart, its breadcrumbs and five links to
- * other articles welded around the talk she wanted. Fixing the extractor did
- * nothing for the copy already in the table, and deleting and saving again
- * would have thrown away the `why`, the tags and the highlights.
+ * It fetched the page again from the server and replaced the saved text. The
+ * clipper took its reason away: the server cannot get past Yahoo, a login or a
+ * page that builds itself in the browser, which is the whole point of the
+ * extension, so on most of what she saves now Re-read could only fail or come
+ * back with less. Clipping the page again does the same job from inside the
+ * browser and keeps the why, the tags and the highlights.
  *
- * What is kept: everything except the text. The title is offered only if the
- * item has none, because she may well have renamed it herself. Highlights are
- * anchored to their quote, so the ones whose sentence survives are drawn again;
- * one whose passage the new extraction dropped stops drawing, which is how an
- * orphaned highlight already behaves.
- *
- * Asked first, because it overwrites words — including any editing she has done
- * by hand.
+ * It was also the one control in the app that could overwrite her own writing,
+ * and a bulk version of it once destroyed a poem she had typed a third of
+ * herself. Her answer when asked whether it was still needed: take it away.
+ * `offerUndo` went with it — it existed only to catch that mistake.
  */
-function canReread(item) {
-  return Boolean(item) && Boolean(safeUrl(item.source_url)) && !item.storage_path;
-}
-
-/** Fetch a page again and hand back the extraction. Throws with a sentence. */
-async function readAgain(url) {
-  const { data: session } = await db.auth.getSession();
-  const res = await fetch('/api/extract', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${session?.session?.access_token || ''}`,
-    },
-    body: JSON.stringify({ url }),
-  });
-  const out = await res.json();
-  if (!res.ok) throw new Error(out.error || 'That page could not be read');
-  if (!out.body || !out.body.trim()) throw new Error('Nothing readable came back');
-  return out;
-}
-
-async function reread() {
-  const item = state.open;
-  if (!canReread(item)) return;
-  if (!confirm('Read this page again and replace the saved text?\n\n'
-    + 'Anything you wrote into the text yourself is replaced by what the page '
-    + 'says. Undo is offered straight afterwards, and only then.\n\n'
-    + 'The why, the tags and the highlights are kept.')) return;
-
-  const btn = $('rereadBtn');
-  btn.disabled = true;
-  say($('readState'), 'Reading the page again\u2026');
-  try {
-    const out = await readAgain(item.source_url);
-    const patch = { body: out.body };
-    if (!item.title && out.title) patch.title = out.title;
-
-    const was = item.body;
-    changeItem(item.id, patch);
-    Object.assign(item, patch);
-    $('rdBody').innerHTML = renderBody(item);
-    setDir($('rdBody'), item.body);
-    await renderHighlights();
-    offerUndo(item, was, out.words);
-  } catch (err) {
-    say($('readState'), err.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-/* Undo, offered the moment the text is replaced.
- *
- * This is here because a bulk re-read destroyed a poem she had typed herself:
- * she had saved a Tumblr post in English and Finnish and written the Hebrew
- * third of it by hand, and re-reading replaced the lot with what the page
- * actually says. There is no history on `items.body` — the row is overwritten —
- * so the only copy of her words was the one on screen.
- *
- * Kept in memory, for this reading only. It is a flinch after a wrong click,
- * not a version history; if she navigates away it is gone, and that is said
- * plainly rather than implied by a button that quietly stops working.
- */
-function offerUndo(item, was, words) {
-  const line = $('readState');
-  line.textContent = `Read again \u2014 ${words} words. `;
-  line.classList.remove('bad');
-  if (!was || was === item.body) return;
-
-  const undo = document.createElement('button');
-  undo.className = 'quiet';
-  undo.type = 'button';
-  undo.textContent = 'Undo';
-  undo.addEventListener('click', async () => {
-    undo.disabled = true;
-    changeItem(item.id, { body: was });
-    item.body = was;
-    $('rdBody').innerHTML = renderBody(item);
-    setDir($('rdBody'), item.body);
-    await renderHighlights();
-    say(line, 'Put back as it was.');
-  });
-  line.appendChild(undo);
-  line.append(' \u2014 only until you leave this page.');
-}
 
 /* ------------------------------------------------------------- editing it
  *
@@ -1280,6 +1183,7 @@ async function renderLinks() {
 
 function closeReader() {
   hideTip();
+  readerActions(false);
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
@@ -1614,8 +1518,27 @@ function autoGrow(el) {
  * mode, this appearence here is strange". Back is the way out, and nothing is
  * lost by taking it, because nothing here is unsaved.
  */
+/* The top right belongs to wherever she is.
+ *
+ * Reading, the magnifier and the pencil are two things she cannot want — she
+ * is already inside something — so Edit and Delete take their place, and the
+ * reader's own row of words is down to ← Back. Her words: *"maybe like in
+ * write view, we dont need this options here and can use it for the delete
+ * and edit?"*
+ */
+function readerActions(on) {
+  $('findBtn').hidden = on;
+  $('addBtn').hidden = on;
+  $('editBtn').hidden = !on;
+  $('deleteBtn').hidden = !on;
+}
+
 function hideTopActions() { $('findBtn').hidden = true; $('addBtn').hidden = true; }
-function showTopActions() { $('findBtn').hidden = false; $('addBtn').hidden = false; }
+function showTopActions() {
+  if (state.open) return;              // the reader owns the corner
+  $('findBtn').hidden = false;
+  $('addBtn').hidden = false;
+}
 
 /** Tags exist once there is something to tag, and not a moment earlier. */
 function revealTags() { $('tagBox').hidden = false; }
@@ -2390,7 +2313,6 @@ function wire() {
   $('findClose').addEventListener('click', () => { closeFind(); renderList(); });
   $('backBtn').addEventListener('click', closeReader);
 
-  $('rereadBtn').addEventListener('click', reread);
   // Edit opens the write screen on this item. There is no editor in the reader.
   $('editBtn').addEventListener('click', () => openWriteFor(state.open));
 
@@ -2461,9 +2383,9 @@ function wire() {
     chip.addEventListener('click', () => setScope(chip.dataset.scope));
   }
 
-  /* The foot is the only place that names archived items and the AI's notes.
-     Pressing one opens the search page already narrowed to it, so there is one
-     way to narrow the library and not two. */
+  /* A foot link opens the search page already narrowed, so there is one way
+     to narrow the library and not two. Nothing uses this now that Archived is
+     gone; it costs a line and the next scope will want it. */
   for (const link of document.querySelectorAll('.foot button[data-scope]')) {
     link.addEventListener('click', () => {
       openFind();
@@ -2521,19 +2443,6 @@ function wire() {
     say($('whyState'), 'Saved.');
   }, 600));
 
-  /* Archiving is putting something away, which is a real decision. The rest of
-   * what the old dropdown offered — inbox, kept — was filing, and filing is the
-   * one thing this app does not ask for. Restoring returns an item to plain
-   * "not archived"; nothing tells those two apart any more. */
-  $('archiveBtn').addEventListener('click', async (e) => {
-    if (!state.open) return;
-    const status = state.open.status === 'archived' ? 'inbox' : 'archived';
-    changeItem(state.open.id, { status });
-    state.open.status = status;
-    e.target.textContent = status === 'archived' ? 'Restore' : 'Archive';
-    await loadItems();
-  });
-
   $('noteOpen').addEventListener('click', () => {
     $('noteRow').hidden = false;
     $('noteOpen').hidden = true;
@@ -2550,7 +2459,9 @@ function wire() {
 
   $('deleteBtn').addEventListener('click', async () => {
     if (!state.open) return;
-    if (!confirm(`Delete “${state.open.title}”? This cannot be undone.`)) return;
+    if (!confirm(`Delete “${state.open.title}”?\n\n`
+      + 'It is removed from the database, with its tags and any highlights in '
+      + 'it. There is no undo and no archive: this really is gone.')) return;
     changeItem(state.open.id, { deleted: true });
     closeReader();
     renderList();

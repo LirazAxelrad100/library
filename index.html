@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -44,12 +44,18 @@
     <button class="iconBtn" id="addBtn" type="button" title="Save something" aria-label="Save something">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
     </button>
+    <button class="iconBtn" id="editBtn" type="button" title="Edit" aria-label="Edit" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
+    </button>
+    <button class="iconBtn danger" id="deleteBtn" type="button" title="Delete" aria-label="Delete" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+    </button>
   </header>
 
   <!-- The search page. Opens from the magnifier, closes on Escape. The chips
        are what used to be tabs: they cost nothing while she is not looking for
-       anything, and they are the only way to archived items and the AI's
-       notes. -->
+       anything. Archived was the last of them and went on 2026-12-17 with the
+       feature itself. -->
   <section id="findPanel" hidden>
     <div class="findBar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -59,7 +65,6 @@
     </div>
     <nav class="scopes" id="scopes">
       <button class="scope is-on" data-scope="all" type="button">Everything <span class="n" data-count="all"></span></button>
-      <button class="scope" data-scope="archived" type="button">Archived <span class="n" data-count="archived"></span></button>
     </nav>
   </section>
 
@@ -146,7 +151,6 @@
        bottom of the page because that is where you are when you have run out
        of what you came for. -->
   <footer class="foot" id="foot">
-    <button type="button" data-scope="archived">Archived</button>
     <button type="button" id="signOut">Sign out</button>
   </footer>
 
@@ -154,11 +158,6 @@
   <article id="reader" class="reader" hidden>
     <div class="readerBar">
       <button class="quiet" id="backBtn" type="button">&larr; Back</button>
-      <span class="spacer"></span>
-      <button class="quiet" id="rereadBtn" type="button">Re-read</button>
-      <button class="quiet" id="editBtn" type="button">Edit</button>
-      <button class="quiet" id="archiveBtn" type="button">Archive</button>
-      <button class="quiet danger" id="deleteBtn" type="button">Delete</button>
     </div>
     <p class="state" id="readState" role="status"></p>
 
@@ -212,6 +211,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

@@ -87,3 +87,37 @@ test('the tag box is tied to content, not to the recogniser', () => {
   assert.ok(app.includes("$('tagBox').hidden = !($('tags').value.trim() || item.body || item.title)"),
     'an item opened for editing must show the tag field even with no tags yet');
 });
+
+// 2026-12-17: the reader's row of words is two icons in the top bar, Re-read
+// and Archive are gone, and Delete deletes.
+test('the reader owns the top-right corner, and nothing else is offered', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+  for (const gone of ['rereadBtn', 'archiveBtn', 'data-scope="archived"']) {
+    assert.ok(!html.includes(gone), `${gone} is still in the markup`);
+  }
+  for (const gone of ['rereadBtn', 'archiveBtn', 'setArchived', 'offerUndo']) {
+    assert.ok(!app.includes(`$('${gone}')`) && !app.includes(`${gone}(`),
+      `${gone} is still in app.js`);
+  }
+
+  // Both live in the header, beside the magnifier, and start hidden.
+  const head = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+  for (const id of ['editBtn', 'deleteBtn']) {
+    assert.ok(head.includes(`id="${id}"`), `${id} is not in the top bar`);
+    const tag = head.slice(head.indexOf(`id="${id}"`));
+    assert.ok(tag.slice(0, tag.indexOf('>')).includes('hidden'), `${id} must start hidden`);
+  }
+  assert.ok(app.includes('function readerActions'), 'nothing swaps the corner over');
+});
+
+test('a delete reaches the server as a delete', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const send = app.slice(app.indexOf('async function sendRow'));
+  const body = send.slice(0, send.indexOf('\n}'));
+  assert.ok(body.includes("from('items').delete().eq('id', id)"),
+    'a queued tombstone must delete the row, not flag it');
+  assert.ok(body.indexOf('.delete()') < body.indexOf('.update('),
+    'the delete has to be decided before the update is attempted');
+});

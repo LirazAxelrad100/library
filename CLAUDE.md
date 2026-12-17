@@ -76,7 +76,9 @@ password. There is no separate login for the library.
 **Gone, and not coming back:** the add panel and its three kind tabs, the
 reader's in-place editor with its Save and Cancel, the vault importer, the Cards view, the tab bar,
 the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
-*Re-read all pages*, the AI's 111 pages and every connection derived from them.
+*Re-read all pages*, the AI's 111 pages and every connection derived from them,
+and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
+lived, and the soft delete.
 
 **Never tested, still:** the phone (375px in a browser is not iOS) and file
 upload (no PDF or image has ever been through it). ~~The model path of
@@ -98,10 +100,14 @@ tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
 
 ## Known rough edges, not yet fixed
 
-- **The delete dialog overstates itself.** It says "This cannot be undone", but
-  `delete` sets `deleted = true` and the row stays. It can be undone with one
-  update. Either soften the wording or make a second delete really remove it —
-  but decide which, because right now the app is harsher than the truth.
+- ~~**The delete dialog overstates itself.**~~ **Settled 2026-12-17: Delete
+  really deletes.** Her decision — *"no need for an archive feature, if i
+  delete something let it go, remove it for the db, gone forever"* — so the row
+  goes, tags and highlights with it by cascade, and the dialog says so. The
+  three rows hidden under the old rule are still in the table:
+  `docs/purge-deleted.sql` takes them out when she wants. **With no export,
+  this is the one action with no way back** — which makes the export the next
+  thing worth building.
 - ~~Five tag pairs share a prefix~~, ~~13 dangling `[[links]]`~~, ~~a WIKI page
   labelled "Thought"~~, ~~no way to see all connections at once~~ — **all four
   stopped existing on 2026-12-16** when the AI's pages went. The tags were
