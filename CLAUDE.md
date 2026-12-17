@@ -345,6 +345,13 @@ keeping at all.)*
   until she starts naming subjects in Hebrew. The matcher picks them up the day
   she does — and the categoriser can already read Hebrew, so the five
   categories work whatever language a thing is in.
+- ~~**Whether a sixth category is needed.**~~ **Settled 2026-12-17: five, for
+  now.** A Yahoo Finance article came back untagged, correctly — money and
+  markets are none of her five, and the model is told to choose none over a
+  weak guess. Offered a sixth, her answer was *"leave five."* The evidence for
+  one, if it comes, is **the same word typed by hand several times** over a
+  week of real clipping, which also settles whether it is `finance`, `markets`
+  or `investing`. Do not propose it again before that.
 - **Whether the categoriser is right often enough.** Unknowable until it runs.
   If it is wrong a lot, the answer is a better prompt or fewer categories, not
   more buttons. **And do not judge it from a handful of saves** — see the rule
