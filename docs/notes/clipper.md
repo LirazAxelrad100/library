@@ -143,3 +143,52 @@ built HTML in the `homepage` project — and all of it was correct, and none of
 it reached her, because the path from a fix to her eyes went through a branch
 nobody had tested.
 \n
+## The phone's share sheet (2026-12-17)
+
+Her idea, and the right shape for a phone: *"can we add for the phone (iphone)
+option to share to the library? … instead of web clipper, as a way to save
+something easily."* On a phone the share sheet **is** the clipper.
+
+**Why it is a Shortcut and not an extension.** iOS gives a web app no way into
+the share sheet. The Web Share Target API, which would do exactly this, is
+Android-only; Safari supports web extensions but only inside an app from the
+App Store, which means Xcode, a paid developer account and a review. A
+Shortcut she adds once needs none of that, costs nothing, and appears in the
+share sheet of **every** app — Safari, Mail, Messages, Twitter — not just the
+browser.
+
+**What it sends: the address, and nothing else.** The Shortcut opens
+`…/?clip=<address>`. Her Safari is already signed in to the library, so no
+account, token or password travels in that address, and nothing of hers is
+written into a URL. The library reads the parameter, clears it from the bar at
+once — a reload must not save the same page twice — and refuses anything that
+is not `http`/`https`.
+
+**The cost, stated plainly.** There is no page for a Shortcut to read the HTML
+from, so the server fetches it, exactly as the library did before the
+extension. **The sites the server cannot reach are the same ones as before**:
+her own blog, anything behind a login, anything that builds itself in the
+browser. On those the write screen says so and she can paste. If that turns out
+to matter often, the next step is a Shortcut that runs JavaScript on the page
+in Safari and posts the HTML — more moving parts, and only worth it once she
+knows which sites actually fail her.
+
+**Both doors now meet in one place.** `receive(url, html)` holds the duplicate
+rule and the write screen; the extension calls it with the page's HTML, the
+share sheet with nothing but the address.
+
+### The Shortcut, step by step
+
+1. **Shortcuts** app → **+** → name it `Save to Library`.
+2. Open its **ⓘ** (details) → turn on **Show in Share Sheet**, and set
+   *Accepted types* to **URLs** only.
+3. Three actions, in this order:
+   - **URL Encode** — with *Shortcut Input* as its input.
+   - **Text** — `https://library-beta-beryl.vercel.app/?clip=` immediately
+     followed by the **URL Encoded Text** variable, no space.
+   - **Open URLs** — on that Text.
+4. Done. In Safari (or anywhere): **Share → Save to Library**. If it is not in
+   the row, scroll to **Edit Actions** and pin it to the top.
+
+The URL encoding is not optional: a shared address with its own `?` and `&` —
+which is most of what a news site hands out — is cut in half without it.

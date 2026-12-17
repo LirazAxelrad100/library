@@ -1982,6 +1982,31 @@ async function herWorkIsIn(item) {
   return Boolean(count);
 }
 
+/* A page arriving from outside, however it got here.
+ *
+ * Two doors lead in and both end up here: the Chrome extension, which hands
+ * over the page's own HTML, and the phone's share sheet, which can only hand
+ * over the address. With no HTML the server fetches the page itself, which is
+ * what the library did before the extension existed.
+ */
+async function receive(url, html = '') {
+  // The same page twice is not two items. Open the one she has instead, which
+  // also shows her what she wrote about it the first time.
+  const already = state.items.find((i) => i.source_url === url);
+  if (already) {
+    await openWriteFor(already);
+    if (await herWorkIsIn(already)) {
+      say($('writeWhen'), `saved ${when(already.created_at)} \u00b7 your copy kept`);
+      return;
+    }
+    await readPageInto(url, html);
+    return;
+  }
+
+  openWrite();
+  await readPageInto(url, html);
+}
+
 async function takeClip() {
   if (!state.user) return;        // signed out: the clip waits in storage
   const raw = localStorage.getItem(CLIP_KEY);
@@ -1990,22 +2015,32 @@ async function takeClip() {
   let clip = null;
   try { clip = JSON.parse(raw); } catch { return; }
   if (!clip || !clip.url || !clip.html) return;
+  await receive(clip.url, clip.html);
+}
 
-  // The same page twice is not two items. Open the one she has instead, which
-  // also shows her what she wrote about it the first time.
-  const already = state.items.find((i) => i.source_url === clip.url);
-  if (already) {
-    await openWriteFor(already);
-    if (await herWorkIsIn(already)) {
-      say($('writeWhen'), `saved ${when(already.created_at)} \u00b7 your copy kept`);
-      return;
-    }
-    await readPageInto(clip.url, clip.html);
-    return;
-  }
-
-  openWrite();
-  await readPageInto(clip.url, clip.html);
+/* Shared from a phone.
+ *
+ * iOS gives a web app no way into the share sheet — no share target, no
+ * extension without an App Store app — so the share sheet reaches the library
+ * the only way it can: a Shortcut she adds once, which opens
+ * `…/?clip=<address>`. The library is already signed in in her Safari, so
+ * nothing about her account travels in the address.
+ *
+ * Only the address comes. On a phone there is no page to read the HTML from,
+ * so the server fetches it, and the handful of sites it cannot reach are the
+ * same handful as before the extension. `docs/notes/clipper.md`.
+ *
+ * The address is cleared from the bar straight away: a reload should not save
+ * the same page twice, and the library's own URL should not grow a tail she
+ * has to look at.
+ */
+function sharedLink() {
+  const here = new URL(location.href);
+  const shared = (here.searchParams.get('clip') || '').trim();
+  if (!shared) return '';
+  here.searchParams.delete('clip');
+  history.replaceState(null, '', here.pathname + here.search + here.hash);
+  return /^https?:/i.test(shared) ? shared : '';
 }
 
 /* A page, read and brought in whole. The one thing a browser cannot do for
@@ -2673,6 +2708,9 @@ async function start() {
 
   await Promise.all([loadItems(), loadTags()]);
   await takeClip();          // anything the clipper left, including before sign-in
+
+  const shared = sharedLink();
+  if (shared) await receive(shared);
 }
 
 wire();

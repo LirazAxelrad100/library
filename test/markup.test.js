@@ -181,3 +181,17 @@ test('the writing field is given a direction, not left to guess', () => {
   assert.ok(app.includes("if (w.isNew) setDir($('wText'), text)"),
     'a new piece follows what is being written, which first-strong cannot');
 });
+
+// The phone's share sheet arrives as ?clip=<address> (her idea, 2026-12-17).
+test('a shared address is taken once, and only if it is a web address', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function sharedLink'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.ok(body.includes("searchParams.delete('clip')") && body.includes('replaceState'),
+    'the address must be cleared, or a reload saves the page twice');
+  assert.ok(body.includes('/^https?:/i.test'), 'anything not http(s) must be refused');
+  assert.ok(app.includes('async function receive('), 'both doors must meet in one place');
+  const start = app.slice(app.indexOf('async function start()'));
+  assert.ok(start.slice(0, start.indexOf('\n}')).includes('sharedLink()'),
+    'nothing reads the shared address on the way in');
+});
