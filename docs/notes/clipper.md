@@ -1,0 +1,89 @@
+# The clipper
+
+Built 2026-12-17. `extension/` in this repo, plus the `html` branch of
+`api/extract.js` and `takeClip` in `app.js`.
+
+Press the button on anything you are reading and it opens in the library's
+write screen with the article in it — tagged, saving as she looks at it, and
+left in the time line if she walks away. Her requirement, in her words: *"the
+saved content should appear inside the text field, that is, in write view and
+if i dont touch it should be saved and appear in time line."*
+
+## Why an extension and not a bookmarklet
+
+A bookmarklet cannot run on Substack: the site sends a Content-Security-Policy
+that blocks injected script, and that failure looks exactly like a bug in her
+own tool. An extension also reads the page **as she sees it**, which a server
+cannot do at all.
+
+That last point is the real argument, and it is bigger than convenience:
+
+- members-only posts, and anything behind a sign-in, are readable here;
+- **her own blog is readable here.** `lirazaxelrad.com` answers every automated
+  request with a 429 security challenge she turned on deliberately, so the
+  server-side extractor cannot see her own writing. The clipper walks past it,
+  because it is her browser. **This replaces the Vercel firewall-header plan**
+  in `CLAUDE.md` 0a — that work is no longer needed for her own posts.
+
+The cost is that it is Chrome-only on the desktop and does not exist on iOS. The
+phone needs a Shortcut on the share sheet, which is separate work.
+
+## Three decisions
+
+**One cleaner, not two.** The extension sends the page's HTML and the library
+cleans it with `lib/readable.js` — the same rules, the same tests, the same code
+path as a page the server fetched. A cleaner living in the extension would drift
+within a month and the same post would save two different ways depending on how
+it arrived. This is why `api/extract.js` grew an `html` branch rather than the
+clipper growing an extractor.
+
+**The extension holds no account.** It never talks to Supabase and never sees a
+token. It writes the capture into the library page's own storage
+(`library:clip`) and raises an event; the library tab — already signed in, and
+still the only thing in this product that writes to `items` — does the saving.
+Signed out, the clip waits in storage until she signs in; `start()` picks it up
+after the gate. A test asserts the two halves still agree on the key.
+
+**A selection wins when there is one.** If more than 20 characters are selected,
+only that is saved. She first said to drop this — *"selecting parts of text on
+substack is very complicated, the text is full of pictures and ads in the
+middle"* — and then changed her mind the same minute, which is the right answer:
+it costs four lines and it is there on the day she wants it. The page's own
+`<head>` is sent with the selection, so a fragment still arrives with its title,
+its writer and its date instead of none of them.
+
+## Settled with her, 2026-12-17
+
+| | |
+|---|---|
+| Images | **Links only.** Nothing is uploaded; the text is what is kept |
+| The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has, and says so |
+| Tagging | **Automatic**, through the recogniser that already runs on every save. Her own Substacks and her blog tag themselves `my-writing` from the address, with no model call |
+| The why | **Kept, and moved.** See below |
+
+**The why question stays.** It was going to be dropped for clips, on the
+grounds that a dialog on every single clip is an interruption. She refused, and
+she was right: *"the thing with later is that later never comes."* The why is
+what makes this not-bookmarks, and a clip is where it matters most, because
+nothing of hers has been written yet. What changed instead is its shape — it was
+a dialog laid over the article it was asking about, and it is now a line under
+the text (`#wWhy`), filled in or not, saved like any other field. The dialog is
+gone.
+
+## Checked, and not
+
+**Checked** against two of her real Substack posts, through the library's own
+extractor: title, writer and date correct, 160 and 195 words of clean Hebrew,
+and none of `Subscribe`, `Share this post`, `Discussion about this post`,
+`Thanks for reading`, `Leave a comment`, `Restack` or the footer anywhere in the
+body. The selection path was checked the same way: head plus fragment gives the
+real title and author with only the selected sentence as the body.
+
+**Not checked: the extension itself.** `background.js` has never run — it cannot
+be loaded outside Chrome, and these tools have no Chrome. It is syntax-checked
+and no more. The first run is hers, and the things most likely to be wrong are
+the tab handling (finding an open library tab, waiting for a new one to load)
+and whether `chrome.scripting` is allowed on the page she tries first.
+
+**Also not checked:** a Substack post with a paywall, anything from a site other
+than Substack, and the handover arriving while the library tab is signed out.

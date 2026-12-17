@@ -1627,6 +1627,7 @@ function showWriteFields() {
   $('wLink').href = safeUrl(url) || '#';
   $('wLink').hidden = !url;
 
+  $('wWhyRow').hidden = !captured;    // her own writing is already saying why
   $('wText').placeholder = captured ? '' : 'Write.';
 }
 
@@ -1640,13 +1641,13 @@ function openWrite() {
     captured: false,
     isNew: true,
     started: false,                 // nothing written, so no row exists yet
-    asked: false,                   // the why has not been put to her
     createdAt: new Date().toISOString(),
     sourceUrl: '', sourceDate: null, file: null,
   };
 
   $('wTitle').value = '';
   $('wAuthor').value = '';
+  $('wWhy').value = '';
   $('wText').value = '';
   $('tags').value = '';            // she tags what she writes, or nothing does
   tagsFault('');
@@ -1679,7 +1680,6 @@ async function openWriteFor(item) {
     captured: Boolean(item.source_url || item.author || item.kind !== 'note'),
     isNew: false,
     started: true,
-    asked: true,                    // not asked again for something already kept
     createdAt: item.created_at,
     sourceUrl: item.source_url || '',
     sourceDate: item.source_date || null,
@@ -1688,6 +1688,7 @@ async function openWriteFor(item) {
 
   $('wTitle').value = item.title || '';
   $('wAuthor').value = item.author || '';
+  $('wWhy').value = item.why || '';
   $('wText').value = item.body || '';
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
   $('tags').value += $('tags').value ? ', ' : '';
@@ -1723,7 +1724,6 @@ function arrivedFromOutside(text) {
   if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
 
   offerTags($('wTitle').value.trim(), text);
-  if (!w.asked) askWhy();
 }
 
 function onWriteInput() {
@@ -1783,13 +1783,14 @@ function saveWrite() {
     kind: w.kind,
     source_url: w.sourceUrl || null,
     source_date: w.sourceDate || null,
+    why: $('wWhy').value.trim(),
   };
 
   /* Only these belong to the first write. `created_at` is the moment she asked
    * to have stamped, and writing it again later would move it — `store.js` has
    * the note on why nothing may invent a `created_at`. */
   if (!w.started) {
-    Object.assign(fields, { created_at: w.createdAt, status: 'inbox', why: '' });
+    Object.assign(fields, { created_at: w.createdAt, status: 'inbox' });
     w.started = true;
   }
 
@@ -1820,36 +1821,47 @@ async function endWrite() {
   await Promise.all([loadItems(), loadTags()]);
 }
 
-/* Why she is keeping it — asked once, when something arrives from outside, and
- * closeable empty.
+/* A page handed over by the clipper extension.
  *
- * It is a question rather than a field because that is what she asked for, and
- * it is skippable because the rule of this project is that nothing is required.
- * Her own writing is never interrupted by it: she is already saying why.
+ * The extension never talks to the database and holds no account of hers. It
+ * puts the captured page into this page's own storage and opens the tab; this
+ * is already signed in, and it is still the only thing that writes to `items`.
+ * One writer, one save path, no second copy of any of it.
+ *
+ * What arrives goes through the write screen exactly as a paste does, so it is
+ * tagged by the recogniser, saved as she looks at it, and left in the time line
+ * if she walks away without touching it. That was her requirement, in her own
+ * words: it should appear in the text field, and save itself if she does not
+ * touch it.
  */
-function askWhy() {
-  const w = state.write;
-  if (!w) return;
-  w.asked = true;
-  $('whyAskText').value = '';
-  $('whyAskTitle').textContent = 'Why are you saving this?';
-  if (typeof $('whyAsk').showModal === 'function') $('whyAsk').showModal();
-}
+const CLIP_KEY = 'library:clip';
 
-function keepWhy() {
-  const w = state.write;
-  const why = $('whyAskText').value.trim();
-  $('whyAsk').close();
-  if (!w || !why) return;
-  saveWrite();                     // make sure the row exists before patching it
-  if (w.started) changeItem(w.id, { why });
-  $('wText').focus();
+async function takeClip() {
+  if (!state.user) return;        // signed out: the clip waits in storage
+  const raw = localStorage.getItem(CLIP_KEY);
+  if (!raw) return;
+  localStorage.removeItem(CLIP_KEY);
+  let clip = null;
+  try { clip = JSON.parse(raw); } catch { return; }
+  if (!clip || !clip.url || !clip.html) return;
+
+  // The same page twice is not two items. Open the one she has instead, which
+  // also shows her what she wrote about it the first time.
+  const already = state.items.find((i) => i.source_url === clip.url);
+  if (already) {
+    await openWriteFor(already);
+    say($('writeWhen'), 'you saved this one already');
+    return;
+  }
+
+  openWrite();
+  await readPageInto(clip.url, clip.html);
 }
 
 /* A page, read and brought in whole. The one thing a browser cannot do for
  * itself, which is why `api/extract` exists at all.
  */
-async function readPageInto(url) {
+async function readPageInto(url, html = '') {
   const w = state.write;
   w.reading = true;
   say($('writeWhen'), 'Reading the page…');
@@ -1861,7 +1873,8 @@ async function readPageInto(url) {
         'content-type': 'application/json',
         authorization: `Bearer ${session?.session?.access_token || ''}`,
       },
-      body: JSON.stringify({ url }),
+      // `html` is the clipper's path: the page as her browser already had it.
+      body: JSON.stringify({ url, html }),
     });
     const out = await res.json();
     if (!res.ok) throw new Error(out.error || 'That page could not be read');
@@ -1882,8 +1895,7 @@ async function readPageInto(url) {
     w.reading = false;
     saveWrite();
     if (out.note) say($('writeWhen'), out.note, true);
-    if (!w.asked) askWhy();
-  } catch (err) {
+    } catch (err) {
     w.reading = false;
     say($('writeWhen'), err.message, true);
   }
@@ -1932,7 +1944,6 @@ async function takeFile(file) {
   offerTags($('wTitle').value.trim(), $('wText').value);
   saveWrite();
   await uploadPending();
-  if (!w.asked) askWhy();
 }
 
 /** The original itself, if it is small enough to be worth having on her phone. */
@@ -2320,10 +2331,10 @@ function wire() {
   });
   $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
 
-  $('whyAskKeep').addEventListener('click', keepWhy);
-  $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); $('wText').focus(); });
-  // Escape inside the dialog closes the dialog, never the writing behind it.
-  $('whyAsk').addEventListener('cancel', (e) => { e.preventDefault(); $('whyAsk').close(); });
+  $('wWhy').addEventListener('input', () => {
+    clearTimeout(writeSaveTimer);
+    writeSaveTimer = setTimeout(saveWrite, SAVE_MS);
+  });
 
   $('tags').addEventListener('input', renderTagHints);
 
@@ -2488,6 +2499,9 @@ function wire() {
   });
   $('sync').addEventListener('click', () => { showSync(); flush(); });
 
+  // The clipper, when this tab was already open and waiting.
+  window.addEventListener('library:clip', takeClip);
+
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (state.write) { endWrite(); return; }
@@ -2514,6 +2528,7 @@ async function start() {
   flush();
 
   await Promise.all([loadItems(), loadTags()]);
+  await takeClip();          // anything the clipper left, including before sign-in
 }
 
 wire();

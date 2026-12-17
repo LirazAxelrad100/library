@@ -345,13 +345,37 @@ module.exports = async function handler(req, res) {
   }
 
   let url = '';
+  let given = '';
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     url = String(body.url || '').trim();
+    given = String(body.html || '');
     if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
     new URL(url);
   } catch {
     res.status(400).json({ error: 'That does not look like a web address' });
+    return;
+  }
+
+  /* The page as a browser already has it — the clipper's path, and the reason
+   * the clipper is worth building at all. Fetching is not the same as seeing:
+   * a members-only post, anything behind a sign-in, and her own blog (which
+   * answers every automated request with a security challenge) can be read in
+   * her browser and nowhere else.
+   *
+   * The cleaning still happens here, with the same rules and the same tests, so
+   * a clipped page and a fetched page cannot drift apart. That is the whole
+   * reason this is a branch in the existing endpoint rather than a second one.
+   */
+  if (given) {
+    if (given.length > MAX_BYTES) {
+      res.status(413).json({ error: 'That page is too big to save' });
+      return;
+    }
+    const out = extract(given, url);
+    out.source_url = url;
+    out.note = troubleWith(out) || undefined;
+    res.status(200).json(out);
     return;
   }
 

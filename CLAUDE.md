@@ -12,6 +12,7 @@ they are needed:
 | `docs/notes/text-and-direction.md` | Hebrew and English, and her own writing as plain text |
 | `docs/notes/reading-and-editing.md` | The reading page, highlighting, editing, the time line |
 | `docs/notes/writing.md` | The write screen: one screen for both halves, and how it knows which it is |
+| `docs/notes/clipper.md` | The extension: why it exists, what it does not hold, and what has never run |
 | `docs/notes/saving.md` | The browser-first layer: the queue, the cards, and the two ways it could lose writing |
 | `docs/notes/design.md` | How it looks and how it got there |
 | `docs/notes/decisions.md` | Why it is built this way, and the vault import |
@@ -310,7 +311,15 @@ read the five points at the top of this file before proposing anything.
 4. **The highlights page** — every highlight across everything, the one piece
    of phase 3 deliberately left out. Its shape depends on what twenty of them
    look like, so it waits for step 2.
-5. **Phase 4 — saving from the browser.** The clipper, stripped and repointed.
+5. ~~**Phase 4 — saving from the browser.**~~ **Built 2026-12-17, and never
+   run** — `docs/notes/clipper.md`. A Chrome extension in `extension/`, loaded
+   unpacked; it sends the page's HTML to `api/extract`, which cleans it with the
+   same rules it uses for a page it fetches, and hands it to the write screen
+   through the library page's own storage. It holds no account of hers. **The
+   first run is hers**, and `background.js` has never executed anywhere.
+   **This also replaces 0a above for her own blog**: the browser is past the
+   security challenge that the server cannot get through.
+   The original note, kept because it is what it was for:
    **She has now said what it is for** (2026-12-16): *"going forward, we want to
    have a clipper. the clipper should be able to recognize my writing, a
    research, a literature text, etc."* That recogniser is already built and

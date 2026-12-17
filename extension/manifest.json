@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Save to Library",
+  "version": "0.1.0",
+  "description": "Save the page you are reading into your library — its text, its writer and its link, and nothing else.",
+
+  "action": {
+    "default_title": "Save to Library",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+
+  "background": { "service_worker": "background.js" },
+
+  "permissions": ["activeTab", "scripting", "tabs"],
+
+  "host_permissions": [
+    "https://library-beta-beryl.vercel.app/*",
+    "http://127.0.0.1:4242/*"
+  ],
+
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Ctrl+Shift+L", "mac": "Command+Shift+L" },
+      "description": "Save this page to the library"
+    }
+  }
+}

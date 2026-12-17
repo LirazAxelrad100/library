@@ -58,9 +58,21 @@ test('the write screen starts silent, untagged, and with a way back', () => {
 });
 
 test('the write screen is there, and has no Save button', () => {
-  for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'whyAsk']) {
+  for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'wWhy']) {
     assert.ok(idsInPage.has(id), `the write screen is missing ${id}`);
   }
   // The point of the thing: it saves while she writes.
   assert.ok(!/>\s*Save\s*</.test(html), 'the write screen must not grow a Save button');
+});
+
+test('the extension and the page agree on how a clip is handed over', () => {
+  // The extension writes to this key in the library page's own storage and the
+  // app reads it. They are in one repo precisely so this cannot drift — but
+  // nothing in either file would fail if it did, hence this test.
+  const background = fs.readFileSync(path.join(root, 'extension', 'background.js'), 'utf8');
+  const key = /const CLIP_KEY = '([^']+)'/.exec(app);
+  assert.ok(key, 'app.js no longer names the clip key');
+  assert.ok(background.includes(`'${key[1]}'`), 'the extension writes a different key than the app reads');
+  assert.ok(background.includes("new Event('library:clip')"), 'the extension no longer tells the page it arrived');
+  assert.ok(app.includes("addEventListener('library:clip'"), 'the page no longer listens for a clip');
 });
