@@ -1756,7 +1756,22 @@ async function openWriteFor(item) {
   $('empty').hidden = true;     // "Nothing saved yet." is not about this screen
   $('foot').hidden = true;
   autoGrow($('wText'));
-  $('wText').focus();
+
+  /* The caret goes to the first character, not the last.
+   *
+   * `focus()` on a textarea puts the caret at the end of its value and the
+   * browser scrolls there, so pressing the pencil on a long article threw her
+   * at its last line — her words: *"the focus moves to the end of the article.
+   * it should stay at the top, the beginning, and not jump to the end."*
+   * Editing starts where reading starts. The field grows to its full height
+   * here rather than scrolling inside itself, so the page is what has to be
+   * put back to the top.
+   */
+  const text = $('wText');
+  text.setSelectionRange(0, 0);
+  text.focus({ preventScroll: true });
+  text.scrollTop = 0;
+  window.scrollTo({ top: 0 });
 }
 
 /* Text that arrived in one block came from outside, so the screen grows the

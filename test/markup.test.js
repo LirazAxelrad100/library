@@ -151,3 +151,15 @@ test('a touch can pull an entry aside, and only a touch', () => {
   assert.ok(!/\.tlActs \{[^}]*display: none/.test(phone.slice(0, 700)),
     'the bin is revealed on a phone now, not hidden');
 });
+
+// Editing starts where reading starts (her report, 2026-12-17).
+test('opening an item to edit puts the caret at the first character', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const open = app.slice(app.indexOf('async function openWriteFor'));
+  const body = open.slice(0, open.indexOf('\n}'));
+  assert.ok(body.includes('setSelectionRange(0, 0)'), 'the caret is left at the end');
+  assert.ok(body.includes('focus({ preventScroll: true })'),
+    'focus without preventScroll scrolls the page to the caret');
+  assert.ok(body.indexOf('setSelectionRange(0, 0)') < body.indexOf('focus({'),
+    'the caret has to be moved before the field takes focus');
+});

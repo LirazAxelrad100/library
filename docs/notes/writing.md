@@ -251,3 +251,20 @@ opening a saved article specifically to tag it offered nowhere to do so.
 
 It does not contradict "do not make her tag things by hand". Buttons are for
 fixing a wrong guess; this is about the guess never arriving.
+
+
+## Editing started at the end (2026-12-17)
+
+Pressing the pencil on a long article threw her at its last line: *"the focus
+moves to the end of the article. it should stay at the top, the beginning, and
+not jump to the end."*
+
+`focus()` on a textarea leaves the caret after the last character and the
+browser scrolls there to show it, so the longer the piece the worse it was —
+and a clipped article is the longest thing in here. **Editing starts where
+reading starts.** The caret is moved to the first character *before* the field
+takes focus, the focus is taken with `preventScroll`, and both the field and
+the page are put back to the top.
+
+Checked with a 120-paragraph article: page at 0, caret at 0, field scrolled to
+its first line, and the cursor is still in the text so she can simply type.
