@@ -1676,6 +1676,7 @@ function openWrite() {
   $('file').value = '';
   say($('fileState'), '');
   $('writeWhen').textContent = '';   // nothing is saved yet, so nothing is said
+  pendingClip = null; $('clipAgain').hidden = true;
   $('tagBox').hidden = true;         // nor is there anything to tag yet
   lastTextLength = 0;
 
@@ -1720,6 +1721,7 @@ async function openWriteFor(item) {
   showWriteFields();
   renderTagHints();
   $('writeWhen').textContent = whenLabel(item);
+  pendingClip = null; $('clipAgain').hidden = true;
   $('tagBox').hidden = !$('tags').value.trim();
   $('writePanel').hidden = false;
   hideTopActions();
@@ -1833,6 +1835,7 @@ async function endWrite() {
   if (w.started) await saveTags(w.id, $('tags').value);
 
   state.write = null;
+  pendingClip = null; $('clipAgain').hidden = true;
   $('writePanel').hidden = true;
   showTopActions();
   $('list').hidden = false;
@@ -1884,6 +1887,11 @@ function keepWhy() {
  */
 const CLIP_KEY = 'library:clip';
 
+/* The capture she just made of a page she already had. Held, not applied: her
+ * saved text is hers, and nothing replaces it without her pressing something.
+ * The rule this project keeps: nothing may overwrite what she has written. */
+let pendingClip = null;
+
 async function takeClip() {
   if (!state.user) return;        // signed out: the clip waits in storage
   const raw = localStorage.getItem(CLIP_KEY);
@@ -1898,7 +1906,9 @@ async function takeClip() {
   const already = state.items.find((i) => i.source_url === clip.url);
   if (already) {
     await openWriteFor(already);
-    say($('writeWhen'), 'you saved this one already');
+    pendingClip = clip;
+    $('clipAgain').hidden = false;
+    say($('writeWhen'), `you saved this one already \u00b7 ${when(already.created_at)}`);
     return;
   }
 
@@ -2358,6 +2368,15 @@ function wire() {
 
   // --- the write screen. Nothing here is a Save button, Back least of all.
   $('writeBack').addEventListener('click', endWrite);
+  /* The page as it is now, over the copy she has. Only ever on a press, and
+   * only the text: her reason, her tags and her highlights are not touched. */
+  $('clipAgain').addEventListener('click', async () => {
+    if (!pendingClip) return;
+    const clip = pendingClip;
+    pendingClip = null;
+    $('clipAgain').hidden = true;
+    await readPageInto(clip.url, clip.html);
+  });
   $('wText').addEventListener('input', onWriteInput);
   $('wTitle').addEventListener('input', () => {
     clearTimeout(writeSaveTimer);

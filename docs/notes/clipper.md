@@ -57,7 +57,7 @@ its writer and its date instead of none of them.
 | | |
 |---|---|
 | Images | **Links only.** Nothing is uploaded; the text is what is kept |
-| The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has, and says so |
+| The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has, says so, and offers **Capture it again** |
 | Tagging | **Automatic**, through the recogniser that already runs on every save. Her own Substacks and her blog tag themselves `my-writing` from the address, with no model call |
 | The why | **Kept, and a dialog.** Moved to a line, tried, and moved back. See below |
 
@@ -98,3 +98,36 @@ and whether `chrome.scripting` is allowed on the page she tries first.
 
 **Also not checked:** a Substack post with a paywall, anything from a site other
 than Substack, and the handover arriving while the library tab is signed out.
+
+
+## The duplicate check hid a day's work (2026-12-17)
+
+Every extractor fix of that afternoon went live, she clipped the post again,
+and reported: *"i dont see any difference"*, then *"the copy is not been saved
+at all"*, then — the sentence that solved it — *"it was faster but resulted in
+the same thing."*
+
+**Faster** meant nothing had been extracted. The clip matched an item she
+already had, so it opened that one: the old text, saved before any of the
+fixes, with no network call in the way. Nothing was broken. She was looking at
+a copy made an hour earlier and there was nothing on the screen to say so.
+
+Two faults, both mine:
+
+- **The message was a grey line under a thousand words**, where the only thing
+  she can see is the top of the screen. It now reads
+  `you saved this one already · 27 Nov` and sits beside Back.
+- **There was no way out of it.** The one thing she came back for was the page
+  as it is now, and the only route to it was deleting the item and clipping
+  again — which also throws away the reason and the tags. There is now a
+  **Capture it again** button in the write head, which replaces the text with
+  the new capture. Only on a press, only the text: her why, her tags and her
+  highlights are untouched, because nothing may overwrite what she has written
+  without her saying so.
+
+**The lesson is about verifying, not about buttons.** A fix shipped is not a
+fix seen. Everything was tested against her real post — reproduced from the
+built HTML in the `homepage` project — and all of it was correct, and none of
+it reached her, because the path from a fix to her eyes went through a branch
+nobody had tested.
+\n
