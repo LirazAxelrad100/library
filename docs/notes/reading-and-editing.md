@@ -214,3 +214,25 @@ morning, now stated once in `readerActions`.
 this app with no way back at all. That is now true in the dialog as well as in
 the code, which is better than before, but it is an argument for the export
 sooner rather than later.
+
+
+### The bin came back, ten minutes later
+
+Taking Archive out took the icon off every entry in the stream with it, and she
+noticed at once: *"there was — 10 min ago — an option to delete an item from
+the timeline, via a trash bin icon. it's now gone. why? can we bring it back?"*
+
+**It was never a delete.** The icon was `ARCHIVE_ICON`, a box, and pressing it
+archived the entry. She had read it as a bin, which is a fair reading of a box
+with a line across it and a plain lesson about drawing an icon for a feature
+nobody asked for: **if she reads it as delete, it is delete.**
+
+So the bin is back on the entry, this time as what it looks like. Both routes
+go through one `deleteItem`, and a test counts the warning string to keep it at
+exactly one copy — two dialogs for one act is two chances to word the second
+one more gently. Still hidden on a phone, where the entry needs its width and a
+permanent delete is better one tap away from a thumb.
+
+**What it means for anything she archived before today:** archiving set
+`status`, nothing now reads `status`, so those items are simply back in the
+stream. Nothing was lost, and there is nothing to restore.

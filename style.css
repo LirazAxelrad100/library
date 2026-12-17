@@ -527,9 +527,10 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 }
 .tlMeta { font-size: 12.5px; color: var(--ink-faint); }
 
-/* Archiving sits on the entry and appears when the mouse is over it, so the
-   page carries no buttons until one is wanted. Touch has no hover, so there
-   it simply shows. */
+/* Delete sits on the entry and appears when the mouse is over it, so the page
+   carries no buttons until one is wanted. Touch has no hover, so there it
+   simply shows, at a lower contrast. It was the archive box until 2026-12-17;
+   she read it as a bin, asked for it back as one, and now it is one. */
 .tlActs {
   position: absolute; inset-inline-end: 8px; top: 14px;
   display: flex; gap: 2px;
@@ -539,7 +540,8 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 @media (hover: none) { .tlActs { opacity: .7; } }
 
 /* On a phone the entry needs its full width more than it needs a shortcut:
-   archiving is inside the item, one tap further. */
+   deleting is inside the item, one tap further — and a delete that cannot be
+   undone is better one tap away from a thumb. */
 @media (max-width: 560px) {
   .tlActs { display: none; }
   .tlHead { padding-inline-end: 10px; grid-template-columns: 46px 1fr; gap: 12px; }

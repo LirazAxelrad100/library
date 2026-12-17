@@ -861,6 +861,29 @@ async function expandRow(item, row, box) {
   }
 }
 
+const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/>'
+  + '<path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>';
+
+/* Deleting, from wherever she is: the entry in the stream or the reader.
+ *
+ * One function because a delete is permanent now and the question asked before
+ * it must be the same question in both places — a second copy of this dialog
+ * is a second chance to word it more softly.
+ */
+function deleteItem(item) {
+  if (!item) return false;
+  if (!confirm(`Delete \u201c${item.title || 'Untitled'}\u201d?\n\n`
+    + 'It is removed from the database, with its tags and any highlights in '
+    + 'it. There is no undo and no archive: this really is gone.')) return false;
+  changeItem(item.id, { deleted: true });
+  if (state.open && state.open.id === item.id) closeReader();
+  renderList();
+  flush();
+  return true;
+}
+
 /* Archive is gone, 2026-12-17. It hid an item without deleting it, which is
  * what Delete already did, so the two were one feature wearing two names. Her
  * decision: *"no need for an archive feature, if i delete something let it go,
@@ -902,10 +925,18 @@ function renderTimeline(rows, list) {
           <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
         </span>
       </button>
+      <span class="tlActs">
+        <button class="iconBtn danger" type="button"
+                title="Delete" aria-label="Delete">${TRASH_ICON}</button>
+      </span>
       <div class="tlBody" hidden></div>`;
 
     const box = row.querySelector('.tlBody');
     row.querySelector('.tlHead').addEventListener('click', () => expandRow(it, row, box));
+    row.querySelector('.tlActs button').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteItem(it);
+    });
     list.appendChild(row);
   }
 }
@@ -2457,16 +2488,7 @@ function wire() {
     await renderNotes();
   });
 
-  $('deleteBtn').addEventListener('click', async () => {
-    if (!state.open) return;
-    if (!confirm(`Delete “${state.open.title}”?\n\n`
-      + 'It is removed from the database, with its tags and any highlights in '
-      + 'it. There is no undo and no archive: this really is gone.')) return;
-    changeItem(state.open.id, { deleted: true });
-    closeReader();
-    renderList();
-    flush();
-  });
+  $('deleteBtn').addEventListener('click', () => deleteItem(state.open));
 
   $('signOut').addEventListener('click', async () => {
     store.forget();

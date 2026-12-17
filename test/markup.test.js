@@ -121,3 +121,14 @@ test('a delete reaches the server as a delete', () => {
   assert.ok(body.indexOf('.delete()') < body.indexOf('.update('),
     'the delete has to be decided before the update is attempted');
 });
+
+// The bin on a stream entry, back as a real delete (her request, 2026-12-17).
+test('an entry can be deleted from the stream, and asks the same question', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.ok(app.includes('function deleteItem'), 'there is no shared delete');
+  assert.equal((app.match(/There is no undo and no archive/g) || []).length, 1,
+    'the warning must exist exactly once: two copies drift apart');
+  assert.ok(app.includes('deleteItem(it)'), 'the stream entry cannot delete');
+  assert.ok(app.includes('deleteItem(state.open)'), 'the reader cannot delete');
+  assert.ok(app.includes('TRASH_ICON'), 'the entry has no bin to press');
+});
