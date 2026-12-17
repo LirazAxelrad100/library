@@ -82,8 +82,11 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
 lived, and the soft delete.
 
-**Never tested, still:** the phone (375px in a browser is not iOS) and file
-upload (no PDF or image has ever been through it). ~~The model path of
+**Never tested, still:** file upload (no PDF or image has ever been through
+it). ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
+so when this file still claimed otherwise. 375px in a browser is still not
+iOS, so anything built for touch is unproven until she says it worked; but
+"never on a phone" was wrong, and twice-repeated. ~~The model path of
 `api/categorise.js`~~ — **it ran for the first time on the evening of 2026-12-16**, and
 tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
 
@@ -314,11 +317,12 @@ read the five points at the top of this file before proposing anything.
 2. **Read in it, and highlight.** Everything needed is now there and almost
    nothing has been read. Twenty highlights would answer three open questions
    at once (below) that no amount of building can.
-3. **The phone.** Checked at 375px in a browser, never on iOS. The selection
-   tooltip is the thing to watch: iOS draws its own callout over a selection.
-   **Swipe-to-delete on a stream entry was built 2026-12-17** and tested only
-   with synthetic touch events at 375px — her idea, and the first thing here
-   designed for a phone. `docs/notes/reading-and-editing.md`.
+3. **The phone.** ~~Never on iOS~~ — **she used it on her iPhone 2026-12-16**.
+   What is still unproven is anything built for touch since: the
+   **swipe-to-delete** on a stream entry (her idea, 2026-12-17) has only met
+   synthetic touch events at 375px. The selection tooltip is the other thing to
+   watch: iOS draws its own callout over a selection.
+   `docs/notes/reading-and-editing.md`.
 4. **The highlights page** — every highlight across everything, the one piece
    of phase 3 deliberately left out. Its shape depends on what twenty of them
    look like, so it waits for step 2.
