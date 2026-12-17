@@ -1676,7 +1676,6 @@ function openWrite() {
   $('file').value = '';
   say($('fileState'), '');
   $('writeWhen').textContent = '';   // nothing is saved yet, so nothing is said
-  pendingClip = null; $('clipAgain').hidden = true;
   $('tagBox').hidden = true;         // nor is there anything to tag yet
   lastTextLength = 0;
 
@@ -1721,7 +1720,6 @@ async function openWriteFor(item) {
   showWriteFields();
   renderTagHints();
   $('writeWhen').textContent = whenLabel(item);
-  pendingClip = null; $('clipAgain').hidden = true;
   $('tagBox').hidden = !$('tags').value.trim();
   $('writePanel').hidden = false;
   hideTopActions();
@@ -1835,7 +1833,6 @@ async function endWrite() {
   if (w.started) await saveTags(w.id, $('tags').value);
 
   state.write = null;
-  pendingClip = null; $('clipAgain').hidden = true;
   $('writePanel').hidden = true;
   showTopActions();
   $('list').hidden = false;
@@ -1887,10 +1884,34 @@ function keepWhy() {
  */
 const CLIP_KEY = 'library:clip';
 
-/* The capture she just made of a page she already had. Held, not applied: her
- * saved text is hers, and nothing replaces it without her pressing something.
- * The rule this project keeps: nothing may overwrite what she has written. */
-let pendingClip = null;
+
+/* Clipping a page she already has means "this page, now" — so the text is
+ * taken again, unless taking it would step on work of hers.
+ *
+ * There is no button for this and there should not be: a control that exists
+ * for one path is a control she has to learn, and the app can tell the two
+ * cases apart itself. Her verdict on the first attempt, which did have a
+ * button: *"this is a bad solution, adding a button just for this use case."*
+ *
+ * Work of hers is either of two things, and both are asked plainly:
+ * **she has written into the text since it was captured**, or **she has
+ * highlighted inside it** — a highlight is tied to words, and replacing the
+ * words beneath it leaves it drawing nothing.
+ *
+ * Three minutes, because an autosave lands within a second of the capture and
+ * a sentence of her own does not. It is a heuristic and it errs the safe way:
+ * a wrong answer keeps her copy, which is never worse than losing it.
+ */
+const HER_EDIT_MS = 3 * 60 * 1000;
+
+async function herWorkIsIn(item) {
+  const written = new Date(item.updated_at) - new Date(item.created_at) > HER_EDIT_MS;
+  if (written) return true;
+  const { count } = await db.from('highlights')
+    .select('id', { count: 'exact', head: true })
+    .eq('item_id', item.id).eq('deleted', false);
+  return Boolean(count);
+}
 
 async function takeClip() {
   if (!state.user) return;        // signed out: the clip waits in storage
@@ -1906,9 +1927,11 @@ async function takeClip() {
   const already = state.items.find((i) => i.source_url === clip.url);
   if (already) {
     await openWriteFor(already);
-    pendingClip = clip;
-    $('clipAgain').hidden = false;
-    say($('writeWhen'), `you saved this one already \u00b7 ${when(already.created_at)}`);
+    if (await herWorkIsIn(already)) {
+      say($('writeWhen'), `saved ${when(already.created_at)} \u00b7 your copy kept`);
+      return;
+    }
+    await readPageInto(clip.url, clip.html);
     return;
   }
 
@@ -2368,15 +2391,6 @@ function wire() {
 
   // --- the write screen. Nothing here is a Save button, Back least of all.
   $('writeBack').addEventListener('click', endWrite);
-  /* The page as it is now, over the copy she has. Only ever on a press, and
-   * only the text: her reason, her tags and her highlights are not touched. */
-  $('clipAgain').addEventListener('click', async () => {
-    if (!pendingClip) return;
-    const clip = pendingClip;
-    pendingClip = null;
-    $('clipAgain').hidden = true;
-    await readPageInto(clip.url, clip.html);
-  });
   $('wText').addEventListener('input', onWriteInput);
   $('wTitle').addEventListener('input', () => {
     clearTimeout(writeSaveTimer);

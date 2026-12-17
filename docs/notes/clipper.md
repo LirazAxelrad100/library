@@ -57,7 +57,7 @@ its writer and its date instead of none of them.
 | | |
 |---|---|
 | Images | **Links only.** Nothing is uploaded; the text is what is kept |
-| The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has, says so, and offers **Capture it again** |
+| The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has and takes the text again, unless she has worked on it |
 | Tagging | **Automatic**, through the recogniser that already runs on every save. Her own Substacks and her blog tag themselves `my-writing` from the address, with no model call |
 | The why | **Kept, and a dialog.** Moved to a line, tried, and moved back. See below |
 
@@ -119,11 +119,23 @@ Two faults, both mine:
   `you saved this one already · 27 Nov` and sits beside Back.
 - **There was no way out of it.** The one thing she came back for was the page
   as it is now, and the only route to it was deleting the item and clipping
-  again — which also throws away the reason and the tags. There is now a
-  **Capture it again** button in the write head, which replaces the text with
-  the new capture. Only on a press, only the text: her why, her tags and her
-  highlights are untouched, because nothing may overwrite what she has written
-  without her saying so.
+  again, which throws away the reason and the tags with it.
+
+~~A **Capture it again** button in the write head.~~ **Withdrawn within the
+hour**, by her: *"this is a bad solution, adding a button just for this use
+case."* She is right, and the principle is worth keeping: **a control that
+exists for one path is a control she has to learn**, sitting in front of her
+every other time.
+
+**What it does instead.** Clipping a page she already has means *this page,
+now*, so the text is simply taken again — unless taking it would step on work
+of hers, which is either of two things and both are asked plainly: she has
+written into the text since it was captured (more than three minutes between
+`created_at` and `updated_at`, since an autosave lands within a second of the
+capture), or she has highlighted inside it (a highlight is tied to words, and
+replacing the words leaves it drawing nothing). Then her copy is kept and the
+line says so. The heuristic errs the safe way: a wrong answer keeps her copy,
+which is never worse than losing it.
 
 **The lesson is about verifying, not about buttons.** A fix shipped is not a
 fix seen. Everything was tested against her real post — reproduced from the
