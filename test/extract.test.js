@@ -550,3 +550,31 @@ test('an ordinary article keeps its own title', () => {
   const out = extract(page, 'https://x.substack.com/p/1');
   assert.equal(out.title, 'What the robots missed');
 });
+
+// Equator marks its cookie notice up as <article> and its essay as <section>.
+// 2026-12-17: 5,000 words of Arundhati Roy were thrown away for 32 about cookies.
+test('a named container has to hold its share of the prose', () => {
+  const essay = `<p>${'The auguries are raining down hard and the age of it is upon us. '.repeat(40)}</p>`;
+  const page = `<html><head><title>Apocalypse Now and Then • EQUATOR</title></head><body>
+    <article class="fixed bottom-3 bg-lime"><p>We use only essential cookies necessary
+      for site function and rely on a cookie-free analytics tool to understand
+      readership, ensuring your privacy is protected and uninterrupted.</p></article>
+    <main><section class="block-richtext">${essay}</section></main>
+  </body></html>`;
+  const out = extract(page, 'https://www.equator.org/articles/x');
+  assert.ok(out.words > 300, `only ${out.words} words came back`);
+  assert.ok(!/essential cookies/.test(out.body), 'the cookie notice was saved as the article');
+  assert.equal(out.title, 'Apocalypse Now and Then');   // "• EQUATOR" is the site
+});
+
+test('a named container that is the article still wins', () => {
+  const page = `<html><head><title>A post</title></head><body>
+    <div class="wrapper"><article class="post-content">
+      <p>${'Real sentences, long enough to count toward the score of this block. '.repeat(20)}</p>
+    </article>
+    <aside><p>${'A sidebar with some words in it as well, not nothing at all. '.repeat(3)}</p></aside>
+    </div></body></html>`;
+  const out = extract(page, 'https://x.test/p');
+  assert.ok(out.body.includes('Real sentences'), out.body.slice(0, 120));
+  assert.ok(!out.body.includes('A sidebar'), 'the sidebar came with it');
+});

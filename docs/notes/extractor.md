@@ -356,3 +356,37 @@ title ending in `(@handle)`, and one that is only the author's name, which
 falls through to `firstWords` — the first nine words of the note, which is what
 it is about. The same page also listed **"Substack"** as an author beside the
 writer; an author that is one of the page's own site names is dropped.
+
+## The fifth way it was wrong: a cookie notice marked up as `<article>` (2026-12-17)
+
+She clipped Arundhati Roy on Equator and got **32 words about cookies**. The
+essay is 5,000 words and was in the page the whole time.
+
+**What happened.** `equator.org` marks its cookie notice up as `<article>` and
+its essay as `<section class="block-richtext">`. `CONTENT_SELECTORS` lists
+`article`, the first match won outright as long as it carried 200 characters,
+and a cookie notice carries 230. The essay was never considered.
+
+**The rule this breaks is the one already written down here**: a name is only
+ever a hint about a container. It had been applied to `JUNK_PATTERN` and never
+to the selectors, which were trusted absolutely.
+
+**What it does now.** Every match for a selector is considered, not just the
+first in the document, and a named element has to hold **at least a third as
+much prose as the richest container on the page** (`NAMED_SHARE`). A banner
+never does — this one held one percent. A real article always does: the wrapper
+above it scores a little higher, never three times so. Substack's
+`.available-content`, the case the list was built for, is unaffected, and both
+of her real clips re-extract identically.
+
+**And the title.** It came back *"Apocalypse Now and Then • EQUATOR"*, because
+`cleanTitle` knew `|`, `—`, `–`, `-`, `·` and `:` but not `•`, and because the
+site names it compares against held `equator.org` and not `EQUATOR`. Both
+fixed: the bullet is a separator, and a host's first label is a name a title
+can end with.
+
+**Still missing on that page:** the author and the date. Equator puts neither
+in a meta tag or in JSON-LD — "Arundhati Roy" and "15.10.2026" exist only as
+text in the page header, outside the article. Reading them would mean guessing
+from position, which is the kind of guess this file keeps warning about. She
+can type an author in one move; a wrong one is worse than none.
