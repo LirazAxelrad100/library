@@ -502,3 +502,51 @@ test('a byline block goes, and a long one with the same name does not', () => {
   readable.removeBylines(prose);
   assert.ok(textOf(prose).trim().length > 100, 'a name is not evidence: prose stays');
 });
+
+// Substack wraps every picture in a link to the same picture. Left alone, that
+// is a reference-shortened image followed by the whole CDN address in
+// brackets, in the middle of what she is reading.
+test('a link that holds nothing but a picture is unwrapped', () => {
+  const src = 'https://substackcdn.com/image/fetch/$s_!MmXQ!,f_auto/pic.png';
+  const page = `<html><head><title>P</title></head><body><article>
+    <p>${'word '.repeat(60)}</p>
+    <div class="captioned-image-container"><a href="${src}"><img src="${src}"></a></div>
+  </article></body></html>`;
+  const out = extract(page, 'https://sub.test/p/1');
+  assert.ok(out.body.includes('![][1]'), out.body.slice(0, 200));
+  assert.ok(!out.body.includes(`](${src})`), 'the link address is gone');
+  assert.ok(out.body.includes(`[1]: ${src}`), 'the picture is still addressed');
+});
+
+test('a link with words of its own keeps its address', () => {
+  const page = `<html><head><title>P</title></head><body><article>
+    <p>${'word '.repeat(60)}</p>
+    <p>See <a href="https://x.test/there">the source</a>, with a picture
+      <a href="https://x.test/p"><img src="https://x.test/p.png"></a></p>
+  </article></body></html>`;
+  const out = extract(page, 'https://sub.test/p/2');
+  assert.ok(out.body.includes('[the source](https://x.test/there)'), out.body);
+  assert.ok(!out.body.includes('](https://x.test/p)'), 'the picture link is gone');
+});
+
+// A Substack note has no title, so the page lends it the writer's profile line.
+test('a profile line is not a title, and the site is not an author', () => {
+  const page = `<html><head>
+    <title>John Cutler (@cutlefish)</title>
+    <meta property="og:site_name" content="Substack">
+    <meta name="author" content="John Cutler">
+    <meta name="author" content="Substack">
+    </head><body><div class="ProseMirror"><p>${'A non-trivial share of teams believe the role of product is to triage feedback. '.repeat(3)}</p></div></body></html>`;
+  const out = extract(page, 'https://substack.com/@cutlefish/note/c-1');
+  assert.ok(!/\(@cutlefish\)/.test(out.title), out.title);
+  assert.ok(out.title.startsWith('A non-trivial share'), out.title);
+  assert.equal(out.author, 'John Cutler');
+});
+
+test('an ordinary article keeps its own title', () => {
+  const page = `<html><head><title>What the robots missed | Substack</title>
+    <meta property="og:site_name" content="Substack"></head>
+    <body><article><p>${'word '.repeat(60)}</p></article></body></html>`;
+  const out = extract(page, 'https://x.substack.com/p/1');
+  assert.equal(out.title, 'What the robots missed');
+});

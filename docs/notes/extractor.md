@@ -333,3 +333,26 @@ calling `renderMarkdown` again, so the references are saved and restored).
 she ever shares an item with. If they turn out blank in her own reader, the
 answer is to upload them, not to keep the addresses.
 
+
+## Two more, from the first clip of someone else's page (2026-12-17)
+
+Her own blog was the wrong first test. The second was a Substack note —
+`substack.com/@cutlefish/note/c-410418577` — and it showed two things her blog
+never could.
+
+**A picture wrapped in a link to itself.** Substack puts every image inside an
+`<a>` pointing at the same picture. In markdown that is
+`[![][1]](https://substackcdn.com/image/fetch/$s_!MmXQ!,f_auto,q_auto:good,...)`
+— the reference trick shortens the picture, and then the full CDN address sits
+in the text anyway, three wrapped lines of it. Her words: *"this is making the
+experience unpleasant."* `unwrapImageLinks` in `lib/readable.js` now drops a
+link that has no words of its own and holds a picture. A link with text keeps
+its address, because then the address is the point.
+
+**A note has no title.** The page lends it the writer's profile line, so the
+item saved as **"John Cutler (@cutlefish)"** — who, never what. Her words:
+*"i am not sure what is saved."* `PROFILE_TITLE` in `api/extract.js` rejects a
+title ending in `(@handle)`, and one that is only the author's name, which
+falls through to `firstWords` — the first nine words of the note, which is what
+it is about. The same page also listed **"Substack"** as an author beside the
+writer; an author that is one of the page's own site names is dropped.

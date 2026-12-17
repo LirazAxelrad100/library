@@ -309,11 +309,27 @@ function withImageRefs(markdown) {
   return `${body.trimEnd()}\n\n${urls.map((u, i) => `[${i + 1}]: ${u}`).join('\n')}\n`;
 }
 
+// "Name (@handle)" is a profile, not a title.
+const PROFILE_TITLE = /\(@[^)\s]+\)\s*$/;
+
 function extract(html, url) {
   const tree = parse(html);
 
-  const title = readable.getTitle(tree, url);
-  const author = readable.getAuthors(tree).join(', ');
+  const names = readable.siteNames(tree, url);
+  // The site is not a person. Substack's note pages list "Substack" as an
+  // author beside the writer, and "John Cutler, Substack" is not who wrote it.
+  const author = readable.getAuthors(tree)
+    .filter((name) => !names.some((site) => site.toLowerCase() === name.toLowerCase()))
+    .join(', ');
+  let title = readable.getTitle(tree, url);
+  // A short post has no title of its own, so the page lends it the writer's
+  // profile line — "John Cutler (@cutlefish)". Saved under that name an item
+  // says who, never what, and her question was exactly that: *"i am not sure
+  // what is saved."* Dropping it falls through to the first words below, which
+  // is what a note is about.
+  if (PROFILE_TITLE.test(title) || (author && title.toLowerCase() === author.toLowerCase())) {
+    title = '';
+  }
   const description = readable.metaContent(tree, 'og:description', 'description', 'twitter:description');
   // Read before cleaning: the JSON-LD this looks at lives in <script> tags,
   // which clean removes.
