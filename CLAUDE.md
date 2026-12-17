@@ -71,7 +71,7 @@ password. There is no separate login for the library.
 | Tests | **81**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
-| On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built 2026-12-17, never run. The address only, so the server fetches the page. `docs/notes/clipper.md` has the four steps |
+| On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real.** The row goes, tags and highlights with it. No archive, no undo, and still no export |
 | AI in the app | One call: `api/categorise.js` at save time. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |

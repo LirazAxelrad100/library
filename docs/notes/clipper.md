@@ -201,3 +201,27 @@ or not, so there is nothing to encode and nothing to explain.
 
 What the whole thing does: puts her address on the end of the library's and
 opens it. That is all a share target is.
+
+
+### It works, and what the walk-through cost (2026-12-17)
+
+**She built it and shared a page into the library from her phone the same
+evening.** The share route is the first thing in this project proven on real
+hardware before it was written up as working.
+
+Three things went wrong in the explaining, and none in the code:
+
+- **"What is shortcuts app?"** She had never opened it, and it was not
+  installed. Nothing in the instructions said what it was or where it came
+  from. An instruction that names an app assumes the app.
+- **"Same menu → Details"** does not exist on her iPhone. That dropdown holds
+  Rename, Choose Icon, Duplicate, Move, Add to Home Screen, Share — and Details
+  is the **ⓘ** in the toolbar at the bottom of the editor. Naming a menu item
+  from memory, across iOS versions, is guessing.
+- **"In Safari"**, four times over. **She uses Chrome.** It made no difference
+  — Chrome on iOS uses the same system share sheet, and her own screenshot of
+  that sheet said *◀ Chrome* at the top — but it read as though the whole thing
+  had been built for a browser she does not use.
+
+The last one is the one to remember: **her screenshots had already shown
+Chrome** at the top of the share sheet and in her Mac's menu bar all day.
