@@ -2035,12 +2035,27 @@ async function takeClip() {
  * has to look at.
  */
 function sharedLink() {
-  const here = new URL(location.href);
-  const shared = (here.searchParams.get('clip') || '').trim();
-  if (!shared) return '';
-  here.searchParams.delete('clip');
-  history.replaceState(null, '', here.pathname + here.search + here.hash);
-  return /^https?:/i.test(shared) ? shared : '';
+  /* Everything after `clip=` is the address, encoded or not.
+   *
+   * `searchParams` would be the tidy way to read this and it costs her a step
+   * she should not have to take: a shared address carries its own `?` and `&`,
+   * which split the query and cut the address in half unless the Shortcut
+   * percent-encodes it first. Encoding is the one instruction she could not
+   * follow — *"search url where? what is action list?"* — and it is machinery,
+   * not a decision. So the parameter is read by hand, as the whole of the
+   * rest of the address, and the Shortcut is one action with nothing to
+   * encode. An address that *is* encoded still works: it is decoded when its
+   * own scheme is.
+   */
+  const tail = location.search + location.hash;
+  const at = tail.indexOf('clip=');
+  if (at < 0) return '';
+  let shared = tail.slice(at + 'clip='.length).trim();
+  if (/^https?%3A/i.test(shared)) {
+    try { shared = decodeURIComponent(shared); } catch { /* leave it as it came */ }
+  }
+  history.replaceState(null, '', location.pathname);
+  return /^https?:\/\//i.test(shared) ? shared : '';
 }
 
 /* A page, read and brought in whole. The one thing a browser cannot do for

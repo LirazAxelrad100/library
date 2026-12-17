@@ -177,18 +177,27 @@ knows which sites actually fail her.
 rule and the write screen; the extension calls it with the page's HTML, the
 share sheet with nothing but the address.
 
-### The Shortcut, step by step
+### The Shortcut: one action
 
-1. **Shortcuts** app → **+** → name it `Save to Library`.
-2. Open its **ⓘ** (details) → turn on **Show in Share Sheet**, and set
-   *Accepted types* to **URLs** only.
-3. Three actions, in this order:
-   - **URL Encode** — with *Shortcut Input* as its input.
-   - **Text** — `https://library-beta-beryl.vercel.app/?clip=` immediately
-     followed by the **URL Encoded Text** variable, no space.
-   - **Open URLs** — on that Text.
-4. Done. In Safari (or anywhere): **Share → Save to Library**. If it is not in
-   the row, scroll to **Edit Actions** and pin it to the top.
+**The first version of these steps had four actions and a URL-encoding step,
+and she could not follow them**: *"i did not get the instructions for iphone,
+search url where? what is action list?"* The encoding was machinery, not a
+decision, and it was there only because the library read `clip` as a proper
+query parameter. It now reads everything after `clip=` as the address, encoded
+or not, so there is nothing to encode and nothing to explain.
 
-The URL encoding is not optional: a shared address with its own `?` and `&` —
-which is most of what a news site hands out — is cut in half without it.
+1. Open the **Shortcuts** app and tap **+** (top right).
+2. In **Search for apps and actions**, type `open url`, then tap **Open URLs**.
+3. Tap the blue **URL** field in that row and type, with no spaces:
+   `https://library-beta-beryl.vercel.app/?clip=`
+4. With the cursor still at the end, tap **Shortcut Input** in the grey bar
+   above the keyboard. (If that bar offers nothing, tap the ⌵ at its right and
+   choose **Shortcut Input** from the list.)
+5. Tap the shortcut's name at the top → **Rename** → `Save to Library`.
+6. Same menu → **Details** → turn on **Show in Share Sheet**. Under *Share
+   Sheet Types* leave only **URLs** ticked.
+7. **Done**. In Safari: **Share → Save to Library**. If it is not in the list,
+   scroll to the bottom, tap **Edit Actions**, and add it.
+
+What the whole thing does: puts her address on the end of the library's and
+opens it. That is all a share target is.
