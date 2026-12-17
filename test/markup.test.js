@@ -46,6 +46,17 @@ test('nothing is left pointing at the form the write screen replaced', () => {
   }
 });
 
+test('the write screen starts silent, untagged, and with a way back', () => {
+  // Her notes on the first version, 2026-12-17: a `saved today` line sitting
+  // above an empty page, a `Done` button that read like Save, and a tag field
+  // holding `note` before a word had been written.
+  assert.ok(idsInPage.has('writeBack'), 'the write screen has no way back');
+  assert.ok(idsInPage.has('tagBox'), 'the tags have nothing to hide behind');
+  assert.ok(html.includes('<div id="tagBox" hidden>'), 'the tags must start hidden');
+  assert.ok(!app.includes('NEW_NOTE_TAGS'), 'writing starts with no default tag');
+  assert.ok(!/>\s*Done\s*</.test(html), 'nothing here ends with Done');
+});
+
 test('the write screen is there, and has no Save button', () => {
   for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'whyAsk']) {
     assert.ok(idsInPage.has(id), `the write screen is missing ${id}`);

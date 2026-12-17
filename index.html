@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -80,13 +80,12 @@
        arrangement and the one she has lived in for three months. -->
   <section id="writePanel" class="write" hidden>
 
-    <!-- When it was saved, and nothing else. Grey, and not editable: this is
-         machinery, not something she decides. -->
+    <!-- The way back, and nothing else. There is nothing here to save: the
+         text is already kept, so a button that ends the screen says Back and
+         not Done. Her question was the right one: "what is done? is this like
+         save? why?" -->
     <div class="writeHead">
-      <span class="writeWhen" id="writeWhen"></span>
-      <span class="spacer"></span>
-      <span class="state" id="writeState" role="status"></span>
-      <button class="quiet" id="writeDone" type="button">Done</button>
+      <button class="quiet" id="writeBack" type="button">&larr; Back</button>
     </div>
 
     <!-- Captured content only. Hidden outright for her own writing: she asked
@@ -102,14 +101,23 @@
          is read and written rather than operated. -->
     <textarea id="wText" class="wText" spellcheck="true"></textarea>
 
+    <!-- Everything this screen says about saving, and it says nothing until
+         something has been saved. The diary's caption, in the diary's place:
+         under the words, grey, with the time on it. -->
+    <p class="writeWhen" id="writeWhen" role="status"></p>
+
     <div class="writeFoot">
-      <!-- The field held "note," and the row below held grey pills, and nothing
-           said that one was the tags and the other was a way to add them. The
-           label says what the field is; the + says what a pill does. -->
-      <span class="writeLabel">Tags</span>
-      <input id="tags" type="text" placeholder="none yet — type one, or tap below"
-             autocomplete="off" dir="auto" aria-label="Tags">
-      <span id="tagHints" class="tagHints"></span>
+      <!-- There is nothing to tag until something is written, so none of this
+           is on the screen before then. The label says what the field is; the
+           + on each pill says what tapping one does. -->
+      <div id="tagBox" hidden>
+        <span class="writeLabel">Tags</span>
+        <input id="tags" type="text" placeholder="none yet — type one, or tap below"
+               autocomplete="off" dir="auto" aria-label="Tags">
+        <span id="tagHints" class="tagHints"></span>
+      </div>
+      <!-- Stays whatever else is hidden: a PDF or an image is the one thing
+           that cannot be typed, so it has to be offered before she types. -->
       <label class="wAttach">
         <input id="file" type="file" hidden>
         <span>Attach a PDF or an image</span>
@@ -204,6 +212,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

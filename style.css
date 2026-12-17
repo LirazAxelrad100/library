@@ -249,12 +249,15 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   display: flex; align-items: center; gap: 10px;
   margin-bottom: 14px; min-height: 28px;
 }
-/* When it was saved. Not a field, not editable, and deliberately the quietest
-   thing on the screen. */
+/* What the screen says about saving — under the words, not above them, and
+   silent until there is something to report. The quietest thing here, and the
+   only thing here that is not hers. */
 .writeWhen {
-  font: 500 12px/1 'Assistant', sans-serif; letter-spacing: .04em;
+  display: block; margin: 16px 0 0; min-height: 1.1em;
+  font: 500 12px/1.4 'Assistant', sans-serif; letter-spacing: .04em;
   color: var(--ink-faint); text-transform: lowercase;
 }
+.writeWhen.bad { color: var(--danger); text-transform: none; }
 
 /* A title she did not ask for would be a chore; a title that came with a page
    is information. So it looks like a heading, not like an input. */

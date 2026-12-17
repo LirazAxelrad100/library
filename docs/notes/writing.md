@@ -180,3 +180,52 @@ than a second, the threshold is wrong, not the idea.
   the iOS keyboard. Its rules are in the diary's `CLAUDE.md` and were followed
   here, not rediscovered.
 - **A file.** No PDF or image has ever been through this app, before or after.
+
+## What she wanted changed, looking at it (2026-12-17)
+
+She annotated a screenshot of the empty screen. Five marks, and four of them
+were the same fault wearing different clothes: **this is a room she has to be
+let out of.** A screen that hides the time line needs a way back, a way back
+needs a button, and a button at the end of a form reads as Save — which is
+what she asked: *"what is done? is this like save? why?"*
+
+**The answer, and it is not built yet.** The diary has no such problem because
+its composer is not a screen: it is the bottom of the stream, so nothing has to
+take her anywhere when she stops. Moving this box into the time line would take
+all five marks away at once. **She decided against doing it now**, and the
+reason is worth keeping: *"i think the decision relays on how i will end up
+using it. more for reading or writing/capturing. and i dont know. also because
+the capturing options are not in place yet."* So the shape of this screen waits
+on evidence that does not exist until the clipper does. **Do not build it on a
+guess** — and that includes a half-move.
+
+What was done instead, all of it small, none of it structural:
+
+| her note | what it is now |
+|---|---|
+| *"not the right place or time, nothing was inside the text field"* | the caption is under the text, not above it, and says nothing until something has been saved: `saved 01:19 pm`, or `saved 4 Aug · edited 01:19 pm` on an item she is editing |
+| *"what is done? is this like save? why?"* | `← Back`, in the reader's words and the reader's place. Nothing here saves, so nothing here may be named for saving |
+| *"because i am in writing mode, this appearence here is strange"* | the magnifier and the pencil are hidden while the screen is open. The pencil would open what is already open; the magnifier would take her out of it |
+| *"appears by default?"* (`note`) | **no default tag at all.** Her decision: *"have no default tags for writing."* Everything typed here is a note, so the tag never said anything she could not see — and she had deleted it by hand twice |
+| *"change order or find a different place"* | the whole tag block is absent until there is something to tag. It appears on the first character, or when a page arrives with tags of its own |
+
+**The attach line stays visible when everything else is hidden.** A PDF or an
+image is the one thing that cannot be typed, so it has to be offered before she
+has typed anything — hiding it with the tags would have closed the only door
+into the screen that does not start with words.
+
+**Her idea of moving the tags up beside the icons was not taken.** The tags
+belong to the piece being written; the top bar belongs to the app. Up there
+they would read as a filter, which is the magnifier's job.
+
+**Two things found while in there**, both invisible until the old status line
+was removed: `Nothing saved yet.` was showing underneath the write screen
+(`#empty` is a sibling of the list and was not being hidden with it), and the
+extractor's own messages — `Reading the page…` and its errors — had been using
+that status line. They now use the caption, and a save will not overwrite
+`Reading the page…` while a fetch is still in the air (`w.reading`).
+
+**Checked**: 64 tests, one of them new and failing if a default tag or a `Done`
+button ever comes back. In a browser, typing by hand: no title field grew, the
+caption appeared after the first save, the tags followed it, and the empty
+screen is now the cursor and the attach line and nothing else.

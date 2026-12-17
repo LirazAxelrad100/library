@@ -280,8 +280,15 @@ read the five points at the top of this file before proposing anything.
    (`docs/notes/writing.md`). One screen for new saves *and* for editing a
    clipped page, no kind tabs, a grey non-editable date, title and author only
    when something came with them, the why asked once for captured content,
-   `#note` as the only default tag, `#diary` dropped, both dates on an item, and
-   **no Save button**. What is left of it is her own use of it.
+   `#diary` dropped, both dates on an item, and **no Save button**. Reworked
+   on **2026-12-17** against her own annotations of it — no default tag at all,
+   `← Back` instead of `Done`, the saved caption under the text and silent
+   until it has something to report, the top icons away while she writes, and
+   no tag block until there is something to tag (`docs/notes/writing.md`).
+   **The box is still a screen of its own, and she parked the move into the
+   time line deliberately**: it depends on whether this turns out to be more
+   for reading or for writing, and the capturing half does not exist yet.
+   What is left of it is her own use of it.
    **Still to check against the real rows:** whether the 121 imported clippings
    carry their import moment in `updated_at`. "edited" is shown only when the
    gap is a day or more, which is right if the import wrote the two columns

@@ -1566,12 +1566,11 @@ const SAVE_MS = 900;                    // how long typing settles before a save
 const WRITE_IDLE_MS = 5 * 60 * 1000;    // a writing session this quiet has ended
 const BLOCK_CHARS = 40;                 // a jump this big did not come from a keyboard
 
-/* What a new, empty piece of her own writing starts tagged as — her choice,
- * "#note only, the rest offered". It is also the exact string the screen checks
- * against before dropping it: `note` describes a thought she typed, and an
- * article someone else wrote is not one. Once she has touched the field this no
- * longer matches, and nothing of hers is ever removed. */
-const NEW_NOTE_TAGS = 'note, ';
+/* Nothing she writes starts with a tag. `note` was the one default, chosen on
+ * the reasoning that a thought is a note — but everything she types here is a
+ * note, so the tag said nothing she could not see, and she deleted it by hand
+ * twice. Her decision, 2026-12-17: "have no default tags for writing."
+ */
 const TAGS_PLACEHOLDER = 'none yet — type one, or tap below';
 
 let writeSaveTimer = null;
@@ -1584,6 +1583,34 @@ const firstLine = (text) => String(text || '').trim().split('\n')[0].slice(0, 80
 function autoGrow(el) {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
+}
+
+/* The top bar belongs to the library, not to this screen. While she is writing,
+ * the pencil would open what is already open and the magnifier would take her
+ * out of it — her words, looking at the two of them: "because i am in writing
+ * mode, this appearence here is strange". Back is the way out, and nothing is
+ * lost by taking it, because nothing here is unsaved.
+ */
+function hideTopActions() { $('findBtn').hidden = true; $('addBtn').hidden = true; }
+function showTopActions() { $('findBtn').hidden = false; $('addBtn').hidden = false; }
+
+/** Tags exist once there is something to tag, and not a moment earlier. */
+function revealTags() { $('tagBox').hidden = false; }
+
+/* The only thing this screen says about saving.
+ *
+ * It said `saved today` from the moment it opened, above an empty page, before
+ * a word existed — her note: "not the right place or time, nothing was inside
+ * the text field". Now nothing is said until something is saved, and then it
+ * is said under the words, with the time on it, which is the diary's caption
+ * and the one she has read every day for three months.
+ */
+function savedCaption() {
+  const w = state.write;
+  if (!w || w.reading) return;     // the extractor is mid-sentence; let it finish
+  const at = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const kept = w.isNew ? '' : `saved ${when(w.createdAt)}`;
+  $('writeWhen').textContent = kept ? `${kept} \u00b7 edited ${at}` : `saved ${at}`;
 }
 
 /* What the screen shows depends only on whether this thing came from somewhere
@@ -1621,18 +1648,20 @@ function openWrite() {
   $('wTitle').value = '';
   $('wAuthor').value = '';
   $('wText').value = '';
-  $('tags').value = NEW_NOTE_TAGS;  // the floor, and the only one she chose
+  $('tags').value = '';            // she tags what she writes, or nothing does
   tagsFault('');
   $('file').value = '';
   say($('fileState'), '');
-  say($('writeState'), '');
+  $('writeWhen').textContent = '';   // nothing is saved yet, so nothing is said
+  $('tagBox').hidden = true;         // nor is there anything to tag yet
   lastTextLength = 0;
 
   showWriteFields();
   renderTagHints();
-  $('writeWhen').textContent = `saved ${when(state.write.createdAt)}`;
   $('writePanel').hidden = false;
+  hideTopActions();
   $('list').hidden = true;
+  $('empty').hidden = true;     // "Nothing saved yet." is not about this screen
   $('foot').hidden = true;
   autoGrow($('wText'));
   $('wText').focus();               // the cursor is in the text, as she asked
@@ -1663,14 +1692,16 @@ async function openWriteFor(item) {
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
   $('tags').value += $('tags').value ? ', ' : '';
   say($('fileState'), '');
-  say($('writeState'), '');
   lastTextLength = $('wText').value.length;
 
   showWriteFields();
   renderTagHints();
   $('writeWhen').textContent = whenLabel(item);
+  $('tagBox').hidden = !$('tags').value.trim();
   $('writePanel').hidden = false;
+  hideTopActions();
   $('list').hidden = true;
+  $('empty').hidden = true;     // "Nothing saved yet." is not about this screen
   $('foot').hidden = true;
   autoGrow($('wText'));
   $('wText').focus();
@@ -1687,7 +1718,6 @@ function arrivedFromOutside(text) {
   const w = state.write;
   w.captured = true;
   showWriteFields();
-  dropTheNoteDefault();
 
   const url = text.trim();
   if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
@@ -1705,6 +1735,7 @@ function onWriteInput() {
   lastTextLength = text.length;
 
   autoGrow($('wText'));
+  if (text.trim()) revealTags();
   if (!w.captured && wasEmpty && jump >= BLOCK_CHARS) arrivedFromOutside(text);
 
   clearTimeout(writeSaveTimer);
@@ -1763,7 +1794,7 @@ function saveWrite() {
   }
 
   changeItem(w.id, fields);
-  say($('writeState'), 'Saved.');
+  savedCaption();
 }
 
 /* The end of a writing session: she pressed Done, pressed Escape, or stopped
@@ -1780,9 +1811,10 @@ async function endWrite() {
 
   state.write = null;
   $('writePanel').hidden = true;
+  showTopActions();
   $('list').hidden = false;
   $('foot').hidden = false;
-  say($('writeState'), '');
+  $('writeWhen').textContent = '';
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
@@ -1819,7 +1851,8 @@ function keepWhy() {
  */
 async function readPageInto(url) {
   const w = state.write;
-  say($('writeState'), 'Reading the page…');
+  w.reading = true;
+  say($('writeWhen'), 'Reading the page…');
   try {
     const { data: session } = await db.auth.getSession();
     const res = await fetch('/api/extract', {
@@ -1846,23 +1879,13 @@ async function readPageInto(url) {
     setDir($('wTitle'), $('wTitle').value);
 
     offerTags(out.title || '', out.body || '', { url, author: out.author || '' });
-    say($('writeState'), out.note || '', Boolean(out.note));
+    w.reading = false;
     saveWrite();
+    if (out.note) say($('writeWhen'), out.note, true);
     if (!w.asked) askWhy();
   } catch (err) {
-    say($('writeState'), err.message, true);
-  }
-}
-
-/* `note` was put there for a thought she was about to type. The moment the
- * thing turns out to be someone else's page or a file, it is wrong — and it was
- * never her word, so it goes rather than waiting to be deleted by hand. If she
- * has already typed in the field, this does not match and nothing is touched.
- */
-function dropTheNoteDefault() {
-  if ($('tags').value === NEW_NOTE_TAGS) {
-    $('tags').value = '';
-    renderTagHints();
+    w.reading = false;
+    say($('writeWhen'), err.message, true);
   }
 }
 
@@ -1884,7 +1907,6 @@ async function takeFile(file) {
 
   w.kind = kindOfFile(file);
   w.captured = true;
-  dropTheNoteDefault();
   w.file = file.size > MAX_UPLOAD_BYTES ? null : file;
   w.tooBig = file.size > MAX_UPLOAD_BYTES;
   w.fileName = file.name;
@@ -2115,6 +2137,7 @@ function offerTags(title, body, opts = {}) {
   if (found.length) {
     $('tags').value = `${found.join(', ')}, `;
     renderTagHints();
+    revealTags();
   }
   recognise(title, body, opts);        // deliberately not awaited
 }
@@ -2184,6 +2207,7 @@ async function recognise(title, body, opts = {}) {
     if (!add.length) return;
     field.value = `${[...have.filter(Boolean), ...add].join(', ')}, `;
     renderTagHints();
+    revealTags();
   } catch {
     // The request itself fell over — offline, most likely. Worth saying, since
     // it is a fault rather than the model declining.
@@ -2271,8 +2295,8 @@ function wire() {
   // Edit opens the write screen on this item. There is no editor in the reader.
   $('editBtn').addEventListener('click', () => openWriteFor(state.open));
 
-  // --- the write screen. Nothing here is a Save button.
-  $('writeDone').addEventListener('click', endWrite);
+  // --- the write screen. Nothing here is a Save button, Back least of all.
+  $('writeBack').addEventListener('click', endWrite);
   $('wText').addEventListener('input', onWriteInput);
   $('wTitle').addEventListener('input', () => {
     clearTimeout(writeSaveTimer);
