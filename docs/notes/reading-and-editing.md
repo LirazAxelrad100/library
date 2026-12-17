@@ -236,3 +236,30 @@ permanent delete is better one tap away from a thumb.
 **What it means for anything she archived before today:** archiving set
 `status`, nothing now reads `status`, so those items are simply back in the
 stream. Nothing was lost, and there is nothing to restore.
+
+
+### Slide an entry aside, as a phone does (2026-12-17)
+
+Her idea, straight after the bin came back: *"can\'t we do on phone the slide
+to side that expose the bucket, like in ios?"* Right pattern, and right for
+this particular button — the bin was hidden on a phone precisely because
+something sitting under a thumb gets pressed by accident, and a pull to the
+side cannot be an accident.
+
+**How it behaves.** A touch that moves sideways drags the entry with it, up to
+62px. Past halfway it stays open and the bin is uncovered; short of that it
+falls back. **The gesture never deletes** — it only uncovers the button, and
+deleting is a second, aimed tap that asks the same question as everywhere
+else. Tapping the entry while it is open puts it back rather than opening the
+item, and so does a touch anywhere else or a scroll.
+
+**What it must not break is the list.** `touch-action: pan-y` leaves the
+browser in charge up and down, and the first 8 pixels decide what the gesture
+is: anything more vertical than sideways is let go of at once, because a thumb
+is never straight. A mouse is excluded by `pointerType`, so the desktop keeps
+hover, which is already two moves on a screen with room for them.
+
+**Checked at 375px with synthetic touch events** — the drag follows the finger,
+opens past halfway, a mostly-vertical drag stays a scroll, a mouse does
+nothing, and a touch elsewhere closes it. **Not checked on a real iPhone**,
+which is still true of this whole app.

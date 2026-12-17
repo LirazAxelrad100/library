@@ -483,6 +483,9 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .list.stream > .tlMonth:first-child { margin-top: 8px; }
 
 .tl { position: relative; }
+/* A sideways drag on the entry is the delete; the browser keeps every other
+   direction, so the list still scrolls under a thumb that is not straight. */
+.tl { touch-action: pan-y; }
 
 /* An entry, not a row: the date in the left margin, the title in serif, and
    under it the reason it was saved — which is the thing worth reading, so it
@@ -543,8 +546,22 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
    deleting is inside the item, one tap further — and a delete that cannot be
    undone is better one tap away from a thumb. */
 @media (max-width: 560px) {
-  .tlActs { display: none; }
   .tlHead { padding-inline-end: 10px; grid-template-columns: 46px 1fr; gap: 12px; }
+
+  /* Slide to show it, as a phone does. The bin does not sit on the entry
+     waiting to be brushed: the entry has to be pulled aside first, which is
+     two deliberate moves for something that cannot be undone. */
+  .tlActs {
+    display: flex; top: 0; bottom: 0; align-items: center;
+    inset-inline-end: 0; padding-inline: 14px;
+    opacity: 0; pointer-events: none;
+  }
+  .tlHead { transition: transform .18s ease; }
+  .tl.is-open .tlHead { transform: translateX(-62px); }
+  .tl.is-open .tlActs { opacity: 1; pointer-events: auto; }
+  /* While her finger is down the entry follows it exactly, with no easing
+     between where it is and where she has put it. */
+  .tl.is-dragging .tlHead { transition: none; }
 }
 
 .tlBody { padding: 0 10px 16px 84px; display: grid; gap: 10px; justify-items: start; }

@@ -132,3 +132,22 @@ test('an entry can be deleted from the stream, and asks the same question', () =
   assert.ok(app.includes('deleteItem(state.open)'), 'the reader cannot delete');
   assert.ok(app.includes('TRASH_ICON'), 'the entry has no bin to press');
 });
+
+// Slide an entry aside on a phone to uncover the bin (her idea, 2026-12-17).
+test('a touch can pull an entry aside, and only a touch', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+
+  const swipe = app.slice(app.indexOf('function swipeToReveal'));
+  const body = swipe.slice(0, swipe.indexOf('\nfunction renderTimeline'));
+  assert.ok(body.includes("e.pointerType !== 'touch'"), 'a mouse must not swipe');
+  assert.ok(body.includes('Math.abs(byY) > Math.abs(byX)'),
+    'a drag more vertical than sideways is a scroll and must be let go of');
+  assert.ok(!/deleteItem|changeItem/.test(body), 'the gesture itself must never delete');
+
+  assert.ok(/\.tl \{[^}]*touch-action: pan-y/.test(css),
+    'the browser has to keep vertical scrolling on an entry');
+  const phone = css.slice(css.indexOf('@media (max-width: 560px)'));
+  assert.ok(!/\.tlActs \{[^}]*display: none/.test(phone.slice(0, 700)),
+    'the bin is revealed on a phone now, not hidden');
+});

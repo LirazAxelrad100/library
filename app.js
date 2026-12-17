@@ -891,6 +891,75 @@ function deleteItem(item) {
  * table; nothing reads it now.
  */
 
+/* Slide an entry aside to uncover the bin, the way a phone's list does.
+ *
+ * Her idea, and the right one for a delete with no undo: on a phone the bin
+ * was simply hidden, because a button sitting under a thumb is pressed by
+ * accident. A pull to the side cannot be an accident, and it still takes a
+ * second, aimed tap to delete.
+ *
+ * Only a touch does this. A mouse keeps hover, which is already two moves and
+ * costs nothing on a screen with room for it.
+ *
+ * The browser keeps vertical scrolling: `touch-action: pan-y` on the entry
+ * leaves it in charge up and down, and the first few pixels decide which
+ * gesture this is — anything more vertical than sideways is a scroll and this
+ * lets go of it at once. A thumb is never straight.
+ */
+const SWIPE_OPEN = 62;      // what the entry uncovers, matching the CSS
+const SWIPE_DECIDE = 8;     // pixels before the gesture is one thing or another
+let swipedRow = null;
+
+function closeSwipe() {
+  if (!swipedRow) return;
+  swipedRow.classList.remove('is-open');
+  swipedRow.querySelector('.tlHead').style.transform = '';
+  swipedRow = null;
+}
+
+function swipeToReveal(row) {
+  const head = row.querySelector('.tlHead');
+  let startX = 0, startY = 0, shift = 0, down = false, sideways = false;
+
+  row.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    if (swipedRow && swipedRow !== row) closeSwipe();
+    startX = e.clientX; startY = e.clientY;
+    shift = row.classList.contains('is-open') ? -SWIPE_OPEN : 0;
+    down = true; sideways = false;
+  });
+
+  row.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const byX = e.clientX - startX;
+    const byY = e.clientY - startY;
+    if (!sideways) {
+      if (Math.abs(byY) > Math.abs(byX)) { down = false; return; }   // a scroll
+      if (Math.abs(byX) < SWIPE_DECIDE) return;
+      sideways = true;
+      row.classList.add('is-dragging');
+    }
+    const from = row.classList.contains('is-open') ? -SWIPE_OPEN : 0;
+    shift = Math.max(-SWIPE_OPEN, Math.min(0, from + byX));
+    head.style.transform = `translateX(${shift}px)`;
+  });
+
+  const letGo = () => {
+    if (!down) return;
+    down = false;
+    row.classList.remove('is-dragging');
+    if (!sideways) return;
+    head.style.transform = '';
+    // Past halfway it opens, short of it it falls back. Nothing is deleted by
+    // the gesture itself.
+    if (shift < -SWIPE_OPEN / 2) { row.classList.add('is-open'); swipedRow = row; }
+    else if (swipedRow === row) closeSwipe();
+    else row.classList.remove('is-open');
+  };
+  row.addEventListener('pointerup', letGo);
+  row.addEventListener('pointercancel', letGo);
+}
+
 function renderTimeline(rows, list) {
   const sorted = [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   let month = '';
@@ -932,10 +1001,16 @@ function renderTimeline(rows, list) {
       <div class="tlBody" hidden></div>`;
 
     const box = row.querySelector('.tlBody');
-    row.querySelector('.tlHead').addEventListener('click', () => expandRow(it, row, box));
+    row.querySelector('.tlHead').addEventListener('click', () => {
+      // An entry pulled aside is waiting for an answer, so the tap that lands
+      // on it puts it back rather than opening the item underneath.
+      if (row.classList.contains('is-open')) { closeSwipe(); return; }
+      expandRow(it, row, box);
+    });
+    swipeToReveal(row);
     row.querySelector('.tlActs button').addEventListener('click', (e) => {
       e.stopPropagation();
-      deleteItem(it);
+      if (deleteItem(it)) swipedRow = null; else closeSwipe();
     });
     list.appendChild(row);
   }
@@ -2409,6 +2484,13 @@ function wire() {
 
   window.addEventListener('scroll', () => { if (state.mark) hideTip(); }, { passive: true });
 
+
+  /* An entry left open is a question still on screen. Touching anything else,
+     or scrolling away, is an answer: put it back. */
+  document.addEventListener('pointerdown', (e) => {
+    if (swipedRow && !swipedRow.contains(e.target)) closeSwipe();
+  }, true);
+  window.addEventListener('scroll', closeSwipe, { passive: true });
 
   for (const chip of document.querySelectorAll('.scope')) {
     chip.addEventListener('click', () => setScope(chip.dataset.scope));
