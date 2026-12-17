@@ -57,7 +57,7 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
-## What is true right now (2026-12-16, end of day)
+## What is true right now (2026-12-17, end of day)
 
 **The live numbers. Everything historical is in `docs/notes/`.**
 
@@ -68,8 +68,10 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **63**, passing |
-| Views | One stream, a search page with two chips, and **one write screen** for new saves and for editing |
+| Tests | **81**, passing |
+| Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing |
+| Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
+| Deleting | **Real.** The row goes, tags and highlights with it. No archive, no undo, and still no export |
 | AI in the app | One call: `api/categorise.js` at save time. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
@@ -314,6 +316,9 @@ read the five points at the top of this file before proposing anything.
    at once (below) that no amount of building can.
 3. **The phone.** Checked at 375px in a browser, never on iOS. The selection
    tooltip is the thing to watch: iOS draws its own callout over a selection.
+   **Swipe-to-delete on a stream entry was built 2026-12-17** and tested only
+   with synthetic touch events at 375px — her idea, and the first thing here
+   designed for a phone. `docs/notes/reading-and-editing.md`.
 4. **The highlights page** — every highlight across everything, the one piece
    of phase 3 deliberately left out. Its shape depends on what twenty of them
    look like, so it waits for step 2.
