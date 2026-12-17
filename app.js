@@ -1720,7 +1720,7 @@ async function openWriteFor(item) {
   showWriteFields();
   renderTagHints();
   $('writeWhen').textContent = whenLabel(item);
-  $('tagBox').hidden = !$('tags').value.trim();
+  $('tagBox').hidden = !($('tags').value.trim() || item.body || item.title);
   $('writePanel').hidden = false;
   hideTopActions();
   $('list').hidden = true;
@@ -1971,6 +1971,11 @@ async function readPageInto(url, html = '') {
     showWriteFields();
     autoGrow($('wText'));
     setDir($('wTitle'), $('wTitle').value);
+    // There is something to tag now, whoever ends up doing it. The box waits
+    // for content, never for the recogniser: on a page it cannot read she
+    // still has her own hands. Her words, from a Yahoo Finance article that
+    // came back untagged: *"that would be a miss, because i can manually tag."*
+    revealTags();
 
     offerTags(out.title || '', out.body || '', { url, author: out.author || '' });
     w.reading = false;

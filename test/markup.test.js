@@ -76,3 +76,14 @@ test('the extension and the page agree on how a clip is handed over', () => {
   assert.ok(background.includes("new Event('library:clip')"), 'the extension no longer tells the page it arrived');
   assert.ok(app.includes("addEventListener('library:clip'"), 'the page no longer listens for a clip');
 });
+
+// A page the recogniser cannot tag still has to be taggable by hand.
+test('the tag box is tied to content, not to the recogniser', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const reading = app.slice(app.indexOf('async function readPageInto'));
+  const body = reading.slice(0, reading.indexOf('\n}'));
+  assert.ok(body.includes('revealTags()'),
+    'a captured page must reveal the tag field, whether or not it was tagged');
+  assert.ok(app.includes("$('tagBox').hidden = !($('tags').value.trim() || item.body || item.title)"),
+    'an item opened for editing must show the tag field even with no tags yet');
+});

@@ -229,3 +229,25 @@ that status line. They now use the caption, and a save will not overwrite
 button ever comes back. In a browser, typing by hand: no title field grew, the
 caption appeared after the first save, the tags followed it, and the empty
 screen is now the cursor and the attach line and nothing else.
+
+
+## The tag field hid from the one case that needed it (2026-12-17)
+
+The rework that morning held the tag block back until there was something to
+tag, which was right, and tied it to **typing** — `if (text.trim())
+revealTags()` on input — which was wrong by half. A clipped page puts its text
+in without a keystroke, so the only thing that ever revealed the field on a
+capture was `offerTags`, after a tag had been found.
+
+So a page the recogniser said nothing about arrived with **no tag field at
+all**. She found it on a Yahoo Finance article: *"i noticed in yahoo finance
+that the tags are not visible at all, maybe if he can't tag he also does not
+show them? that would be a miss, because i can manually tag."* Exactly that.
+
+**The field waits for content, never for the recogniser.** `readPageInto`
+reveals it once the text is in, and an item opened for editing shows it whether
+or not it has tags yet — that second one was the same bug a step further on:
+opening a saved article specifically to tag it offered nowhere to do so.
+
+It does not contradict "do not make her tag things by hand". Buttons are for
+fixing a wrong guess; this is about the guess never arriving.
