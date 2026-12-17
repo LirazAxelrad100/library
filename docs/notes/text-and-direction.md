@@ -65,3 +65,33 @@ into one paragraph, and a word looked like it had gone missing. Her answer was
   `<br>`, each line in a `<bdi>`), so a snapshot does not lose its shape either.
   Checked first that the vault's notes are not hard-wrapped, which is what
   would have made that change ragged across the 232 imported items.
+
+
+## The one field nobody gave a direction (2026-12-17)
+
+Every place that shows text had been through this twice, and `#wText` — the
+field she actually writes in — had no `dir` attribute at all. So a Hebrew note
+opened for editing was laid out left to right: the dashes of her list collected
+on the right, the question mark of her first line sat on the left, and the
+whole piece pushed against the wrong margin. *"When i edit hebrew notes the
+text jumps to the left."*
+
+**What it gets now.** `dir="auto"` in the markup, which matters only while the
+field is empty, and an explicit `setDir` from the text whenever something is
+loaded into it — an item opened for editing, or a page just clipped. The title
+field had the same gap and gets the same treatment.
+
+**Why not leave it at `auto`.** Auto is first-strong, and first-strong is the
+thing this file exists to argue with: one English word at the top of a Hebrew
+note would decide the direction of the whole of it. `baseDir` counts instead,
+and a quarter Hebrew is enough to read from the right.
+
+**While she is writing something new**, the direction follows the text on every
+keystroke, because she often opens in English and the piece turns out to be
+Hebrew. **Something opened for editing is left alone** after it opens: a field
+that turns round under her hands mid-sentence is worse than one facing the
+wrong way, and the direction it was given was already right.
+
+Checked with her own note: field and title both `rtl`, and a new piece that
+starts *"today I thought about…"* flips to `rtl` as soon as the Hebrew outweighs
+it.

@@ -163,3 +163,21 @@ test('opening an item to edit puts the caret at the first character', () => {
   assert.ok(body.indexOf('setSelectionRange(0, 0)') < body.indexOf('focus({'),
     'the caret has to be moved before the field takes focus');
 });
+
+// A Hebrew note opened for editing faced the wrong way (her report, 2026-12-17).
+test('the writing field is given a direction, not left to guess', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+
+  for (const id of ['wText', 'wTitle']) {
+    const tag = html.slice(html.indexOf(`id="${id}"`));
+    assert.ok(tag.slice(0, tag.indexOf('>')).includes('dir="auto"'),
+      `${id} must start by following her keystrokes`);
+  }
+  const open = app.slice(app.indexOf('async function openWriteFor'));
+  const body = open.slice(0, open.indexOf('\n}'));
+  assert.ok(body.includes("setDir($('wText'), item.body)"),
+    'an item opened for editing must be faced by its own text');
+  assert.ok(app.includes("if (w.isNew) setDir($('wText'), text)"),
+    'a new piece follows what is being written, which first-strong cannot');
+});

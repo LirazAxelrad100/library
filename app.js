@@ -1700,6 +1700,9 @@ function openWrite() {
   $('wTitle').value = '';
   $('wAuthor').value = '';
   $('wText').value = '';
+  // Nothing written yet, so the browser follows her first keystroke.
+  $('wText').dir = 'auto';
+  $('wTitle').dir = 'auto';
   $('tags').value = '';            // she tags what she writes, or nothing does
   tagsFault('');
   $('file').value = '';
@@ -1748,6 +1751,21 @@ async function openWriteFor(item) {
 
   showWriteFields();
   renderTagHints();
+  /* The field she edits in has to face the way the writing does.
+   *
+   * `#wText` carried no direction at all, so a Hebrew note opened for editing
+   * was laid out left to right: the dashes of her list ended up on the right,
+   * the question mark of her first line on the left, and the whole piece sat
+   * against the wrong margin. Her words: *"when i edit hebrew notes the text
+   * jumps to the left."*
+   *
+   * Set from the text rather than left to `dir="auto"`, because auto is
+   * first-strong: one English word at the top of a Hebrew note would decide
+   * for the whole of it. `baseDir` counts instead, and anything from a quarter
+   * Hebrew upwards reads from the right.
+   */
+  setDir($('wText'), item.body);
+  setDir($('wTitle'), item.title);
   $('writeWhen').textContent = whenLabel(item);
   $('tagBox').hidden = !($('tags').value.trim() || item.body || item.title);
   $('writePanel').hidden = false;
@@ -1802,6 +1820,13 @@ function onWriteInput() {
   lastTextLength = text.length;
 
   autoGrow($('wText'));
+  /* While a new piece is being written the direction follows what is actually
+   * there, which first-strong cannot do: she often opens in English and the
+   * piece turns out to be Hebrew. Something she opened for editing is left
+   * alone — its direction was settled when it opened, and a field that turns
+   * round under her hands mid-sentence is worse than one facing the wrong way.
+   */
+  if (w.isNew) setDir($('wText'), text);
   if (text.trim()) revealTags();
   if (!w.captured && wasEmpty && jump >= BLOCK_CHARS) arrivedFromOutside(text);
 
@@ -2011,6 +2036,7 @@ async function readPageInto(url, html = '') {
     $('wTitle').value = out.title || '';
     $('wAuthor').value = out.author || '';
     $('wText').value = out.body || '';
+    setDir($('wText'), out.body || '');
     lastTextLength = $('wText').value.length;
     showWriteFields();
     autoGrow($('wText'));
