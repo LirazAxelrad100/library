@@ -59,16 +59,27 @@ its writer and its date instead of none of them.
 | Images | **Links only.** Nothing is uploaded; the text is what is kept |
 | The same page twice | **Not two items.** Matched on `source_url`; it opens the one she has, and says so |
 | Tagging | **Automatic**, through the recogniser that already runs on every save. Her own Substacks and her blog tag themselves `my-writing` from the address, with no model call |
-| The why | **Kept, and moved.** See below |
+| The why | **Kept, and a dialog.** Moved to a line, tried, and moved back. See below |
 
 **The why question stays.** It was going to be dropped for clips, on the
 grounds that a dialog on every single clip is an interruption. She refused, and
 she was right: *"the thing with later is that later never comes."* The why is
 what makes this not-bookmarks, and a clip is where it matters most, because
-nothing of hers has been written yet. What changed instead is its shape — it was
-a dialog laid over the article it was asking about, and it is now a line under
-the text (`#wWhy`), filled in or not, saved like any other field. The dialog is
-gone.
+nothing of hers has been written yet.
+
+~~What changed instead is its shape: a line under the text rather than a dialog
+laid over the article it asks about.~~ **Tried on her first real clip, the same
+day, and withdrawn.** Her verdict on the line: *"it wont stop me and get me to
+do anything. let's bring back the pop up."* The dialog is back, unchanged, and
+this is now settled twice over.
+
+**The lesson, and it is not a small one: the interruption was the feature.**
+Both attempts to soften this question — removing it, then quieting it into a
+field — were made on the same instinct, that stopping her is rude. But a
+question she can walk past is a question she walks past, and then the item is a
+bookmark with no reason attached, which is the thing this product exists not to
+be. **Do not soften it a third time.** Anything that makes answering optional
+in practice, however polite, makes it never happen.
 
 ## Checked, and not
 

@@ -1627,7 +1627,6 @@ function showWriteFields() {
   $('wLink').href = safeUrl(url) || '#';
   $('wLink').hidden = !url;
 
-  $('wWhyRow').hidden = !captured;    // her own writing is already saying why
   $('wText').placeholder = captured ? '' : 'Write.';
 }
 
@@ -1640,6 +1639,7 @@ function openWrite() {
     kind: 'note',
     captured: false,
     isNew: true,
+    asked: false,                   // the why has not been put to her
     started: false,                 // nothing written, so no row exists yet
     createdAt: new Date().toISOString(),
     sourceUrl: '', sourceDate: null, file: null,
@@ -1647,7 +1647,6 @@ function openWrite() {
 
   $('wTitle').value = '';
   $('wAuthor').value = '';
-  $('wWhy').value = '';
   $('wText').value = '';
   $('tags').value = '';            // she tags what she writes, or nothing does
   tagsFault('');
@@ -1680,6 +1679,7 @@ async function openWriteFor(item) {
     captured: Boolean(item.source_url || item.author || item.kind !== 'note'),
     isNew: false,
     started: true,
+    asked: true,                    // not asked again for something already kept
     createdAt: item.created_at,
     sourceUrl: item.source_url || '',
     sourceDate: item.source_date || null,
@@ -1688,7 +1688,6 @@ async function openWriteFor(item) {
 
   $('wTitle').value = item.title || '';
   $('wAuthor').value = item.author || '';
-  $('wWhy').value = item.why || '';
   $('wText').value = item.body || '';
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
   $('tags').value += $('tags').value ? ', ' : '';
@@ -1724,6 +1723,7 @@ function arrivedFromOutside(text) {
   if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
 
   offerTags($('wTitle').value.trim(), text);
+  if (!w.asked) askWhy();
 }
 
 function onWriteInput() {
@@ -1783,14 +1783,13 @@ function saveWrite() {
     kind: w.kind,
     source_url: w.sourceUrl || null,
     source_date: w.sourceDate || null,
-    why: $('wWhy').value.trim(),
   };
 
   /* Only these belong to the first write. `created_at` is the moment she asked
    * to have stamped, and writing it again later would move it — `store.js` has
    * the note on why nothing may invent a `created_at`. */
   if (!w.started) {
-    Object.assign(fields, { created_at: w.createdAt, status: 'inbox' });
+    Object.assign(fields, { created_at: w.createdAt, status: 'inbox', why: '' });
     w.started = true;
   }
 
@@ -1819,6 +1818,32 @@ async function endWrite() {
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
+}
+
+/* Why she is keeping it — asked once, when something arrives from outside, and
+ * closeable empty.
+ *
+ * It is a question rather than a field because that is what she asked for, and
+ * it is skippable because the rule of this project is that nothing is required.
+ * Her own writing is never interrupted by it: she is already saying why.
+ */
+function askWhy() {
+  const w = state.write;
+  if (!w) return;
+  w.asked = true;
+  $('whyAskText').value = '';
+  $('whyAskTitle').textContent = 'Why are you saving this?';
+  if (typeof $('whyAsk').showModal === 'function') $('whyAsk').showModal();
+}
+
+function keepWhy() {
+  const w = state.write;
+  const why = $('whyAskText').value.trim();
+  $('whyAsk').close();
+  if (!w || !why) return;
+  saveWrite();                     // make sure the row exists before patching it
+  if (w.started) changeItem(w.id, { why });
+  $('wText').focus();
 }
 
 /* A page handed over by the clipper extension.
@@ -1895,6 +1920,7 @@ async function readPageInto(url, html = '') {
     w.reading = false;
     saveWrite();
     if (out.note) say($('writeWhen'), out.note, true);
+    if (!w.asked) askWhy();
     } catch (err) {
     w.reading = false;
     say($('writeWhen'), err.message, true);
@@ -1944,6 +1970,7 @@ async function takeFile(file) {
   offerTags($('wTitle').value.trim(), $('wText').value);
   saveWrite();
   await uploadPending();
+  if (!w.asked) askWhy();
 }
 
 /** The original itself, if it is small enough to be worth having on her phone. */
@@ -2331,10 +2358,10 @@ function wire() {
   });
   $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
 
-  $('wWhy').addEventListener('input', () => {
-    clearTimeout(writeSaveTimer);
-    writeSaveTimer = setTimeout(saveWrite, SAVE_MS);
-  });
+  $('whyAskKeep').addEventListener('click', keepWhy);
+  $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); $('wText').focus(); });
+  // Escape inside the dialog closes the dialog, never the writing behind it.
+  $('whyAsk').addEventListener('cancel', (e) => { e.preventDefault(); $('whyAsk').close(); });
 
   $('tags').addEventListener('input', renderTagHints);
 

@@ -310,14 +310,6 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 }
 .wAttach:hover { color: var(--ink); text-decoration: underline; }
 
-/* The why, under the thing it is about. A line, not a dialog: she could not
-   see the article while a dialog was asking her about it. */
-.wWhyRow { margin-top: 20px; }
-.write .wWhyRow input {
-  border: none; background: none; padding: 0; width: 100%;
-  font: 400 15px/1.5 'Source Serif 4', Georgia, serif; color: var(--ink);
-}
-.write .wWhyRow input::placeholder { color: var(--ink-faint); font-size: 14px; }
 
 /* The why, asked once when something arrives from outside. It is a dialog and
    not a field because it is a question — and it closes empty, because the one

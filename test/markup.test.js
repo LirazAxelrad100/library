@@ -58,7 +58,7 @@ test('the write screen starts silent, untagged, and with a way back', () => {
 });
 
 test('the write screen is there, and has no Save button', () => {
-  for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'wWhy']) {
+  for (const id of ['writePanel', 'wText', 'wTitle', 'wAuthor', 'whyAsk']) {
     assert.ok(idsInPage.has(id), `the write screen is missing ${id}`);
   }
   // The point of the thing: it saves while she writes.
