@@ -68,7 +68,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **81**, passing |
+| Tests | **84**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
@@ -84,7 +84,7 @@ and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places i
 lived, and the soft delete.
 
 **Never tested, still:** file upload (no PDF or image has ever been through
-it). ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
+it), and the **swipe-to-delete** built 2026-12-17. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
 so when this file still claimed otherwise. 375px in a browser is still not
 iOS, so anything built for touch is unproven until she says it worked; but
 "never on a phone" was wrong, and twice-repeated. ~~The model path of

@@ -3,6 +3,99 @@
 The running status log, and the bugs found while building. History: numbers
 here were true when written. For what is true now, see CLAUDE.md.
 
+## Status — 2026-12-17
+
+**The day the clipper met the real web.** It was built the night before and had
+never run. By the end of the day it had run on her own blog, on two Substack
+posts, on a Substack note, on Yahoo Finance and on Equator — and every change
+below came out of her using it, not out of planning.
+
+**Twenty commits. Tests 63 → 84, passing throughout.**
+
+### The write screen, from her own annotations
+
+She marked up a screenshot with five complaints and they were all fair: a
+`saved today` over an empty page, the search and pencil icons sitting there
+while she wrote, a **Done** button that answered a question nobody asked
+(*"what is done? is this like save? why?"*), and a `note` tag applied before
+she had written a word. No default tag at all now, `← Back` instead of Done,
+the saved line under the text and silent until it has something true to say,
+the top icons away while writing, and no tag block until there is something to
+tag. **She parked the bigger move** — the box into the time line, as the diary
+does it — deliberately: *"i think the decision relay on how i will end up using
+it… let's do only the writing exprience a little better, and wait with the big
+change."*
+
+### Four things a clipped page arrived carrying
+
+Her own blog first, which turned out to be the worst possible first test — it
+answers every automated request with 429, so its pictures cannot load anywhere
+but a signed-in browser, and it is **not what the library is for**: *"the goal
+is not for me to save my own writings."* Then other people's pages, where the
+real bugs were:
+
+- **Images as naked addresses** in the middle of the text — now references, and
+  a link wrapped around a picture is unwrapped, which is how Substack marks up
+  every image. *"This is making the experience unpleasant."*
+- **The title printed twice**, once as a markdown heading she read as a tag:
+  *"what is that tag and where is it coming from?"*
+- **A note named after its writer.** A Substack note has no title, so the page
+  lends it the profile line and the item saved as "John Cutler (@cutlefish)" —
+  who, never what. *"I am not sure what is saved."* Now the first nine words.
+- **Substack listed as an author** beside the writer. A site is not a person.
+
+### A cookie notice marked up as `<article>`
+
+She clipped 5,000 words of Arundhati Roy and got **32 words about cookies**.
+Equator marks its cookie banner as `<article>` and its essay as `<section>`,
+and the selector list had always trusted the first match it found. **The rule
+it broke was already written in the extractor note** — a name is only ever a
+hint about a container — applied to the junk filter and never to the selectors.
+A named container now has to hold a third of the page's prose to win.
+
+### Re-read and Archive gone, Delete made real
+
+- **Re-read** fetched the page again *from the server*, which the clipper
+  exists because the server cannot do. On most of what she saves now it could
+  only fail or return less. It was also the one control that could overwrite
+  her own writing.
+- **Archive** and Delete were one feature under two names: both hid an item,
+  both kept the row. Her decision settled it: *"no need for an archive feature,
+  if i delete something let it go, remove it for the db, gone forever."*
+- **Delete now deletes**, tags and highlights by cascade, and the dialog is
+  finally true — it used to claim "cannot be undone" about a flag one update
+  could clear. `docs/purge-deleted.sql` takes out the three rows hidden under
+  the old rule; she has chosen to leave them.
+
+### The phone
+
+- **Edit and Delete took the top-right corner** while reading, as the write
+  screen had done that morning: *"we dont need this options here and can use it
+  for the delete and edit?"*
+- **A bin on every entry in the stream** — it had been an archive box she read
+  as a bin, and *"if she reads it as delete, it is delete"*.
+- **Swipe an entry aside to uncover it**, her idea and the right one: the bin
+  had been hidden on a phone because anything under a thumb gets pressed by
+  accident. The gesture never deletes; it uncovers.
+- **Share to the library from the share sheet** — an iOS Shortcut of one
+  action, built and working from **Chrome** on her iPhone the same evening.
+  iOS gives a web app no other way in.
+
+### Two that were only about her own text
+
+- **Editing started at the end.** `focus()` leaves the caret after the last
+  character, so the pencil threw her at the last line of a long article.
+- **The one field nobody gave a direction.** `#wText` — the field she writes in
+  — had no `dir` at all, so Hebrew notes opened left-aligned. Every place that
+  *shows* text had been through this twice.
+
+### What the day cost in explaining rather than building
+
+The Shortcut instructions assumed an app she had never opened and did not have,
+named a menu item that does not exist on her iPhone, and said *Safari* four
+times to someone who uses **Chrome** — which her screenshots had been showing
+all day. The code was right the first time; the words were not.
+
 ## Status — 2026-12-16 (evening)
 
 **The AI's 111 pages are deleted, for good.** Her decision: *"the importing part

@@ -18,6 +18,13 @@ saved page becomes mine the moment I change it.
 - **Save a web page.** Paste an address; the page is fetched, stripped of menus,
   carts, breadcrumbs and related-post lists, and stored as Markdown. Links rot —
   a snapshot does not.
+- **Clip the page I am on.** A Chrome extension sends the page *as my browser
+  sees it* — past the logins, paywall-free pages and script-built sites a
+  server cannot reach — straight into the write screen, already extracted. If I
+  do not touch it, it saves itself.
+- **Share to it from my phone.** An iOS Shortcut of one action puts the library
+  in the share sheet of every app. It sends the address, and the server reads
+  the page.
 - **Save a file.** PDF, image, text or Markdown. Small files are uploaded; large
   ones stay on disk and only the record is kept.
 - **Save a thought.** Something with no source but worth writing down.
@@ -118,6 +125,13 @@ organisation is derived — search now, connections later.
 **Anything that rewrites what I wrote.** A bulk re-read of every saved page once
 replaced a poem I had written a third of myself, and there was no history to get
 it back from. Nothing in here may assume the stored text is still the web page's.
+Re-reading a single page survived that for a while and has gone too: clipping
+the page again does the same job from inside the browser, and it keeps my copy
+if I have written in it or highlighted it.
+
+**An archive.** It hid a thing and kept the row, which is what delete already
+did. There is one way to get rid of something and it is real: the row goes,
+with its tags and highlights, and nothing brings it back.
 
 **Downloads.** It was surveyed and left alone: of 113 files, about a third are
 passport scans, an ID card, contracts and invoices. A library of things worth
@@ -125,12 +139,16 @@ keeping is not where those belong.
 
 ## Not yet
 
-The write view — saving and editing should feel like writing, not like filling a
-form around someone else's text. Then saving from the browser, and connections
-drawn from my own highlights rather than from a link graph. `docs/spec.md` has
-the whole plan and the reasoning behind it.
+**An export.** Everything in here lives in one hosted database I cannot read
+without SQL, and delete is permanent now. This is the next thing worth
+building.
 
-The phone has never been tested, and nor has file upload.
+**Connections**, drawn from my own highlights and reasons rather than from a
+link graph. `docs/spec.md` has the whole plan and the reasoning behind it.
+
+File upload has never been tried — no PDF or image has been through it. The
+phone works and is used; what is still unproven there is the swipe-to-delete
+built on 2026-12-17.
 
 ## Setting it up
 
