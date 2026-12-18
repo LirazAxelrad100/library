@@ -57,7 +57,7 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
-## What is true right now (2026-12-17, end of day)
+## What is true right now (2026-12-18)
 
 **The live numbers. Everything historical is in `docs/notes/`.**
 
@@ -69,7 +69,7 @@ password. There is no separate login for the library.
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
 | Tests | **84**, passing |
-| Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing |
+| Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real.** The row goes, tags and highlights with it. No archive, no undo, and still no export |
@@ -208,6 +208,12 @@ now built into `schema.sql`:
   of text that nothing is reading. `CARD_COLUMNS` in `app.js` exists for this.
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
+- **Hiding an empty field removes the only way to fill it.** The `why` box was
+  hidden on an item that had none, to keep a form off every page — correct —
+  but nothing else could set a reason, so 121 items could never have one and
+  the code had quietly made her decision for her. Her question: *"if i have no
+  technical way to add them how can i go back and fill them?"* A quiet prompt
+  is not a form. `docs/notes/reading-and-editing.md`.
 - **A field that shows what something has must be able to take it away.**
   `saveTags` only added, so a tag she deleted came straight back on the next
   load, and clearing the field did nothing. It syncs now.
