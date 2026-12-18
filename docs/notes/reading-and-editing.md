@@ -165,11 +165,19 @@ asking to be filled in on every page she opens to read. **This reverses
 yesterday's note** that an empty why should still be a field — that was
 reasoned from the save flow, this is from reading, and reading wins.
 
+> **Overtaken 2026-12-18 — see "The reason edits itself" below.** The part
+> about the form was right and still stands. The part about showing *nothing*
+> went too far: it took away the only way in, and she found that two days
+> later. An item without a reason now shows one grey line, which is not a form.
+
 - Clearing a reason and tabbing out does **not** make the box vanish under her
   (`showWhy(value, keep)`); it vanishes next time the item is opened.
 - There is deliberately no "+ Add a reason". **+ Add a thought** under the text
   is the way back in, and she has said she is not going back to fill in the old
-  ones.
+  ones. **Wrong on both counts, 2026-12-18**: *+ Add a thought* writes a row in
+  `notes`, which is a different thing from the reason and always was, so it was
+  never a way back into the `why`; and not going back to fill the old ones is
+  her choice to make each time she opens one, which needs the door to exist.
 
 
 ## The reading view loses three things and gains two icons (2026-12-17)
@@ -263,3 +271,52 @@ hover, which is already two moves on a screen with room for them.
 opens past halfway, a mostly-vertical drag stays a scroll, a mouse does
 nothing, and a touch elsewhere closes it. **Not checked on a real iPhone**,
 which is still true of this whole app.
+
+
+## The reason edits itself, and an empty one says so (2026-12-18)
+
+Two things she found in one question, a day after the reading view was last
+touched: *"today we have a seperate edit for the 'why i saved this', seperate
+from the edit to the full page. why and do we need and if not can we remove
+it?"* — and then, reading the answer, *"if i have no technical way to add them
+how can i go back and fill them?"*
+
+**They were never two edits of the same thing.** The pencil at the top of the
+reader opens the write screen, which holds the title, the author, the body and
+the tags — and no `why` at all. The small **Edit** inside the why box edited
+one line. Two controls a few inches apart, doing different jobs, both called
+some version of edit: the confusion was the design's, not hers.
+
+**The button is gone. The line is the control.** Clicking the reason turns it
+into the field it always became; `editWhy` is what the button called, now bound
+to the prose instead. Enter or Space do the same from the keyboard, because a
+line that can be typed into has to answer both. Nothing else changed — it still
+saves as it is typed, 600ms after the last keystroke, and leaving the field puts
+the prose back.
+
+Her reasoning for keeping the capability where it is, in her words: *"yes, the
+feature is important, i only mean the separate button."* The alternative — move
+the `why` into the write screen so there is one edit for everything — was
+rejected here: changing one sentence would mean opening the full-text editor on
+a 5,000-word article, and the reason would stop being fixable at the moment she
+notices it is wrong, which is while reading it.
+
+**An item with no reason now shows the prompt, not a blank.** `WHY_PROMPT` —
+*"Why did you save this?"* — one grey italic line where the reason would be, in
+the same place, becoming the same field when clicked. This is the narrow part
+of 2026-12-16's decision reversed, and only the narrow part: what she objected
+to was a three-row textarea standing open on every page, and that is not what
+came back. **Before this there was no way at all to give an item a reason after
+the dialog at save time** — no box on the reading page, no field on the write
+screen — which made "she is not going back to fill in the old ones" a decision
+the code had already taken for her. All 121 imported items are reachable now.
+
+**The accent rule follows the text.** `border-left` became
+`border-inline-start`, so a Hebrew reason has its mark on the right, where the
+words start. It had been drawing on the far side of the text since the box was
+built; it took putting Hebrew in one to see it.
+
+**Checked in a browser at 127.0.0.1, not against the database.** The empty
+prompt, the click, the typing, the return to prose, the keyboard, and the
+Hebrew side were all driven and watched; the save itself needs her signed-in
+session, as everything on this page does.

@@ -1181,31 +1181,55 @@ function canEdit(item) {
  * It used to live in a textarea for good, so a reason she had already written
  * looked exactly like an empty form: three lines tall, scrolling if it was
  * long, and easy to read as "nothing here yet". It is the one field this whole
- * library is built around, so now it reads as prose and becomes a field only
- * when she clicks Edit.
+ * library is built around, so it reads as prose, and **the prose itself is the
+ * control** — clicking the line turns it into a field (`editWhy`).
  *
- * **An item with no reason shows nothing at all.** Her words, 2026-12-16:
- * *"this should appear only the first time an item is saved, not every time (we
- * have a way to add thoughts)."* The reason is asked for once, while saving,
- * when it is strongest. An empty box standing over every one of the 121
- * imported items — none of which has a reason, and she has said she is not
- * going back to add them — is a form asking to be filled in on every page she
- * opens to read. **+ Add a thought**, under the text, is where a later thought
- * goes.
+ * ~~**An item with no reason shows nothing at all.**~~ **Half of this was
+ * wrong, and she found it 2026-12-18.** Her words, 2026-12-16, were: *"this
+ * should appear only the first time an item is saved, not every time (we have a
+ * way to add thoughts)."* What that argued against was **a form** — an empty
+ * three-row textarea standing over every one of the 121 imported items, asking
+ * to be filled in on every page she opens to read. What was built instead was
+ * nothing at all, which also removed the only way in: with no box, no field and
+ * no why on the write screen, a reason could never be added to an item that
+ * arrived without one. Her question: *"if i have no technical way to add them
+ * how can i go back and fill them?"*
+ *
+ * So an item with no reason now shows **one grey line in the place the reason
+ * would be** — `WHY_PROMPT`, which becomes the field when she clicks it. It is
+ * the same control as a written reason, not a second one, and it is a line
+ * rather than a form.
+ *
+ * ~~The Edit button beside it.~~ **Gone 2026-12-18.** One button for one line,
+ * a few inches under a pencil at the top of the page that edits everything
+ * else. Her words: *"i only mean the separate button."* Nothing it did is lost
+ * — the line it sat under does it.
  *
  * This reverses the note from 2026-12-15 that an empty why should still be a
- * field. That was reasoned from the save flow; this is from reading.
+ * field. That was reasoned from the save flow; this is from reading. The
+ * reversal still stands: a field is not what came back, a line is.
  */
-function showWhy(why, keep = false) {
-  // `keep` is for the field she is standing in: clearing a reason and tabbing
-  // away must not make the box she is using vanish under her.
+const WHY_PROMPT = 'Why did you save this?';
+
+function showWhy(why, open = false) {
   const written = Boolean(String(why || '').trim());
-  $('rdWhyRead').textContent = why || '';
-  setDir($('rdWhyRead'), why);
-  $('rdWhyRead').hidden = !written;
-  $('whyEdit').hidden = !written;
-  $('rdWhy').hidden = written || !keep;
-  $('whyBox').hidden = !written && !keep;
+  const read = $('rdWhyRead');
+  // An empty reason reads as an invitation, not as a blank: one grey line in
+  // the place the reason would be.
+  read.textContent = written ? why : WHY_PROMPT;
+  read.classList.toggle('none', !written);
+  setDir(read, read.textContent);
+  // `open` is the field she is standing in: clearing a reason and tabbing away
+  // must not swap the field out from under her mid-sentence.
+  read.hidden = open;
+  $('rdWhy').hidden = !open;
+}
+
+/* Into the field, from the line. */
+function editWhy() {
+  $('rdWhyRead').hidden = true;
+  $('rdWhy').hidden = false;
+  $('rdWhy').focus();
 }
 
 /* The connections on an item — the 1,051 [[links]] she drew in the vault,
@@ -2622,18 +2646,21 @@ function wire() {
     takeFile(file);
   });
 
-  $('whyEdit').addEventListener('click', () => {
-    $('rdWhyRead').hidden = true;
-    $('whyEdit').hidden = true;
-    $('rdWhy').hidden = false;
-    $('rdWhy').focus();
+  $('rdWhyRead').addEventListener('click', editWhy);
+  // A line that can be typed into has to answer the keyboard as well as the
+  // mouse, or it is only there for one of them.
+  $('rdWhyRead').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    editWhy();
   });
 
   // Back to prose when she leaves the field. The saved value may still be in
   // flight (the save below waits 600ms), so what she can see is what is in the
   // field — never a stale copy of it. If the save then fails, the line under it
-  // says so and the words are still on screen.
-  $('rdWhy').addEventListener('blur', (e) => showWhy(e.target.value, true));
+  // says so and the words are still on screen. A reason she has just cleared
+  // comes back as the prompt, which is where she would start again.
+  $('rdWhy').addEventListener('blur', (e) => showWhy(e.target.value));
 
   // The why is saved as it is typed — it is the field that matters, and losing
   // it to a closed tab would be the worst small failure this app could have.
@@ -2642,8 +2669,9 @@ function wire() {
     const why = e.target.value;
     changeItem(state.open.id, { why });
     state.open.why = why;
-    $('rdWhyRead').textContent = why;
-    setDir($('rdWhyRead'), why);
+    $('rdWhyRead').textContent = why || WHY_PROMPT;
+    $('rdWhyRead').classList.toggle('none', !why.trim());
+    setDir($('rdWhyRead'), $('rdWhyRead').textContent);
     say($('whyState'), 'Saved.');
   }, 600));
 

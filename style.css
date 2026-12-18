@@ -401,10 +401,23 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5;
   white-space: pre-wrap;
   background: var(--card);
-  border-left: 3px solid var(--accent);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  /* Logical, not left: a Hebrew reason reads from the right, and the rule that
+     marks it has to start where the words do. */
+  border-inline-start: 3px solid var(--accent);
+  border-start-end-radius: var(--radius); border-end-end-radius: var(--radius);
 }
-.whyBox .whyRead + button { margin-top: 6px; }
+/* The line is the control, so it has to look touchable without looking like a
+   form: the rule beside it darkens under the pointer, and nothing moves. */
+.whyBox .whyRead { cursor: text; }
+.whyBox .whyRead:hover, .whyBox .whyRead:focus-visible { border-inline-start-color: var(--ink-soft); }
+.whyBox .whyRead.none:hover, .whyBox .whyRead.none:focus-visible {
+  background: var(--card); color: var(--ink-soft);
+}
+/* No reason yet: the same place, saying what belongs in it. */
+.whyBox .whyRead.none {
+  background: none; border-inline-start-color: var(--line);
+  color: var(--ink-faint); font-style: italic;
+}
 /* Under the text now, with a rule above it: the item ends, then the thoughts
    about it begin. */
 .notes { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
