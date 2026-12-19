@@ -213,3 +213,28 @@ be set up.** Four different causes return the same empty list with no reason,
 by design, so the first run had no way to say which it was. If this is picked
 up again, the first change should be a reason on the response — and a way to
 see it that does not involve developer tools, because she will not open them.
+
+
+## A match must never close the question (2026-12-19)
+
+`offerTags` began with `if ($('tags').value.trim()) return;` — if the field has
+anything, do nothing. That reads as politeness and is a bug, because the two
+halves of this system are not interchangeable:
+
+- **The matcher** finds tags whose words are in the text. It is free, instant
+  and can only ever find what is written down.
+- **The model** says what a thing *is*. `research`, `literature` and
+  `my-writing` are never words in the piece — that is the entire reason it
+  exists.
+
+So a matcher hit silenced the only half that could answer the question. Found by
+her on the first PDF she summarised: the file was called *Levin Doctor Biology,
+Buddhism, and AI Care…*, `buddhism` and `ai` came out of that at upload, and the
+summary — when it finally arrived — was never shown to the model at all. Her
+report: *"the tagging system did not recognize it's a research (but did ai and
+buddahism)."*
+
+**Now:** the matcher still only fills an empty field, and the model is asked
+every time. `recognise` only ever adds and leaves anything she has typed alone,
+so asking more often cannot cost her a tag — only a fraction of a cent, on
+Haiku.

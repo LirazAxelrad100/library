@@ -81,7 +81,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!(await signedIn(req))) return res.status(401).json({ error: 'Sign in first.' });
 
-  const { title = '', text = '', url = '', author = '' } = req.body || {};
+  const { title = '', text = '', url = '', author = '', summary = false } = req.body || {};
 
   // Decided without a model where it can be. Free, instant, and always right.
   const structural = hersByAddress(url) ? ['my-writing'] : [];
@@ -130,8 +130,22 @@ module.exports = async function handler(req, res) {
         system: GUIDE,
         messages: [{
           role: 'user',
+          /* A summary has to be labelled as one, or the rule above works
+           * against it.
+           *
+           * "Judge what the text IS, not what it mentions" is right for a page
+           * and wrong for a summary: a summary of a paper is, read literally,
+           * writing *about* a paper, so the model declines `research` and is
+           * obeying its instructions while doing it. Found by her on the first
+           * PDF she summarised, 2026-12-19. The categories belong to the
+           * document; the summary is only how this gets to read it.
+           */
           content: `${author ? `Author as given by the page: ${author}\n` : ''}`
-            + `${url ? `Address: ${url}\n` : ''}\n${body}`,
+            + `${url ? `Address: ${url}\n` : ''}`
+            + `${summary ? 'What follows is a SUMMARY of a document she saved, not the document'
+              + ' itself. Label the document it describes: if it summarises a research paper,'
+              + ' the categories are the paper\'s.\n' : ''}`
+            + `\n${body}`,
         }],
       }),
     });

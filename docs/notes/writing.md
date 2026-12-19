@@ -394,3 +394,53 @@ the browser: the six visibility conditions, the full round trip with a Hebrew
 summary landing right-to-left, the error line, and the overwrite guard with her
 sentence surviving. **Never run against the real model** — that is hers, on the
 live site, and it is the first thing worth doing.
+
+
+## Three things the first real summary found (2026-12-19)
+
+It worked — *"worked. but"* — and the three things after the *but* were all
+real, and all of them were about what happens **after** the summary arrives.
+Nothing was wrong with getting one. Everything was wrong with where it left
+her.
+
+**1. She was stuck in the write screen.** *"the highlight and add notes is not
+working (still in the editing mode)."* Both live on the reading page, and
+`endWrite` has always gone to the stream — right for a thought just written,
+wrong for everything else. To mark the summary she had just made, she had to
+leave to the stream and find the item again. **`← Back` now returns to the
+reading page** when the thing was opened with the pencil (which is on the
+reading page, so Back is where she came from) or holds a file (a thing to read,
+never a thing she just wrote). A note she has this moment typed still goes back
+to the stream.
+
+**2. The summary silenced the tagger.** *"the tagging system did not recognize
+it's a research (but did ai and buddahism)."* Those two were the giveaway: both
+are in the file name and **neither is one of her five**. `offerTags` returned at
+its first line if the field had anything in it, so the matcher pulling
+`buddhism` and `ai` out of *Levin Doctor Biology, Buddhism, and AI Care…* at
+upload time closed the question before the summary existed. The model was never
+asked. **A match may fill the field and must never close the question** — the
+matcher can only find words that are present, and `research`, `literature` and
+`my-writing` are never present. That is the whole reason the model is there.
+
+  And a second cause underneath it, which would have bitten even with the first
+  fixed: the guide says *"judge what the text IS, not what it mentions"*, and a
+  summary of a paper is, read literally, writing **about** a paper. The model
+  would have declined `research` while obeying its instructions. A summary is
+  now labelled as one in the request, with the categories belonging to the
+  document it describes.
+
+**3. The summary hid the paper.** Not reported, found while answering her third
+question, and the worst of the three. `openReader` showed a stored file only as
+an `else` — when nothing had been written. That was true of every file until
+this feature existed; now a PDF can have a body, and the summary quietly took
+the original's place. She was left holding a description of a document **with no
+way to open the document**. A summary whose whole job is to help her decide
+whether to read the thing, and it had removed the thing. *Open the original*
+now sits under the text on any item that holds a file, and an image with notes
+on it shows the image again.
+
+**The shape of all three:** the feature was built and tested as *getting a
+summary*, and every bug was in *having* one. The write screen, the tagger and
+the reading page had each been written when a PDF could not have text, and none
+of them had been looked at again.

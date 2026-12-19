@@ -68,7 +68,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **98**, passing |
+| Tests | **102**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
@@ -275,6 +275,16 @@ now built into `schema.sql`:
 - **Do not turn one of her conditionals into a plan.** *"If I like it I might
   write my diary here"* became an architecture and then an argument against
   something she wanted. A maybe stays a maybe until she decides it.
+- **A tag the matcher found must never stop the model being asked.**
+  `offerTags` returned early if the field had anything in it, so one word in a
+  file name closed the question — and `research`, `literature` and `my-writing`
+  are never words in the piece, which is the only reason the model exists.
+  `docs/notes/tags.md`.
+- **Anything that can now hold text did not always.** A PDF got a body for the
+  first time on 2026-12-19 and three things broke at once that had been correct
+  for days: the tagger, the way back from the write screen, and the reading
+  page, which showed a stored file only when there was no text and so hid the
+  paper behind its own summary. `docs/notes/writing.md`.
 - **AI here waits to be asked.** The rule is cheap at save time, expensive at
   ask time — and the one expensive call, `api/summarise.js`, lives on the save
   screen only because it does nothing until she clicks it. Anything that reads

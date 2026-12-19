@@ -1111,17 +1111,38 @@ async function openItem(id) {
   say($('whyState'), '');
   say($('readState'), '');
 
+  /* The original is shown whenever there is one — text or no text.
+   *
+   * This was an `else`: a stored file appeared only when nothing had been
+   * written. That was true of every file until 2026-12-19, when a PDF could
+   * suddenly have a body — the summary — and the summary quietly took the
+   * paper's place. She was left holding a description of a document with no way
+   * to open the document, which is the exact opposite of what a summary is for.
+   * Her own words on reading the first one: *"not sure if the best approach
+   * would be to add ai chat there or send myself to actaully read the
+   * article."* It could not send her anywhere; the link was gone.
+   *
+   * So a summary now **ends in the paper**, and an image with notes on it still
+   * shows the image.
+   */
+  let original = '';
+  if (item.storage_path) {
+    const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
+    const url = data?.signedUrl;
+    original = url
+      ? (item.kind === 'image'
+        ? `<img src="${esc(url)}" alt="${esc(item.title)}">`
+        : `<p class="original"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">`
+          + 'Open the original</a></p>')
+      : '<p class="meta">The original could not be opened.</p>';
+  }
+
   if (item.body) {
     $('rdBody').innerHTML = renderBody(item);
     setDir($('rdBody'), item.body);
-  } else if (item.storage_path) {
-    const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
-    const url = data?.signedUrl;
-    $('rdBody').innerHTML = url
-      ? (item.kind === 'image'
-        ? `<img src="${esc(url)}" alt="${esc(item.title)}">`
-        : `<p><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open the original</a></p>`)
-      : '<p class="meta">The original could not be opened.</p>';
+    if (original) $('rdBody').insertAdjacentHTML('beforeend', original);
+  } else if (original) {
+    $('rdBody').innerHTML = original;
   } else {
     $('rdBody').innerHTML = '<p class="meta">No text was stored for this one. '
       + 'Reading PDFs and images comes in a later phase.</p>';
@@ -1792,7 +1813,7 @@ async function askForSummary() {
   saveWrite();
   // A PDF could never be tagged, because nothing could read it. Now something
   // has, so the recogniser has words to work with for the first time.
-  offerTags($('wTitle').value.trim(), out.text);
+  offerTags($('wTitle').value.trim(), out.text, { summary: true });
 }
 
 /** Start something of her own. */
@@ -1854,6 +1875,7 @@ async function openWriteFor(item) {
     sourceDate: item.source_date || null,
     file: null,
     storagePath: item.storage_path || '',
+    fromReader: true,               // the pencil is on the reading page
   };
 
   $('wTitle').value = item.title || '';
@@ -2020,15 +2042,35 @@ async function endWrite() {
   saveWrite();
   if (w.started) await saveTags(w.id, $('tags').value);
 
+  /* Back to the reading page, when there is a reading page to go back to.
+   *
+   * It always went to the stream, which is right for a thought just written and
+   * wrong for everything else. Her report, 2026-12-19, after summarising her
+   * first PDF: *"the highlight and add notes is not working (still in the
+   * editing mode)."* Both of those live on the reading page, and the write
+   * screen had no way to it — she had to go out to the stream and find the item
+   * again. Reading a summary and wanting to mark it is the obvious next thing
+   * to do with one, and it was two screens away.
+   *
+   * Only these two, deliberately: **something she opened with the pencil**,
+   * which is on the reading page, so Back is where she came from; and
+   * **anything holding a file**, which is a thing to read and never a thing she
+   * just wrote. A note she has this moment typed still goes back to the stream.
+   */
+  const read = w.started && (w.fromReader || Boolean(w.storagePath));
+
   state.write = null;
   $('writePanel').hidden = true;
-  showTopActions();
-  $('list').hidden = false;
-  $('foot').hidden = false;
   $('writeWhen').textContent = '';
+  if (!read) {
+    showTopActions();
+    $('list').hidden = false;
+    $('foot').hidden = false;
+  }
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
+  if (read) await openItem(w.id);
 }
 
 /* Why she is keeping it — asked once, when something arrives from outside, and
@@ -2498,12 +2540,30 @@ function suggestTags(title, body, opts = {}) {
  * a save that waits on a network round trip is a save she stops making.
  */
 function offerTags(title, body, opts = {}) {
-  if ($('tags').value.trim()) return;
-  const found = suggestTags(title, body, opts);
-  if (found.length) {
-    $('tags').value = `${found.join(', ')}, `;
-    renderTagHints();
-    revealTags();
+  /* The matcher stops when the field has something; **the model does not.**
+   *
+   * This whole function used to return at the first line, so one word found in
+   * a file name silenced the only thing that can read what a piece *is*. Found
+   * by her, 2026-12-19, on the first PDF she summarised: the file was called
+   * *Levin Doctor Biology, Buddhism, and AI Care…*, the matcher pulled
+   * `buddhism` and `ai` out of that title at upload, and from then on the field
+   * was not empty — so when the summary arrived, the categoriser was never
+   * asked. Her report: *"the tagging system did not recognize it's a research
+   * (but did ai and buddahism)."* Those two were the giveaway: both are in the
+   * title and neither is one of her five.
+   *
+   * The matcher can only ever find words that are present. `research`,
+   * `literature` and `my-writing` are never present — they are what the model
+   * is for. So a match may fill the field and must never close the question.
+   * `recognise` only adds, and leaves anything she has typed alone.
+   */
+  if (!$('tags').value.trim()) {
+    const found = suggestTags(title, body, opts);
+    if (found.length) {
+      $('tags').value = `${found.join(', ')}, `;
+      renderTagHints();
+      revealTags();
+    }
   }
   recognise(title, body, opts);        // deliberately not awaited
 }
@@ -2552,6 +2612,11 @@ async function recognise(title, body, opts = {}) {
         text: String(body || '').slice(0, 8000),
         url: opts.url || '',
         author: opts.author || '',
+        // A summary is a text *about* a document, and the guide tells the model
+        // to judge what a text IS rather than what it mentions — so without
+        // this it reads a summary of a paper as writing about a paper, and
+        // declines `research`, correctly by its own instruction.
+        summary: Boolean(opts.summary),
       }),
     });
     if (!res.ok) {

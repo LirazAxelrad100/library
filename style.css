@@ -400,6 +400,13 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .readerHead { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 26px; }
 .readerHead h1 { font-size: 28px; letter-spacing: -.01em; }
 
+/* The way to the thing itself, under what was written about it. A summary that
+   cannot send her to the paper is a dead end. */
+.body .original {
+  margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line);
+  font: 500 14px/1.4 'Assistant', sans-serif;
+}
+
 .whyBox { margin-top: 20px; }
 .whyBox h2, .notes h2 {
   font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
