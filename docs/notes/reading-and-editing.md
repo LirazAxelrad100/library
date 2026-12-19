@@ -320,3 +320,39 @@ built; it took putting Hebrew in one to see it.
 prompt, the click, the typing, the return to prose, the keyboard, and the
 Hebrew side were all driven and watched; the save itself needs her signed-in
 session, as everything on this page does.
+
+## The reading page had no tags at all (2026-12-19)
+
+Her words: *"it's also wired because in reading mode i dont see the tags so
+something is off or not synced properly there, but i will also leave this one
+until it bothers me again."*
+
+**The instinct was right and the diagnosis was not**, and the difference
+decided what to do about it. Nothing was out of step with the database: there
+was **no markup for a tag in the reader at all**. Nothing had ever drawn one.
+A glitch might heal on its own and is worth leaving until it annoys you twice;
+an absence will not, and waiting only costs the time you spend wondering.
+
+Where tags were, before today:
+
+| | |
+|---|---|
+| A card in the stream, expanded | chips, clickable, filtering |
+| The write screen | the editable field |
+| **The reading page** | **nowhere** |
+
+Which is the wrong way round: those are the two places you look when you are
+*finding* something or *changing* it, and the missing one is where you look
+when you are deciding what a thing actually is. It also meant the categoriser's
+whole job was invisible on the page where its answer matters — it tags a PDF,
+and the screen she opens next does not mention it.
+
+**They sit under the title with the rest of the grey machinery**, above her own
+reason, because what a thing has been called is the same kind of fact as what
+kind of thing it is and when it was saved — and her reason, which is hers, stays
+the last thing before the text. Nothing is drawn when there are none. Tapping
+one filters the stream by it, exactly as on a card; `setTag` already closed the
+reader, so that needed no new code.
+
+**Checked** with a tagged item, an untagged one (nothing drawn, no empty row),
+and a tap: the filter is set, the reader closes and the stream comes back.

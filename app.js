@@ -1106,6 +1106,7 @@ async function openItem(id) {
   $('rdMeta').innerHTML = esc(bits.join(' · '))
     + (link ? ` · <a href="${link}" target="_blank" rel="noopener noreferrer">${esc(host(link))}</a>` : '');
 
+  renderReaderTags(item);
   $('rdWhy').value = item.why || '';
   showWhy(item.why);
   say($('whyState'), '');
@@ -1195,6 +1196,44 @@ async function openItem(id) {
  * Edit. */
 function canEdit(item) {
   return Boolean(item) && (Boolean(item.body) || !item.storage_path);
+}
+
+/* The tags an item has, on the page where she is deciding what it is.
+ *
+ * **The reading page had never shown them.** Not out of step with the database
+ * — absent: there was no markup for a tag in the reader at all, and nothing had
+ * ever drawn one. They were on a card in the stream and in the write screen's
+ * field, which are the two places you look when you are *finding* something or
+ * *changing* it, and nowhere in the one place you look when you are reading it.
+ * So the categoriser's whole job was invisible on the page where its answer
+ * matters.
+ *
+ * Found by her, 2026-12-19: *"in reading mode i dont see the tags so something
+ * is off or not synced properly there."* The instinct was right and the
+ * diagnosis was not, which is worth writing down — she was ready to leave it as
+ * a glitch that might heal, and a gap does not heal.
+ *
+ * They go with the grey machinery under the title, not under her reason: what a
+ * thing has been called is the same kind of fact as what kind of thing it is
+ * and when it was saved. Tapping one filters the stream by it, exactly as on a
+ * card — `setTag` already closes the reader, so there is nothing to add for
+ * that.
+ */
+function renderReaderTags(item) {
+  const box = $('rdTags');
+  const tags = (state.itemTags?.[item.id] || []).filter(Boolean);
+  box.hidden = !tags.length;
+  box.innerHTML = tags
+    .map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`)
+    .join('');
+  for (const chip of box.querySelectorAll('.chip')) {
+    chip.addEventListener('click', () => setTag(chip.dataset.tag));
+    chip.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      setTag(chip.dataset.tag);
+    });
+  }
 }
 
 /* The why, shown rather than parked in a form field.

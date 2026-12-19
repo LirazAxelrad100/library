@@ -407,6 +407,9 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   font: 500 14px/1.4 'Assistant', sans-serif;
 }
 
+/* Under the title with the rest of the facts, and gone when there are none. */
+.rdTags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+
 .whyBox { margin-top: 20px; }
 .whyBox h2, .notes h2 {
   font-size: 12px; text-transform: uppercase; letter-spacing: .07em;

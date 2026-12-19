@@ -280,6 +280,11 @@ now built into `schema.sql`:
   file name closed the question — and `research`, `literature` and `my-writing`
   are never words in the piece, which is the only reason the model exists.
   `docs/notes/tags.md`.
+- **"Not synced" is sometimes "never built".** The reading page appeared to be
+  out of step with the tags; it had no tag markup at all. Check whether the
+  thing exists before looking for what is wrong with it — and say so, because
+  she was about to leave it as a glitch that might heal.
+  `docs/notes/reading-and-editing.md`.
 - **Anything that can now hold text did not always.** A PDF got a body for the
   first time on 2026-12-19 and three things broke at once that had been correct
   for days: the tagger, the way back from the write screen, and the reading
