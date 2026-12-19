@@ -16,6 +16,15 @@ figure that out."*
 > connect. **Nothing in between.** No digesting on a schedule, no pages written
 > in advance.
 
+> **One exception, 2026-12-19, and it is hers.** *"when a file is upload, i
+> want the option to as for ai summery of the file content."* **Summarise this
+> PDF** sits on the write screen, which is save time, and summarising is the
+> expensive kind. It was built because the rule's reason survives it: **nothing
+> runs by itself.** The offer is a line of grey text that does nothing until she
+> clicks it, which is a pull with the button in a new place, not a push. The
+> test for anything else that wants to live here is the same one: does it wait
+> to be asked? `docs/notes/writing.md`.
+
 The vault was a **push** pipeline: saving triggered work, the work produced a
 WIKI page, and the page then sat there needing to be read. Output arrived on a
 schedule set by *saving*, not by *needing* — 111 pages answering questions

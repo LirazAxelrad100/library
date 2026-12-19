@@ -68,12 +68,12 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **85**, passing |
+| Tests | **98**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real.** The row goes, tags and highlights with it. No archive, no undo, and still no export |
-| AI in the app | One call: `api/categorise.js` at save time. Nothing else |
+| AI in the app | **Two calls.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the add panel and its three kind tabs, the
@@ -141,7 +141,9 @@ tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
   and pasting two paragraphs of her own Substack into a fresh write screen
   brought a tag back. What is still unknown is whether it is *right* often
   enough, and that needs real saves, not a verdict tonight.
-- **An image or a PDF still cannot be tagged**, and this is not a bug: `takeFile`
+- ~~**An image or a PDF still cannot be tagged**~~ — **a PDF can, from
+  2026-12-19**, if she summarises it: the summary goes to the recogniser like
+  any other text. **An image still cannot**, and that is not a bug: `takeFile`
   reads a file's text only when the kind is `note`, so a screenshot reaches
   `api/categorise.js` with an empty body and comes back `nothing to read in it`.
   It looks exactly like a broken key. It is not.
@@ -273,6 +275,15 @@ now built into `schema.sql`:
 - **Do not turn one of her conditionals into a plan.** *"If I like it I might
   write my diary here"* became an architecture and then an argument against
   something she wanted. A maybe stays a maybe until she decides it.
+- **AI here waits to be asked.** The rule is cheap at save time, expensive at
+  ask time — and the one expensive call, `api/summarise.js`, lives on the save
+  screen only because it does nothing until she clicks it. Anything that reads
+  a whole document, or costs real money, must be a thing she starts. Never an
+  upload, never a save, never a page opening. `docs/notes/decisions.md`.
+- **Nothing writes into `#wText` over her words.** The summary checks the field
+  is empty three times — drawing the offer, taking the click, and again when the
+  answer arrives — and is dropped rather than merged if she started writing
+  meanwhile. `docs/notes/writing.md`.
 - **Do not make her tag things by hand.** Offered five buttons to tap, her
   answer was *"no reason for me to do it manually."* Buttons are for fixing a
   wrong guess, never for doing the work.

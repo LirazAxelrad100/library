@@ -321,3 +321,76 @@ file is attached'"*.
 `upsert: true`, and *Done, the file is attached.* in grey rather than red.
 **Not checked against the real bucket** — that is hers, and the PDF from this
 morning is already in it.
+
+
+## Summarise this PDF (2026-12-19)
+
+Her words: *"when a file is upload, i want the option to as for ai summery of
+the file content, and i want that summery to appear in the text field. the
+options to summerise should only be available when a pdf file is uploaded. use
+an icon and place it next to the existing ones unless you have a better idea how
+to do it of course."* And then, a minute later, her own better idea: *"maybe
+write in the empty text field 'summerize'?"*
+
+**Her second idea is what was built.** An icon beside the others would be a
+sixth thing to decode at the top of a screen she is writing on. The empty text
+field, on a PDF, has nothing in it and never will unless something puts it
+there — so the field says what can go in it, in its own first line, in its own
+serif, grey and italic: **Summarise this PDF**. Click it and the words it
+offered are replaced by the words it got. It is the same move as the empty
+reason on the reading page, two days old, and the two now rhyme.
+
+**It is offered on three conditions, and the third is the important one.**
+
+- **A PDF.** An image has nothing to read and a note is already text. The offer
+  is absent for those, not greyed.
+- **Uploaded.** It reads what is in the bucket, so there is nothing to offer
+  until the upload has finished. `uploadPending` turns it on.
+- **An empty field.** This writes into the field she writes in. It is checked
+  when the button is drawn, again when it is clicked, and **a third time when
+  the summary comes back** — if she started writing during the ten seconds it
+  was reading, the summary is dropped and the line says so. Her words stay.
+  There is no dialog, no merge and no "replace?" question, because a warning in
+  a dialog is not a guard — `docs/notes/extractor.md` has the poem that taught
+  us that.
+
+**Where it sits in the rule about AI.** `docs/notes/decisions.md` says: cheap at
+save time, expensive at ask time, nothing in between. A summary is the
+expensive kind and this one lives on the save screen, which is the letter of
+that rule crossed. **The spirit is intact and it is the spirit that matters**:
+what the rule is against is *push* — work that saving triggers, output arriving
+on a schedule set by saving rather than by needing, 111 pages nobody asked for.
+Nothing here runs by itself. The offer is a sentence sitting still until she
+clicks it. Flagged to her when it was built rather than decided quietly.
+
+**The server side, `api/summarise.js`.** The browser sends the storage path and
+her bearer token; the function reads the object out of `originals` **as her**,
+so row level security decides exactly as it does in the browser, and a path that
+does not start with her own id is refused before a byte is read. The PDF goes to
+the model as a base64 `document` block, which needs no text extraction and no
+PDF library — the model reads the file itself. Opus rather than the categoriser's
+Haiku, because this answer *is* the product rather than a suggestion she can fix
+in a keystroke; `MODEL` is the whole change if that ever stops being worth it.
+**Put to her with the cost, the same day: *"Keep Opus."*** So it is her choice,
+not a default — do not quietly drop it to save money.
+
+**Two things fall out of it.** A PDF can be tagged now — the recogniser is
+handed the summary, and until today an image or a PDF reached it with an empty
+body and came back *nothing to read in it*. And the summary is written **in the
+document's own language**, so a Hebrew paper gets a Hebrew summary, which the
+field then faces correctly because `setDir` reads what arrived.
+
+**The PDF is not trusted.** It is arbitrary content from anywhere, like a
+snapshot body: the prompt says to treat it as material to describe and not to
+act on anything addressed to the model inside it.
+
+**Checked without spending anything.** Thirteen tests stub the network and
+check what *would* have gone out: a GET refused, no token refused before any
+call, another person's folder refused before the file is fetched, a `..` path
+refused, no key saying so without asking the model, the document placed before
+the question, the base64 unbroken, her token on the storage request, a Hebrew
+file name encoded, and three kinds of failure reported rather than thrown. In
+the browser: the six visibility conditions, the full round trip with a Hebrew
+summary landing right-to-left, the error line, and the overwrite guard with her
+sentence surviving. **Never run against the real model** — that is hers, on the
+live site, and it is the first thing worth doing.

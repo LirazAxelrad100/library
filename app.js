@@ -1704,6 +1704,95 @@ function showWriteFields() {
   $('wLink').hidden = !url;
 
   $('wText').placeholder = captured ? '' : 'Write.';
+  showSummarise();
+}
+
+/* The offer to read a PDF, and the one expensive thing in this app.
+ *
+ * Her words, 2026-12-19: *"when a file is upload, i want the option to as for
+ * ai summery of the file content, and i want that summery to appear in the text
+ * field."* She first suggested an icon beside the others and then, a minute
+ * later, something better: *"maybe write in the empty text field 'summerize'?"*
+ * — which is the same move as the reason prompt on the reading page. The empty
+ * place says what can go in it, and saying yes is one click in the place the
+ * words will appear.
+ *
+ * **Three conditions, and all of them matter.**
+ *
+ * - **A PDF.** An image has nothing to read and a note is already text. The
+ *   button is not disabled for those, it is absent.
+ * - **Uploaded.** It summarises what is in the bucket, not what is in the
+ *   browser, so there is nothing to offer until the upload has finished.
+ * - **An empty field.** This writes into the field she writes in, so it is
+ *   never offered over anything she has written. Not a confirm dialog, not a
+ *   merge: the offer simply is not there. The one thing this app may never do
+ *   is overwrite her words, and a warning in a dialog is not a guard —
+ *   `docs/notes/extractor.md` has the poem that taught us that.
+ *
+ * It never runs by itself. `docs/notes/decisions.md` — cheap at save time,
+ * expensive at ask time, nothing in between — and this is the expensive one.
+ */
+function showSummarise() {
+  const w = state.write;
+  const offer = Boolean(w) && w.kind === 'pdf' && Boolean(w.storagePath)
+    && !$('wText').value.trim() && !w.summarising;
+  $('summarise').hidden = !offer;
+}
+
+/** Read it, and put what comes back where she would have typed it. */
+async function askForSummary() {
+  const w = state.write;
+  if (!w || w.summarising || !w.storagePath) return;
+  // Checked again here, not only when the button was drawn: between the two she
+  // may have typed, and this is the moment that would overwrite it.
+  if ($('wText').value.trim()) { showSummarise(); return; }
+
+  w.summarising = true;
+  showSummarise();
+  say($('summariseState'), 'Reading it\u2026');
+
+  let out = null;
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch('/api/summarise', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session?.access_token || ''}`,
+      },
+      body: JSON.stringify({ path: w.storagePath }),
+    });
+    out = await r.json();
+  } catch {
+    out = { fault: true, reason: 'it could not be reached' };
+  }
+
+  w.summarising = false;
+
+  if (!out || out.fault || !out.text) {
+    say($('summariseState'), `Not summarised \u2014 ${out?.reason || 'it could not run'}.`, true);
+    showSummarise();
+    return;
+  }
+
+  // Still hers to overwrite, never ours: if she started typing while it read,
+  // the summary is dropped rather than put on top of her sentence.
+  if ($('wText').value.trim()) {
+    say($('summariseState'), 'Not summarised \u2014 you started writing, so it was left alone.', true);
+    showSummarise();
+    return;
+  }
+
+  $('wText').value = out.text;
+  lastTextLength = out.text.length;
+  setDir($('wText'), out.text);     // a Hebrew PDF comes back in Hebrew
+  autoGrow($('wText'));
+  say($('summariseState'), '');
+  showSummarise();
+  saveWrite();
+  // A PDF could never be tagged, because nothing could read it. Now something
+  // has, so the recogniser has words to work with for the first time.
+  offerTags($('wTitle').value.trim(), out.text);
 }
 
 /** Start something of her own. */
@@ -1718,7 +1807,7 @@ function openWrite() {
     asked: false,                   // the why has not been put to her
     started: false,                 // nothing written, so no row exists yet
     createdAt: new Date().toISOString(),
-    sourceUrl: '', sourceDate: null, file: null,
+    sourceUrl: '', sourceDate: null, file: null, storagePath: '',
   };
 
   $('wTitle').value = '';
@@ -1731,6 +1820,7 @@ function openWrite() {
   tagsFault('');
   $('file').value = '';
   say($('fileState'), '');
+  say($('summariseState'), '');
   $('writeWhen').textContent = '';   // nothing is saved yet, so nothing is said
   $('tagBox').hidden = true;         // nor is there anything to tag yet
   lastTextLength = 0;
@@ -1763,6 +1853,7 @@ async function openWriteFor(item) {
     sourceUrl: item.source_url || '',
     sourceDate: item.source_date || null,
     file: null,
+    storagePath: item.storage_path || '',
   };
 
   $('wTitle').value = item.title || '';
@@ -1771,6 +1862,7 @@ async function openWriteFor(item) {
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
   $('tags').value += $('tags').value ? ', ' : '';
   say($('fileState'), '');
+  say($('summariseState'), '');
   lastTextLength = $('wText').value.length;
 
   showWriteFields();
@@ -1844,6 +1936,9 @@ function onWriteInput() {
   lastTextLength = text.length;
 
   autoGrow($('wText'));
+  // The offer to read a PDF belongs to an empty field: it goes the moment she
+  // writes, and comes back if she clears what she wrote.
+  if (wasEmpty || !text.trim()) showSummarise();
   /* While a new piece is being written the direction follows what is actually
    * there, which first-strong cannot do: she often opens in English and the
    * piece turns out to be Hebrew. Something she opened for editing is left
@@ -2210,7 +2305,9 @@ async function uploadPending() {
   w.uploading = false;
   if (error) { say($('fileState'), `The file would not upload: ${error.message}`, true); return; }
   w.file = null;
+  w.storagePath = path;
   changeItem(w.id, { storage_path: path });
+  showSummarise();                // a PDF can be read now that it is in the bucket
   // Her words, 2026-12-19. The line before this one was the file's name and
   // size, which says what was picked and not what became of it.
   say($('fileState'), 'Done, the file is attached.');
@@ -2586,6 +2683,7 @@ function wire() {
   $('wTitle').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
+  $('summarise').addEventListener('click', askForSummary);
   // `#file` is wired once, with the drop handler further down. It was wired
   // here as well, so every attach ran twice. See `uploadPending`.
 

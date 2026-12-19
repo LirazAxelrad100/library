@@ -291,6 +291,20 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 .write .wText:focus { outline: none; }
 .write .wText::placeholder { color: var(--ink-faint); }
 
+/* The offer to read a PDF, drawn on the field's own first line so that it reads
+   as a word already sitting where the words will go — her idea, and the same
+   move as the empty reason on the reading page. It is only ever on screen when
+   the field is empty, so it can never cover anything she has written. */
+.wTextWrap { position: relative; }
+.wSummarise {
+  position: absolute; top: 0; inset-inline-start: 0;
+  border: none; background: none; padding: 0;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 18px; line-height: 1.7; font-style: italic;
+  color: var(--ink-faint); cursor: pointer;
+}
+.wSummarise:hover, .wSummarise:focus-visible { color: var(--ink-soft); }
+
 .writeFoot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 /* Says what the field under it is. Same voice as LIBRARY in the top bar:
    small, spaced, grey — a label, not a heading. */
