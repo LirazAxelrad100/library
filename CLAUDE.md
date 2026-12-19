@@ -68,7 +68,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **84**, passing |
+| Tests | **85**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
@@ -83,8 +83,9 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
 lived, and the soft delete.
 
-**Never tested, still:** file upload (no PDF or image has ever been through
-it), and the **swipe-to-delete** built 2026-12-17. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
+**Never tested, still:** the **swipe-to-delete** built 2026-12-17. ~~File
+upload~~ — **a PDF went through it 2026-12-19**, and it worked; what she saw
+was a red error produced by the app uploading it twice. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
 so when this file still claimed otherwise. 375px in a browser is still not
 iOS, so anything built for touch is unproven until she says it worked; but
 "never on a phone" was wrong, and twice-repeated. ~~The model path of
@@ -129,10 +130,12 @@ tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
 - ~~**The thought box is a fixed six rows**~~ — **fixed 2026-12-16** with the
   write screen, which grows with the text and is capped, as the diary's
   composer is.
-- **The write screen's file upload is still untried.** She used the rest of it
-  signed in on 2026-12-16 — writing, capturing, the extractor, the tag sync and
-  now the recogniser are all confirmed — but no PDF or image has ever been
-  through this app. `docs/notes/writing.md`.
+- ~~**The write screen's file upload is still untried.**~~ **Tried
+  2026-12-19, and it works.** The first PDF uploaded and then showed *"The
+  resource already exists"* in red, because `#file` was wired twice and the
+  attach ran twice. Fixed, with a test — and the upload now says *"Done, the
+  file is attached."* when it works, which it never did before.
+  `docs/notes/writing.md`.
 - ~~**The categoriser has never run against the real model.**~~ **It has, from
   2026-12-16 evening.** `LIBRARY_AI_KEY` is set in Vercel (Secret, Production)
   and pasting two paragraphs of her own Substack into a fresh write screen
@@ -208,6 +211,11 @@ now built into `schema.sql`:
   of text that nothing is reading. `CARD_COLUMNS` in `app.js` exists for this.
 - The snapshot body is arbitrary content from the open web. It is escaped before
   rendering and link hrefs are checked. Keep it that way.
+- **An error message must name something she can act on.** *"The resource
+  already exists"* was true of the API and false about her: the app had
+  uploaded the file twice and was tripping over itself, while the words
+  suggested she had attached it before. Report the world, not the call.
+  `docs/notes/writing.md`.
 - **Hiding an empty field removes the only way to fill it.** The `why` box was
   hidden on an item that had none, to keep a form off every page — correct —
   but nothing else could set a reason, so 121 items could never have one and

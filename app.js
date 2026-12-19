@@ -2178,16 +2178,42 @@ async function takeFile(file) {
   if (!w.asked) askWhy();
 }
 
-/** The original itself, if it is small enough to be worth having on her phone. */
+/* The original itself, if it is small enough to be worth having on her phone.
+ *
+ * **It uploaded twice, and told her the first one was in the way.** `#file`
+ * had two `change` listeners, both in `wire()`, so choosing one file called
+ * `takeFile` twice; two uploads of the same path raced, the first stored the
+ * file and the second came back *"The resource already exists"* — in red, on
+ * the first file ever to go through this app. Her question was the right one:
+ * *"how can it already be attached? this is the first time."* It could not.
+ * It was itself, 200ms earlier. Found 2026-12-19, on a PDF that had in fact
+ * saved perfectly well.
+ *
+ * Three things stop it now, and the first alone would have been enough:
+ *
+ * - **The duplicate listener is gone.**
+ * - **`uploading` guards the function**, so no two runs can overlap however
+ *   many times it is called. A bug that only shows up when two copies of the
+ *   same call race is not one she should ever have to report twice.
+ * - **`upsert`**, so attaching a file again *replaces* it. That is the only
+ *   thing "attach it again" can sensibly mean, and it is the opposite of the
+ *   rule about `upsert` in `store.js` for a reason: an object in a bucket is
+ *   one whole thing, not a patch of columns that has to pass a NOT NULL check.
+ */
 async function uploadPending() {
   const w = state.write;
-  if (!w || !w.file) return;
+  if (!w || !w.file || w.uploading) return;
+  w.uploading = true;
   const path = `${state.user.id}/${w.id}-${w.file.name}`.replace(/\s+/g, '_');
   const { error } = await db.storage.from('originals')
-    .upload(path, w.file, { contentType: w.file.type || undefined });
+    .upload(path, w.file, { contentType: w.file.type || undefined, upsert: true });
+  w.uploading = false;
   if (error) { say($('fileState'), `The file would not upload: ${error.message}`, true); return; }
   w.file = null;
   changeItem(w.id, { storage_path: path });
+  // Her words, 2026-12-19. The line before this one was the file's name and
+  // size, which says what was picked and not what became of it.
+  say($('fileState'), 'Done, the file is attached.');
 }
 
 /* The tags on an item become exactly what the field says — added *and*
@@ -2560,7 +2586,8 @@ function wire() {
   $('wTitle').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
-  $('file').addEventListener('change', (e) => takeFile(e.target.files[0]));
+  // `#file` is wired once, with the drop handler further down. It was wired
+  // here as well, so every attach ran twice. See `uploadPending`.
 
   $('whyAskKeep').addEventListener('click', keepWhy);
   $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); $('wText').focus(); });

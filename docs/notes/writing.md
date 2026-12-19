@@ -268,3 +268,56 @@ the page are put back to the top.
 
 Checked with a 120-paragraph article: page at 0, caret at 0, field scrolled to
 its first line, and the cursor is still in the text so she can simply type.
+
+
+## The first file ever uploaded, and the error that was the app's own (2026-12-19)
+
+She attached a PDF — the first file to go through this app in its five days —
+and got **"The file would not upload: The resource already exists"** in red.
+Her question is the whole note: *"how can it already be attached? this is the
+first time."*
+
+It could not. It was itself.
+
+**`#file` had two `change` listeners**, both inside `wire()` — one beside the
+title's keydown handler, one under the *File picking and dropping* comment
+where it belonged. Choosing a file ran `takeFile` twice. `takeFile` is only
+async for a text file, so for a PDF both calls run straight through to
+`uploadPending` before either returns, and both see `w.file` still set: two
+uploads of the identical path, in the air at once. Supabase stored the first
+and refused the second as a duplicate, and the second one's message is what
+she read. **The file had saved perfectly.**
+
+Proved rather than guessed, by stubbing the upload in the real page and
+choosing one file: `takeFileCalls: 2`, `uploadsStarted: 2`, the same path
+twice.
+
+**What it says about the error message.** The red line was accurate about the
+API and useless about the world: it reported a condition that could only have
+been caused by the app, in words that accused her of having done something
+twice. **An error she cannot act on is worse than no error**, and this one
+also hid the truth — that it had worked.
+
+Three changes, any one of which would have been enough:
+
+- **The duplicate listener is gone**, and a test now fails if any element is
+  ever wired to the same event twice (`test/markup.test.js`). It is a mistake
+  that makes no sound: nothing throws, nothing logs, and the only symptom is a
+  thing happening twice somewhere far away.
+- **`uploading` guards `uploadPending`**, so overlapping calls cannot both
+  upload however they arrive.
+- **`upsert: true`**, so attaching a file again replaces it. That is the only
+  thing attaching again can mean. This is deliberately the opposite of the
+  rule in `store.js` about never upserting a queued change: an object in a
+  bucket is one whole thing, while a row patch without `kind` fails a NOT NULL
+  check before Postgres ever reaches the conflict.
+
+**And it says so when it works.** There was no success message at all — the
+last thing on screen was the file's name and size, which says what was picked,
+not what became of it. Her words for it: *"the message should say: 'Done, the
+file is attached'"*.
+
+**Checked** in the page with the network stubbed: one call, one upload,
+`upsert: true`, and *Done, the file is attached.* in grey rather than red.
+**Not checked against the real bucket** — that is hers, and the PDF from this
+morning is already in it.

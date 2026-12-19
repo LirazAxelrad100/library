@@ -28,6 +28,26 @@ test('every element the app asks for is in the page', () => {
     `app.js reaches for ${missing.join(', ')}, which index.html does not have`);
 });
 
+/* One listener per element per event.
+ *
+ * `#file` had two `change` listeners, so choosing one file ran the whole
+ * attach twice: two uploads of the same path, one storing the file and the
+ * other reporting "The resource already exists" in red. Nothing threw, nothing
+ * logged, and the only symptom was an error message about a file that had just
+ * saved correctly. A duplicate is always a mistake here — anything that really
+ * wants two things done on one event does them in one handler.
+ */
+test('no element has the same event wired twice', () => {
+  const seen = new Map();
+  for (const m of app.matchAll(/\$\('([^']+)'\)\.addEventListener\('([^']+)'/g)) {
+    const key = `${m[1]} ${m[2]}`;
+    seen.set(key, (seen.get(key) || 0) + 1);
+  }
+  const twice = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
+  assert.deepEqual(twice, [],
+    `wired more than once: ${twice.join(', ')} — one handler per element per event`);
+});
+
 test('the page and the stylesheet are cache-busted together with app.js', () => {
   // A changed stylesheet served from a phone's cache looks like a styling bug
   // that cannot be reproduced. The diary lost an evening to this.
