@@ -139,8 +139,21 @@ async function flush() {
 function changeItem(id, fields) {
   const queued = store.change(id, fields);
   if (state.open && state.open.id === id) Object.assign(state.open, fields);
-  const card = state.items.find((it) => it.id === id);
-  if (card) Object.assign(card, fields);
+  /* A deleted row leaves the stream here, not on the next load.
+   *
+   * `state.items` is the stream's third copy of a row and nothing filtered
+   * `deleted` out of it, so the entry stayed on screen after she deleted it and
+   * only went when a reload fetched the list again — by which time the row was
+   * already out of the table, so it looked like the delete had worked the
+   * second time. `store.cards()` had always dropped it; this copy had not.
+   * Reported on the web and the phone, 2026-12-20.
+   */
+  if (fields.deleted === true) {
+    state.items = state.items.filter((it) => it.id !== id);
+  } else {
+    const card = state.items.find((it) => it.id === id);
+    if (card) Object.assign(card, fields);
+  }
   showSync();
   later(1200);
   return Boolean(queued);
