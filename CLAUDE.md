@@ -72,7 +72,7 @@ password. There is no separate login for the library.
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
-| Deleting | **Real.** The row goes, tags and highlights with it. No archive, no undo, and still no export |
+| Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
 | AI in the app | **Two calls.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
@@ -232,6 +232,13 @@ now built into `schema.sql`:
   connection. The writing is not. Same note.
 - **Do not write to `items` anywhere but `changeItem`.** Two routes to one table
   is a bug nobody will find. `docs/notes/saving.md`.
+- **A row has three copies, and the stream's is `state.items`.** The queue, the
+  cache and `state.items` — and the third is the one `renderList()` draws.
+  `changeItem` flagged a deleted row there instead of removing it, so a delete
+  she made stayed on screen until a reload. `store.cards()` had filtered
+  `deleted` out since the day it was written and had a passing test for it,
+  which is why nothing caught this for three days. Keeping two of three in step
+  is not keeping them in step. `docs/notes/saving.md`.
 - **Do not write a queued change with `upsert`.** An upsert must be able to
   insert, so Postgres checks the whole row before finding the conflict, and a
   patch without `kind` is refused outright — this reached her and stalled two

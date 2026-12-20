@@ -94,6 +94,44 @@ Two things worth keeping from this:
 Since then the pill also carries what the server last refused, in its tooltip, so
 a count that will not go down can be asked instead of guessed at.
 
+## The third copy, found by her 2026-12-20
+
+**She deleted something and it stayed on the screen.** On the live site and on
+the phone. It went when the page was reloaded, which read as the delete having
+worked on the second try.
+
+Nothing was wrong with the delete. The row left the table, its tags and
+highlights with it, and the queue was emptied. What stayed was a picture of it.
+
+A row is held in **three** places in this app, and this note had only ever
+counted two of them:
+
+1. `store.queue()` — what is waiting to go up.
+2. `store.cards()` — the cache a cold start reads. **This one has always
+   filtered `deleted` out**, which is why the claim below about a tombstone
+   leaving the stream at once was both true and useless: it was true of the
+   cache, and the stream was not reading the cache.
+3. **`state.items` in `app.js`** — what `renderList()` actually draws. Nothing
+   filtered `deleted` out of this one. `changeItem` wrote `deleted: true` onto
+   the row and left it in the array, so the redraw that followed drew it again.
+
+`changeItem` now takes the row out of `state.items` rather than flagging it.
+Both callers are covered by that one change — the bin on a stream entry and the
+reader — which is the whole point of having one place where an item changes.
+It also quietly fixed something she had not hit yet: the duplicate-URL check at
+`takeClip` reads the same array, so saving a page she had deleted would have
+been refused as already saved.
+
+**The lesson is not about delete.** It is that "one place where an item
+changes" was doing its job and still was not enough, because the places it
+keeps in step have to be *all* of them. Three copies were listed in the comment
+above `changeItem` from the day it was written; the one that draws the page was
+the one that got a flag instead of a removal.
+
+**And: a test that passes against the cache says nothing about the screen.**
+`store.cards()` had a passing test for exactly this behaviour. The bug was two
+files away.
+
 ## Known, accepted
 
 - **A patch for a row the server does not have cannot be inserted.** If an item
@@ -112,7 +150,9 @@ a count that will not go down can be asked instead of guessed at.
 
 - `npm test` — 53 tests, 11 of them this layer's.
 - In a real browser against real `localStorage`: the view overlays queued changes
-  onto cards, a tombstone leaves the stream at once, an old item keeps its date
+  onto cards, ~~a tombstone leaves the stream at once~~ — **true of
+  `store.cards()` only, and the stream was not reading it; see "The third copy"
+  above, found by her on 2026-12-20** — an old item keeps its date
   and its place, a change made mid-flush survives settling, and the indicator
   reads `↑ 1`, `Offline`, `Offline · 1`, or nothing.
 - ~~**Not checked signed in.**~~ **Checked by her the same day, and it works.**
