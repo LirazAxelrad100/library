@@ -95,3 +95,83 @@ wrong way, and the direction it was given was already right.
 Checked with her own note: field and title both `rtl`, and a new piece that
 starts *"today I thought about…"* flips to `rtl` as soon as the Hebrew outweighs
 it.
+
+
+## Two marks she can see (2026-12-22)
+
+Her ask: *"i want to add to the text field a few formatting options - bullets,
+bold mainly. both in writing and editing state."*
+
+**"Both states" turned out to be one field.** Writing something new and editing
+a clipped page are the same screen and the same `#wText` — `docs/notes/writing.md`
+— so there was nothing to do twice. Worth saying because it is the kind of ask
+that looks like two pieces of work and is one.
+
+**It does not reopen "no markdown".** That decision was about what markdown
+*did* to her poem: folded the lines into a paragraph and read her punctuation as
+syntax. Everything above still holds. What was added is two marks and no others:
+
+| | |
+|---|---|
+| `**bold**` | inside one line, rendered as `<strong>` |
+| `• ` at the start of a line | the wrapped text hangs under the words |
+
+Everything else is still a character. No headings, no links, no quotes, no
+emphasis, no code — none of them is in the renderer, so none of them can fire on
+something she typed for another reason.
+
+**The choice was hers, and the alternative was real.** Put to her as: marks you
+can see while you write, or a field that looks bold as you type. The second is a
+`contenteditable`, which would have had to carry the per-line direction, the
+offline queue and "every character a character" on top of it. Her answer was the
+first. So `**` is visible in the field and gone in the reading view, and that is
+the deal, not an oversight.
+
+**Why `•` and not `-`.** A dash at the start of a line is something she has
+already typed — the list in "The one field nobody gave a direction" above is
+made of them. Giving `-` a meaning on 2026-12-22 would silently restyle notes
+written before this existed. `•` has never been typed in this app, and it is the
+bullet itself, so the line reads as a list item even unrendered. **Nothing in
+`format.js` touches a dash**, and a test says so.
+
+**Direction needed nothing new.** A bulleted line is still a line, still its own
+`.ln` block with its own counted direction, so a Hebrew item hangs its bullet on
+the right and an English item among them hangs on the left. The indent is
+`padding-inline-start` + a negative `text-indent`, which are logical, so neither
+side is written down anywhere. Checked at 375px with a long item in each
+language.
+
+**What is not a `<ul>`, and why.** Grouping bulleted lines into a list element
+would mean taking the `•` out of her text and regrouping lines — which is the
+one thing `lineSpans` exists to not do. The bullet stays a character she typed;
+only the wrap position changes.
+
+### Two bugs in the editing half, both about the caret
+
+`format.js` works out what the change is; `applyMark` in `app.js` applies it.
+Every change is one splice, applied with `execCommand('insertText')` rather than
+by assigning `.value` — **assigning empties the browser's undo stack**, and one
+press of a button would have cost her every undo step of the hour before it.
+Confirmed in the page: undo walks back `• a list item` → `a list item` → empty.
+
+- **The new bullet came back selected**, so the first letter she typed replaced
+  it — which is exactly how a list is written: press the button, start typing.
+  The button worked and looked broken. A caret now stays a caret; a *selection*
+  still comes back selected, because there she chose the lines and seeing what
+  happened to them is the point. **Found by typing a list into the real page**,
+  not by reading the code.
+- **The button did nothing on an empty line** — the one moment it is most likely
+  to be pressed, since that is how a list starts. "A blank line is left blank"
+  was right inside a selection and wrong for the line she is standing on. That
+  same case was also the only splice that came back empty over an empty range,
+  and `execCommand('delete')` on a collapsed selection is backspace: it would
+  have eaten the line break above. Fixed in both places, and a test asserts no
+  splice is ever a no-op.
+
+**Checked**: 35 tests in `test/format.test.js`, and in the browser — a list
+typed by hand in English and Hebrew, Enter continuing it, Enter on an empty
+bullet ending it, ⌘B on a Hebrew word inside a bulleted line, the reading view
+in both languages, 375px with no sideways scroll and 36×34 tap targets, dark
+mode, and no console errors. **Not checked on her real phone**, and not against
+a signed-in account — the write screen needs no session, so everything here was
+driven signed out.

@@ -68,8 +68,9 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **102**, passing |
+| Tests | **137**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
+| Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
@@ -247,6 +248,15 @@ now built into `schema.sql`:
 - **Do not invent a `created_at`.** A default that is right for a new item
   rewrites history on an old one — it nearly reset the saved date of every page
   she edits. Same note.
+- **Her writing takes two marks and no more.** `**bold**` and a `• ` bullet,
+  added 2026-12-22 because she asked for them. "No markdown" still stands for
+  everything else — a heading, a link, a quote or an emphasis that fires on
+  something she typed for another reason is the poem bug coming back.
+  **A dash at the start of a line means nothing** and must keep meaning nothing:
+  her old notes are full of them. `format.js`, `docs/notes/text-and-direction.md`.
+- **Never set `.value` on `#wText` to change her words.** It empties the
+  browser's undo stack, so one button press costs her the whole session's undo.
+  One splice through `applyMark`, which uses `insertText`. Same note.
 - **Do not use `dir="auto"` for text that is shown.** It is first-strong, and
   first-strong puts Hebrew lines on the left. `baseDir` / `setDir`. Fields she
   types into are the exception. `docs/notes/text-and-direction.md`.

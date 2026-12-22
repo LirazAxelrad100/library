@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 
@@ -110,6 +110,26 @@
          because it is the one expensive thing in this app. Her idea, and a
          better one than the icon she first suggested: "maybe write in the empty
          text field 'summerize'?" -->
+    <!-- Two marks, and no more. Her writing is plain text and stays plain text
+         (docs/notes/text-and-direction.md); these put **bold** and a • at the
+         start of a line, which is what she asked for and nothing else. Her
+         choice when the alternative was put to her: marks she can see while she
+         writes, over a field that looks bold as she types.
+
+         It sits above the field and outside .wTextWrap, because the offer to
+         read a PDF is drawn on the field's own first line and anything inside
+         that wrapper would push it down. -->
+    <div class="wMarks" role="group" aria-label="Formatting">
+      <button type="button" id="markBold" class="wMark" title="Bold (⌘B)" aria-label="Bold"><b>B</b></button>
+      <button type="button" id="markBullet" class="wMark" title="Bullets (⇧⌘8)" aria-label="Bullets">
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+          <circle cx="2.5" cy="4" r="1.3"/><rect x="6" y="3.3" width="9" height="1.4" rx=".7"/>
+          <circle cx="2.5" cy="8" r="1.3"/><rect x="6" y="7.3" width="9" height="1.4" rx=".7"/>
+          <circle cx="2.5" cy="12" r="1.3"/><rect x="6" y="11.3" width="9" height="1.4" rx=".7"/>
+        </svg>
+      </button>
+    </div>
+
     <div class="wTextWrap">
       <textarea id="wText" class="wText" spellcheck="true" dir="auto"></textarea>
       <button class="wSummarise" id="summarise" type="button" hidden>Summarise this PDF</button>
@@ -230,6 +250,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
-<script src="app.js?v=40"></script>
+<script src="format.js?v=1"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>

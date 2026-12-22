@@ -280,6 +280,23 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 }
 .wLink:hover { color: var(--ink); text-decoration: underline; }
 
+/* Two marks, sitting quietly above the words.
+   Grey until wanted, the top bar's size rather than the text's, and the pair of
+   them no wider than they have to be — this is a screen she asked to have the
+   machinery taken off ("because i am in writing mode, this appearence here is
+   strange"), so what is left on it has to be small and silent. */
+.wMarks { display: flex; gap: 2px; margin-bottom: 6px; }
+.wMark {
+  display: grid; place-items: center;
+  width: 28px; height: 26px; padding: 0;
+  border: none; border-radius: 6px; background: none;
+  font: 400 14px/1 'Source Serif 4', Georgia, serif;
+  color: var(--ink-faint); cursor: pointer;
+}
+.wMark svg { fill: currentColor; display: block; }
+.wMark:hover, .wMark:focus-visible { color: var(--ink); background: var(--card); }
+.wMark:focus-visible { outline: none; }
+
 /* One row that grows with what is typed, capped so it never eats the page —
    the diary's composer, which is the shape she already writes in. */
 .write .wText {
@@ -353,6 +370,8 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   .write .writeFoot input, .whyAsk textarea { font-size: 16px; }
   .write .wTitle { font-size: 22px; }
   .write .wText { min-height: 46vh; }
+  /* A thumb, not a cursor. 28px is fine under a mouse and mean under a finger. */
+  .wMark { width: 36px; height: 34px; }
 }
 
 .drop {
@@ -471,6 +490,12 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 /* A line of her own writing: its own block, its own side. A poem that goes
    Hebrew, Hebrew, English keeps each line where that language belongs. */
 .ln { display: block; }
+/* A bulleted line, wrapped under its own words rather than under the bullet.
+   The • is still a character in her text — this only moves where the second
+   line of a long item starts. Logical properties, so it hangs from the right
+   in a Hebrew item without being told. */
+.ln.bullet { padding-inline-start: 1.25em; text-indent: -1.25em; }
+.body strong { font-weight: 700; }
 .body blockquote {
   margin: 1.2em 0; padding-inline-start: 16px;
   border-inline-start: 3px solid var(--line); color: var(--ink-soft); font-style: italic;

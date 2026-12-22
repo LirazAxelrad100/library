@@ -217,3 +217,19 @@ test('a shared address is taken once, and only if it is a web address', () => {
   assert.ok(start.slice(0, start.indexOf('\n}')).includes('sharedLink()'),
     'nothing reads the shared address on the way in');
 });
+
+/* The page has to load what the app reads at its first line.
+ *
+ * `app.js` does `window.LibraryFormat` at the top of the file, so a missing
+ * script tag is not a feature that quietly does nothing — it is every note on
+ * the stream failing to render. The same was true of `store.js` and has never
+ * been checked.
+ */
+test('the page loads the scripts the app reads on load', () => {
+  for (const [file, global] of [['store.js', 'LibraryStore'], ['format.js', 'LibraryFormat']]) {
+    assert.ok(app.includes(`window.${global}`),
+      `app.js no longer reads window.${global} \u2014 drop it from this test`);
+    assert.match(html, new RegExp(`<script src="${file}`),
+      `index.html does not load ${file}, which app.js reads as window.${global}`);
+  }
+});

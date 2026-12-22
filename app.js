@@ -44,6 +44,7 @@ const state = {
  */
 
 const store = window.LibraryStore.makeStore(window.localStorage);
+const fmt = window.LibraryFormat;
 
 let flushing = false;
 let flushTimer = null;
@@ -376,7 +377,14 @@ function setDir(el, text) {
  */
 function lineSpans(lines, render = (l) => l) {
   return lines
-    .map((line) => `<span class="ln" dir="${baseDir(line)}">${render(line) || '&nbsp;'}</span>`)
+    .map((line) => {
+      // A bulleted line hangs its wrapped text under the words, not under the
+      // bullet. The bullet stays a character in her text — nothing here turns
+      // lines into a <ul>, because grouping them would break the one rule this
+      // function exists for: one line, one block, its own direction.
+      const mark = fmt.isBulleted(line) ? ' bullet' : '';
+      return `<span class="ln${mark}" dir="${baseDir(line)}">${render(line) || '&nbsp;'}</span>`;
+    })
     .join('');
 }
 
@@ -596,7 +604,8 @@ function excerpt(body, budget = OPENING) {
  * A note she wrote is not a document format. She typed a poem, and markdown
  * folded its lines into a paragraph and read its punctuation as syntax — her
  * answer was "no markdown". So what she writes is shown exactly as written:
- * every line break kept, every character a character.
+ * every line break kept, and — apart from the two marks she asked for and can
+ * see, below — every character a character.
  *
  * Two things are still rendered, because their text *is* markdown and showing
  * it raw would be worse than showing it formatted:
@@ -608,6 +617,17 @@ function excerpt(body, budget = OPENING) {
  * <bdi> per line, as above: her writing is Hebrew and English together, and
  * each line has to work out its own direction or the browser moves words to
  * the wrong end of a line.
+ *
+ * **Two marks were added to this on 2026-12-22, and the rest of it stands.**
+ * She asked for bullets and bold, in her words *"both in writing and editing
+ * state"*, and chose marks she can see while she writes over a rich-text field.
+ * So `**bold**` is rendered inside a line and a line starting with `• ` hangs
+ * its wrapped text under the words. `format.js` has the reasoning and the
+ * tests; what matters here is what has **not** changed: every line break is
+ * still a line break, every other character is still itself, and the marks are
+ * matched one line at a time, so an unclosed `**` reaches nothing. A dash at
+ * the start of a line still means nothing, because her old notes are full of
+ * them.
  */
 function isPlainNote(item) {
   return Boolean(item) && item.kind === 'note' && !item.file_path;
@@ -616,7 +636,7 @@ function isPlainNote(item) {
 function renderPlain(source) {
   return esc(source || '')
     .split(/\n{2,}/)                                  // a blank line, a new block
-    .map((block) => `<p dir="${baseDir(block)}">${lineSpans(block.split('\n'))}</p>`)
+    .map((block) => `<p dir="${baseDir(block)}">${lineSpans(block.split('\n'), fmt.boldSpans)}</p>`)
     .join('\n');
 }
 
@@ -1982,6 +2002,102 @@ async function openWriteFor(item) {
   window.scrollTo({ top: 0 });
 }
 
+/* ------------------------------------------------- the two marks on the field
+ *
+ * `format.js` works out *what* the change is; this applies it. Every change is
+ * one splice — one range replaced by one string — and it goes in through
+ * `insertText` rather than by assigning `value`.
+ *
+ * **That is the whole reason this function exists.** Setting `.value` empties
+ * the browser's undo stack, so one press of the bullet button would cost her
+ * every undo step of the hour she had been writing. `insertText` is an edit
+ * like any she typed, so ⌘Z walks back through it.
+ *
+ * `insertText` also fires `input` itself, which is `onWriteInput` — the
+ * autosave, the growing field and the direction all follow for free. The
+ * fallback path has to say so by hand.
+ */
+function applyMark(field, splice) {
+  if (!splice) return;
+  field.focus();
+
+  /* A splice that changes nothing must do nothing.
+   *
+   * `execCommand('delete')` over an empty range is backspace, so a no-op
+   * splice — empty insert, empty range — came out as deleting the character
+   * before the caret. Pressing Bullets on a blank line ate the line break
+   * above it. `format.js` no longer produces that splice; this is the second
+   * guard, because the first one was an assumption about what the caller
+   * sends and this is a field she writes in.
+   */
+  const current = field.value.slice(splice.from, splice.to);
+  if (current === splice.insert) {
+    field.setSelectionRange(splice.selStart, splice.selEnd);
+    return;
+  }
+
+  field.setSelectionRange(splice.from, splice.to);
+
+  let done = false;
+  try {
+    done = splice.insert
+      ? document.execCommand('insertText', false, splice.insert)
+      : document.execCommand('delete');
+  } catch { done = false; }
+
+  if (!done) {
+    const text = field.value;
+    field.value = text.slice(0, splice.from) + splice.insert + text.slice(splice.to);
+    field.setSelectionRange(splice.selStart, splice.selEnd);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  field.setSelectionRange(splice.selStart, splice.selEnd);
+}
+
+/* The buttons, and the keys.
+ *
+ * Both work the same way in both halves of this screen, because there is only
+ * one screen: writing something new and editing a clipped page are the same
+ * field. Her ask was *"both in writing and editing state"*, and the answer is
+ * that they were never two things.
+ */
+function markBold() { applyMark($('wText'), boldSplice($('wText'))); }
+function markBullet() { applyMark($('wText'), bulletSplice($('wText'))); }
+
+function boldSplice(field) {
+  return fmt.toggleBold(field.value, field.selectionStart, field.selectionEnd);
+}
+
+function bulletSplice(field) {
+  return fmt.toggleBullets(field.value, field.selectionStart, field.selectionEnd);
+}
+
+/* Enter on a bulleted line.
+ *
+ * Without this every item costs two keystrokes and the button is not worth
+ * pressing. Enter on a bullet with nothing after it ends the list instead,
+ * which is the only way out that is not deleting characters by hand.
+ */
+function onWriteKey(e) {
+  const field = $('wText');
+  const key = e.key.toLowerCase();
+  const meta = e.metaKey || e.ctrlKey;
+
+  if (meta && key === 'b') { e.preventDefault(); markBold(); return; }
+  // ⇧⌘8 is the bullet list everywhere else she writes.
+  if (meta && e.shiftKey && (key === '8' || key === '*')) {
+    e.preventDefault(); markBullet(); return;
+  }
+  if (e.key !== 'Enter' || e.shiftKey || meta) return;
+  if (field.selectionStart !== field.selectionEnd) return;
+
+  const splice = fmt.continueBullet(field.value, field.selectionStart);
+  if (!splice) return;                       // an ordinary line: Enter is Enter
+  e.preventDefault();
+  applyMark(field, splice);
+}
+
 /* Text that arrived in one block came from outside, so the screen grows the
  * fields that belong to someone else's words and asks why it is being kept.
  *
@@ -2801,6 +2917,15 @@ function wire() {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
   $('summarise').addEventListener('click', askForSummary);
+
+  /* The two marks. `mousedown` is where the press is stopped, not `click`:
+     pressing a button blurs the field, and a blurred textarea has no selection
+     to format. Stopping the default keeps the caret exactly where she left it. */
+  for (const [id, run] of [['markBold', markBold], ['markBullet', markBullet]]) {
+    $(id).addEventListener('mousedown', (e) => e.preventDefault());
+    $(id).addEventListener('click', run);
+  }
+  $('wText').addEventListener('keydown', onWriteKey);
   // `#file` is wired once, with the drop handler further down. It was wired
   // here as well, so every attach ran twice. See `uploadPending`.
 
