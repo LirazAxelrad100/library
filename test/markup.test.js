@@ -172,16 +172,41 @@ test('a touch can pull an entry aside, and only a touch', () => {
     'the bin is revealed on a phone now, not hidden');
 });
 
-// Editing starts where reading starts (her report, 2026-12-17).
-test('opening an item to edit puts the caret at the first character', () => {
+/* Editing starts where reading starts (her report, 2026-12-17).
+ *
+ * The rule was literally "the caret at character 0" until 2026-12-22, when
+ * tapping a word became a way in and the caret had somewhere better to be.
+ * What it was always about survives and is what is checked here: the caret is
+ * **placed** before the field takes focus, so it is never left sitting at the
+ * end of a long article with the page scrolled to the bottom. The default is
+ * still the first character, which is what the pencil passes.
+ */
+test('opening an item to edit never leaves the caret at the end', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const open = app.slice(app.indexOf('async function openWriteFor'));
   const body = open.slice(0, open.indexOf('\n}'));
-  assert.ok(body.includes('setSelectionRange(0, 0)'), 'the caret is left at the end');
+  assert.match(open.slice(0, 60), /openWriteFor\(item, caret = 0\)/,
+    'the caret has to default to the first character');
+  assert.ok(body.includes('setSelectionRange(at, at)'), 'the caret is left at the end');
   assert.ok(body.includes('focus({ preventScroll: true })'),
-    'focus without preventScroll scrolls the page to the caret');
-  assert.ok(body.indexOf('setSelectionRange(0, 0)') < body.indexOf('focus({'),
+    'opening at the top must not scroll the page to the caret');
+  assert.ok(body.indexOf('setSelectionRange(at, at)') < body.indexOf('text.focus('),
     'the caret has to be moved before the field takes focus');
+});
+
+/* A tap is a way in; a drag is still a highlight.
+ *
+ * These two guards are the whole reason tapping her words does not cost her
+ * the feature she asked for on 15 December. If either goes, selecting a
+ * sentence to highlight it would open the piece for editing instead.
+ */
+test('tapping to edit gives way to a selection, and to her clippings', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function tapToEdit'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.ok(body.includes('selectionInBody()'), 'a drag has to stay a highlight');
+  assert.ok(body.includes('isPlainNote(item)'), 'only her own writing opens on a tap');
+  assert.ok(body.includes('state.mark'), "an open highlight's tooltip comes first");
 });
 
 // A Hebrew note opened for editing faced the wrong way (her report, 2026-12-17).

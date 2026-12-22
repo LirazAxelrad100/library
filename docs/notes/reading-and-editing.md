@@ -356,3 +356,78 @@ reader, so that needed no new code.
 
 **Checked** with a tagged item, an untagged one (nothing drawn, no empty row),
 and a tap: the filter is set, the reader closes and the stream comes back.
+
+
+## Tapping her own words, and where Back goes (2026-12-22)
+
+Two things she noticed in one message, and they are the same thing: **editing
+is a place rather than a mode**, so it needs a door in and a door out, and she
+had complaints about both.
+
+> *"i enter a full item screen, in order to edit it i must click edit. why?
+> could we not just enter and use the cursor to activate the text field into
+> edit mode?"*
+>
+> *"after i finish i click back and i stay on the same screen just not in edit
+> mode. my expectation was to be moved back to the list view."*
+
+### A tap and a drag are different things
+
+The reason to think a tap could not mean "edit" was her own feature: selecting
+text in the reader is how she highlights, asked for on 15 December in those
+words. One click cannot be both.
+
+**It does not have to be.** A drag leaves a selection behind and a tap does
+not, so the two tell themselves apart without anything being guessed. Dragging
+across a sentence still offers **Highlight**; tapping a word opens the piece
+for writing. Put to her as a trade-off first — highlight your own writing, or
+tap it to edit — and that framing was wrong: she can have both, and said she
+wanted highlighting on her own writing too.
+
+Three guards, and `test/markup.test.js` fails if any of them goes:
+
+- a selection in the body wins (`selectionInBody`), so a drag is never an edit;
+- an open highlight's tooltip wins (`state.mark`);
+- **only her own notes** (`isPlainNote`). On a clipped article a tap is how she
+  reads, and opening a hundred paragraphs for editing because she clicked them
+  is the opposite of helpful. The pencil still opens those.
+
+**The caret goes on the word she tapped**, which is the part worth building
+rather than opening at the top. Two translations: `data-line` on each rendered
+line says which line of the stored text it is — `renderPlain` draws one span per
+line, so the numbering is exact, and it accounts for the blank lines that
+separate blocks. Then `rawOffset` turns the character under the pointer into a
+position in the text she typed, stepping over the `**` that are weight on
+screen and characters in the field. Tapping the middle of a bold word lands in
+the middle of that word, tested in the page: `**impo|rtant**`.
+
+**Markdown gets no line numbers at all**, deliberately. Its blocks are rebuilt
+rather than copied, so a line on screen is not a line in the field and any
+number would be a wrong one.
+
+**A text cursor over the words is the only thing that announces this.** It is
+set on the reading page's body for her own notes and nowhere else — the same
+move as the `+` on a tag pill: it turns a label into a button without a word of
+instruction.
+
+### Back follows what the item is, not which door she used
+
+`docs/notes/writing.md` has the 19 December change that sent Back to the
+reading page: she had summarised her first PDF and wanted to highlight it, and
+the list was two screens away. That was right and it is still right. What was
+wrong was the second half of the rule — **anything opened with the pencil** also
+stayed on the reading page, and that is the case she is describing above.
+
+Both readings are correct about different moments. Finishing a piece of her own
+writing is leaving; finishing a summary of a paper she is about to mark is not.
+So the rule now asks **what the item is**: an item holding a file stays on the
+reading page, everything else goes to the list. `fromReader` is gone, which also
+means the new way in behaves like the old one instead of the way out depending
+on which of them she used.
+
+**Checked** in the browser: tapping a bold word opens it with the caret inside
+that word; dragging across a sentence offers Highlight and does not open
+anything; a clipped article ignores a tap and carries no line numbers; Back
+from a note lands on the list; Back from a PDF reopens it on the reading page;
+the pencil still opens at the first character. 146 tests. **Not on her phone** —
+a tap there is a finger, and iOS draws its own callout over a selection.

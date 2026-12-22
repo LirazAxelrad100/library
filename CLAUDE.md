@@ -68,8 +68,9 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **137**, passing |
+| Tests | **146**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
+| Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back leaves to the list** unless the item holds a file |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
@@ -248,6 +249,10 @@ now built into `schema.sql`:
 - **Do not invent a `created_at`.** A default that is right for a new item
   rewrites history on an old one — it nearly reset the saved date of every page
   she edits. Same note.
+- **A tap edits, a drag highlights — keep them apart.** Tapping her own note
+  opens it for writing; a selection in the body must always win, or selecting a
+  sentence to highlight would open the piece for editing instead. Only her own
+  notes, never a clipping. `docs/notes/reading-and-editing.md`.
 - **Her writing takes two marks and no more.** `**bold**` and a `• ` bullet,
   added 2026-12-22 because she asked for them. "No markdown" still stands for
   everything else — a heading, a link, a quote or an emphasis that fires on

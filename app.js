@@ -375,15 +375,24 @@ function setDir(el, text) {
  * and it is passed in because both renderers want this and neither should
  * know about the other.
  */
-function lineSpans(lines, render = (l) => l) {
+function lineSpans(lines, render = (l) => l, from = null) {
   return lines
-    .map((line) => {
+    .map((line, n) => {
       // A bulleted line hangs its wrapped text under the words, not under the
       // bullet. The bullet stays a character in her text — nothing here turns
       // lines into a <ul>, because grouping them would break the one rule this
       // function exists for: one line, one block, its own direction.
       const mark = fmt.isBulleted(line) ? ' bullet' : '';
-      return `<span class="ln${mark}" dir="${baseDir(line)}">${render(line) || '&nbsp;'}</span>`;
+      /* Which line of her text this is, when the caller knows.
+       *
+       * Only `renderPlain` does. It draws one span per line of the stored text,
+       * so the two can be numbered against each other and a tap on a word can
+       * be turned back into a position in the field. Markdown reflows — its
+       * blocks are rebuilt, not copied — so there is no honest number to give,
+       * and it gives none rather than a wrong one.
+       */
+      const at = from === null ? '' : ` data-line="${from + n}"`;
+      return `<span class="ln${mark}"${at} dir="${baseDir(line)}">${render(line) || '&nbsp;'}</span>`;
     })
     .join('');
 }
@@ -634,9 +643,19 @@ function isPlainNote(item) {
 }
 
 function renderPlain(source) {
-  return esc(source || '')
-    .split(/\n{2,}/)                                  // a blank line, a new block
-    .map((block) => `<p dir="${baseDir(block)}">${lineSpans(block.split('\n'), fmt.boldSpans)}</p>`)
+  const text = esc(source || '');
+  const blocks = text.split(/\n{2,}/);               // a blank line, a new block
+  const gaps = text.match(/\n{2,}/g) || [];
+  let line = 0;                 // which line of her text this block starts on
+  return blocks
+    .map((block, b) => {
+      const lines = block.split('\n');
+      const html = `<p dir="${baseDir(block)}">${lineSpans(lines, fmt.boldSpans, line)}</p>`;
+      // The run of breaks between two blocks is one more than the blank lines
+      // it draws, so the next block starts that much further down.
+      line += lines.length + (gaps[b] ? gaps[b].length - 1 : 0);
+      return html;
+    })
     .join('\n');
 }
 
@@ -1170,6 +1189,14 @@ async function openItem(id) {
           + 'Open the original</a></p>')
       : '<p class="meta">The original could not be opened.</p>';
   }
+
+  /* The pointer says the words can be written in.
+   *
+   * Tapping her own note opens it for writing, and nothing on a reading page
+   * announces that. A text cursor over the words is the whole explanation,
+   * costs no space, and says nothing on anything she cannot tap — the same
+   * move as the `+` on a tag pill. */
+  $('rdBody').classList.toggle('writable', isPlainNote(item) && canEdit(item));
 
   if (item.body) {
     $('rdBody').innerHTML = renderBody(item);
@@ -1929,8 +1956,87 @@ function openWrite() {
   $('wText').focus();               // the cursor is in the text, as she asked
 }
 
+/* ---------------------------------------------- tapping her own words
+ *
+ * Her question, 2026-12-22: *"in order to edit it i must click edit. why?
+ * could we not just enter and use the cursor to activate the text field into
+ * edit mode?"*
+ *
+ * **A tap and a drag are different things, which is what makes this possible.**
+ * Selecting text in the reader is how she highlights — her own feature, in her
+ * own words — and it was the reason to think a tap could not also mean edit.
+ * It is not: a drag leaves a selection behind and a tap does not, so the two
+ * never have to be told apart by guessing. Dragging across a sentence still
+ * offers Highlight; tapping a word opens it for writing, with the caret on the
+ * word she tapped.
+ *
+ * **Only her own notes.** On a clipped article a tap is how she reads —
+ * following a link, resting the pointer — and opening a hundred-paragraph
+ * piece for editing because she clicked it would be the opposite of helpful.
+ * There is also nothing honest to do with the caret there: markdown reflows,
+ * so a line on screen is not a line in the field. The pencil still opens
+ * those, exactly as before.
+ */
+function tapToEdit(e) {
+  const item = state.open;
+  if (!item || !isPlainNote(item) || !canEdit(item)) return;
+  if (state.mark) return;                  // a highlight's tooltip is open
+  if (selectionInBody()) return;           // a drag: she is selecting, not tapping
+  if (e.target.closest && e.target.closest('a, img, button')) return;
+
+  openWriteFor(item, caretFromTap(e, item));
+}
+
+/* Where she tapped, as a position in the stored text.
+ *
+ * Two translations, and both have to hold or the caret lands somewhere she did
+ * not point at. Which line: `data-line` on the span, put there by
+ * `renderPlain`, which draws one span per line. Where in the line: the browser
+ * says which character was under the pointer, and `rawOffset` turns that into
+ * a position in the text she typed, stepping over the `**` that are on screen
+ * as weight rather than as characters.
+ *
+ * Anything it cannot answer returns 0, which is where the pencil has always
+ * left her.
+ */
+function caretFromTap(e, item) {
+  const span = e.target.closest ? e.target.closest('.ln[data-line]') : null;
+  if (!span) return 0;
+  const n = Number(span.dataset.line);
+  if (!Number.isInteger(n) || n < 0) return 0;
+
+  const lines = String(item.body || '').split('\n');
+  if (n >= lines.length) return 0;
+
+  return fmt.lineStart(item.body, n) + fmt.rawOffset(lines[n], shownOffset(span, e));
+}
+
+/* How many characters into the line the pointer was.
+ *
+ * `caretRangeFromPoint` answers in a text node; the span may hold several once
+ * a word in it is bold, so what comes back is counted from the start of the
+ * span rather than from the start of that node. Where the browser will not say
+ * — Firefox spells it differently, and a tap past the end of a short line hits
+ * nothing — the end of the line is the honest answer, because that is where
+ * the words run out.
+ */
+function shownOffset(span, e) {
+  const shown = span.textContent.length;
+  const point = document.caretRangeFromPoint
+    ? document.caretRangeFromPoint(e.clientX, e.clientY)
+    : null;
+  if (!point || !span.contains(point.startContainer)) return shown;
+
+  const upTo = document.createRange();
+  upTo.selectNodeContents(span);
+  try {
+    upTo.setEnd(point.startContainer, point.startOffset);
+  } catch { return shown; }
+  return upTo.toString().length;
+}
+
 /** Open something that already exists, to write into it. */
-async function openWriteFor(item) {
+async function openWriteFor(item, caret = 0) {
   if (!item) return;
   await loadBody(item);
   closeReader();
@@ -1947,7 +2053,9 @@ async function openWriteFor(item) {
     sourceDate: item.source_date || null,
     file: null,
     storagePath: item.storage_path || '',
-    fromReader: true,               // the pencil is on the reading page
+    // `fromReader` was here until 2026-12-22 and decided where Back went. What
+    // the item is decides that now, so the door she came through is no longer
+    // written down: see `endWrite`.
   };
 
   $('wTitle').value = item.title || '';
@@ -1996,10 +2104,24 @@ async function openWriteFor(item) {
    * put back to the top.
    */
   const text = $('wText');
-  text.setSelectionRange(0, 0);
-  text.focus({ preventScroll: true });
-  text.scrollTop = 0;
-  window.scrollTo({ top: 0 });
+  /* Unless she pointed at a word, and then the caret is on that word.
+   *
+   * Tapping the text to edit it and being thrown to the top of it would be the
+   * same complaint as the pencil throwing her to the bottom, one line further
+   * on. `caretFromTap` works the position out; 0 is what every other way in
+   * passes, which is the behaviour above. The page is only put back to the top
+   * when that is where the caret is — otherwise the browser is left to bring
+   * the caret into view, which is the whole point of having one.
+   */
+  const at = Math.max(0, Math.min(caret, text.value.length));
+  text.setSelectionRange(at, at);
+  if (at === 0) {
+    text.focus({ preventScroll: true });
+    text.scrollTop = 0;
+    window.scrollTo({ top: 0 });
+  } else {
+    text.focus();            // no preventScroll: bring her word into view
+  }
 }
 
 /* ------------------------------------------------- the two marks on the field
@@ -2224,8 +2346,22 @@ async function endWrite() {
    * which is on the reading page, so Back is where she came from; and
    * **anything holding a file**, which is a thing to read and never a thing she
    * just wrote. A note she has this moment typed still goes back to the stream.
+   *
+   * **Narrowed to the file on 2026-12-22**, three days later, on her report:
+   * *"after i finish i click back and i stay on the same screen just not in
+   * edit mode. my expectation was to be moved back to the list view."* Both
+   * readings are right and they are about different moments — finishing a
+   * piece of her own writing is leaving, while finishing a summary of a paper
+   * she is about to mark is not — so the rule now follows **what the item is**
+   * rather than which door she came through.
+   *
+   * A file stays on the reading page, which is the case 19 December was about:
+   * the PDF whose summary she wanted to highlight. Everything else leaves.
+   * **The pencil no longer decides anything**, which also makes the new way in
+   * — tapping her own words — behave the same as the old one, instead of the
+   * way out depending on which of them she used.
    */
-  const read = w.started && (w.fromReader || Boolean(w.storagePath));
+  const read = w.started && Boolean(w.storagePath);
 
   state.write = null;
   $('writePanel').hidden = true;
@@ -2957,7 +3093,11 @@ function wire() {
   // Clicking a mark offers what can be done to it.
   $('rdBody').addEventListener('click', (e) => {
     const mark = e.target.closest ? e.target.closest('mark.hl') : null;
-    if (!mark) { if (!selectionInBody()) hideTip(); return; }
+    if (!mark) {
+      if (!selectionInBody()) hideTip();
+      tapToEdit(e);
+      return;
+    }
     const row = state.highlights.find((h) => h.id === mark.dataset.id);
     if (!row) return;
     state.mark = row;

@@ -244,3 +244,60 @@ test('a selection still comes back selected', () => {
   const s = toggleBullets(text, 0, 7);
   assert.notEqual(s.selStart, s.selEnd);
 });
+
+// ------------------------------------------------- where a tapped word is
+
+const { rawOffset, lineStart } = require('../format.js');
+
+/* The line on screen and the line in the field are different strings: one
+ * shows bold, the other shows `**bold**`. Tapping a word and landing two
+ * characters early is the kind of bug nobody reports — she would just stop
+ * tapping. */
+test('a plain line maps straight across', () => {
+  for (let i = 0; i <= 5; i += 1) assert.equal(rawOffset('hello', i), i);
+});
+
+test('the marks of a bold word are stepped over', () => {
+  const line = 'a **b** c';
+  assert.equal(rawOffset(line, 0), 0);          // before a
+  assert.equal(rawOffset(line, 2), 4);          // before the bold b
+  assert.equal(rawOffset(line, 3), 7);          // after it, past the closing **
+  assert.equal(rawOffset(line, 5), 9);          // end of the line
+});
+
+test('a caret never lands between two asterisks', () => {
+  const line = '**word** and more';
+  for (let i = 0; i <= 'word and more'.length; i += 1) {
+    const at = rawOffset(line, i);
+    assert.notEqual(line.slice(at - 1, at + 1), '**',
+      `the caret sat inside the marks at rendered ${i}`);
+  }
+});
+
+/* A `**` that is not bold on screen is two characters on screen, and tapping
+ * past it has to count them. Otherwise the one case where the marks are
+ * visible is the one where the caret is wrong. */
+test('a stray mark counts as the characters it shows', () => {
+  assert.equal(rawOffset('2 ** 3', 6), 6);
+});
+
+test('the bullet is a character like any other', () => {
+  assert.equal(rawOffset(`${BULLET}word`, 2), 2);
+});
+
+test('Hebrew counts in characters, not bytes', () => {
+  assert.equal(rawOffset('**שלום** עולם', 4), 8);
+});
+
+test('a line start counts the breaks', () => {
+  const text = 'one\ntwo\nthree';
+  assert.equal(lineStart(text, 0), 0);
+  assert.equal(lineStart(text, 1), 4);
+  assert.equal(lineStart(text, 2), 8);
+  assert.equal(text.slice(lineStart(text, 2)), 'three');
+});
+
+test('a blank line still takes a line', () => {
+  const text = 'one\n\nthree';
+  assert.equal(text.slice(lineStart(text, 2)), 'three');
+});

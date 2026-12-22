@@ -187,9 +187,54 @@
     return String(escapedLine).replace(BOLD, '<strong>$1</strong>');
   }
 
+  /* Where the caret goes when she taps a word she can see.
+   *
+   * The line on screen and the line in the field are not the same string: the
+   * screen shows *bold*, the field shows `**bold**`. Tapping the `b` of a bold
+   * word and landing two characters early would be its own small bug, and the
+   * kind nobody reports — they just stop tapping.
+   *
+   * So the two are walked in step. Only the `**` that `boldSpans` actually
+   * consumed are skipped, found with the same match, so a stray `**` that is
+   * not bold counts as the two characters it is on screen. A caret that lands
+   * on a mark is pushed past it: the marks are not places in her text.
+   */
+  function boldMarks(line) {
+    const skip = new Set();
+    const re = new RegExp(BOLD.source, 'g');
+    let m = re.exec(line);
+    while (m) {
+      const end = m.index + m[0].length;
+      skip.add(m.index).add(m.index + 1).add(end - 2).add(end - 1);
+      m = re.exec(line);
+    }
+    return skip;
+  }
+
+  function rawOffset(rawLine, renderedIndex) {
+    const line = String(rawLine || '');
+    const skip = boldMarks(line);
+    let seen = 0;
+    let i = 0;
+    while (i < line.length && seen < renderedIndex) {
+      if (!skip.has(i)) seen += 1;
+      i += 1;
+    }
+    while (i < line.length && skip.has(i)) i += 1;
+    return i;
+  }
+
+  /** The offset of the start of line `n`, counting the breaks. */
+  function lineStart(text, n) {
+    const lines = String(text || '').split('\n');
+    let at = 0;
+    for (let i = 0; i < n && i < lines.length; i += 1) at += lines[i].length + 1;
+    return at;
+  }
+
   const api = {
     BULLET, lineRange, isBulleted, toggleBullets, continueBullet,
-    wordAt, toggleBold, boldSpans,
+    wordAt, toggleBold, boldSpans, rawOffset, lineStart,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LibraryFormat = api;

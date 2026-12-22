@@ -495,6 +495,10 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
    line of a long item starts. Logical properties, so it hangs from the right
    in a Hebrew item without being told. */
 .ln.bullet { padding-inline-start: 1.25em; text-indent: -1.25em; }
+/* Her own writing opens on a tap, and the pointer is the only thing that says
+   so. Set on the reading page's body, never on a clipping — there a tap is
+   reading, not editing. */
+.body.writable { cursor: text; }
 .body strong { font-weight: 700; }
 .body blockquote {
   margin: 1.2em 0; padding-inline-start: 16px;
