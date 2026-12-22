@@ -70,7 +70,7 @@ password. There is no separate login for the library.
 | Highlights | 1 |
 | Tests | **137**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
-| Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered |
+| Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |

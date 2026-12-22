@@ -172,6 +172,10 @@ Confirmed in the page: undo walks back `• a list item` → `a list item` → e
 typed by hand in English and Hebrew, Enter continuing it, Enter on an empty
 bullet ending it, ⌘B on a Hebrew word inside a bulleted line, the reading view
 in both languages, 375px with no sideways scroll and 36×34 tap targets, dark
-mode, and no console errors. **Not checked on her real phone**, and not against
-a signed-in account — the write screen needs no session, so everything here was
-driven signed out.
+mode, and no console errors. ~~Not checked against a signed-in account~~ —
+**she tested it on the live site herself the same day and it works**, which
+covers the one thing driving it signed out cannot: a note with bullets and bold
+going to Supabase and coming back. **Still not checked on her real phone.**
+
+Everything above was driven signed out, which the write screen allows because it
+needs no session.
