@@ -29,6 +29,10 @@ const state = {
   tag: null,         // the one tag being filtered on, if any
   highlights: [],    // the open item's highlights, as drawn
   mark: null,        // the highlight she just clicked, if any
+  // The conversation about the open PDF, while it is open. It lives here and
+  // nowhere else until she keeps it: leaving the item throws it away, which is
+  // what `Keep as a thought` exists to prevent.
+  chat: null,        // { turns: [{role, text}], asking: boolean } or null
 };
 
 /* ------------------------------------------------- the browser's own copy
@@ -1209,6 +1213,11 @@ async function openItem(id) {
       + 'Reading PDFs and images comes in a later phase.</p>';
   }
 
+  // A conversation belongs to one document, so opening another ends it. Nothing
+  // of it is written down unless she kept it, and that is on purpose.
+  state.chat = null;
+  showAsk(item);
+
   await Promise.all([renderNotes(), renderLinks(), renderHighlights()]);
   readerActions(true);
   $('reader').hidden = false;
@@ -1434,6 +1443,9 @@ async function renderLinks() {
 function closeReader() {
   hideTip();
   readerActions(false);
+  state.chat = null;
+  $('askBox').hidden = true;
+  $('askPanel').hidden = true;
   state.open = null;
   $('reader').hidden = true;
   $('list').hidden = false;
@@ -1455,8 +1467,12 @@ async function renderNotes() {
   const { data } = await db.from('notes').select('*')
     .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
   const rows = data || [];
+  /* `source` is null on everything she has typed, so the mark draws on a kept
+   * transcript and nowhere else. It is here because she chose to keep those in
+   * this list rather than apart from it, and a list of her own thoughts must
+   * not quietly contain something she did not think. */
   $('rdNotes').innerHTML = rows.map((n) => `
-    <li dir="${baseDir(n.body)}">${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+    <li dir="${baseDir(n.body)}">${n.source === 'ai' ? '<span class="who">AI</span>' : ''}${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
   $('rdNotesHead').hidden = rows.length === 0;
   $('noteRow').hidden = true;
   $('noteOpen').hidden = false;
@@ -1913,6 +1929,202 @@ async function askForSummary() {
   // A PDF could never be tagged, because nothing could read it. Now something
   // has, so the recogniser has words to work with for the first time.
   offerTags($('wTitle').value.trim(), out.text, { summary: true });
+}
+
+/* ------------------------------------------- asking about an open PDF
+ *
+ * Her words, 2026-12-26: *"i've now uploaded a pdf and got a good summerise of
+ * it, however, i still would like to explore issues in the same text and
+ * context, i have questions i would like to clarify. i want to be able to
+ * continue the conversation without changing context."*
+ *
+ * **The context she means is two things at once**, and only one of them is the
+ * model's. `api/ask.js` keeps the paper, her summary and the thread in front of
+ * the model on every turn — and this keeps *her* in the same place while it
+ * happens: the conversation opens inside the reading page, under the text she
+ * was reading, with the title, the summary and her reason still above it and
+ * the paper itself still one click away. Nothing navigates anywhere.
+ *
+ * It waits to be asked, like everything expensive here. The offer is one grey
+ * line; the panel is empty until she types. `docs/notes/decisions.md`.
+ */
+
+/* The ceiling, also enforced in `api/ask.js`. Ten questions and ten answers:
+ * every turn re-sends the whole PDF, so a thread that runs away keeps costing
+ * money, and past ten exchanges about one paper the answer is a new
+ * conversation rather than a longer one. */
+const MAX_TURNS = 20;
+
+/* What a kept transcript calls the two of them. English in a Hebrew
+ * conversation, which is a little odd to read and unambiguous, and the
+ * alternative — guessing her language from the thread — is worse. */
+const WHO_SAID = { user: 'You', assistant: 'Claude' };
+
+/* Two conditions, and both are about the file rather than the text.
+ *
+ * - **A PDF with something in storage.** There is nothing else to send. A
+ *   clipped page already has its words on the screen and will get this later —
+ *   her decision, 2026-12-26: PDFs now, the rest after.
+ * - **Not a summary.** It is offered whether or not she has summarised it,
+ *   because a question is sometimes the faster way in. The summary goes along
+ *   as context when there is one, and its absence costs nothing.
+ */
+function showAsk(item) {
+  const offer = Boolean(item) && item.kind === 'pdf' && Boolean(item.storage_path);
+  $('askBox').hidden = !offer;
+  $('askPanel').hidden = true;
+  $('askThread').innerHTML = '';
+  $('askText').value = '';
+  $('askKeep').hidden = true;
+  say($('askState'), '');
+  /* Every one of these is reset because every one of them is left changed by
+   * the item before. `askOpen` is the one that mattered: `openAsk` hides it,
+   * so a second PDF opened after a conversation on the first showed no offer at
+   * all — the panel was shut and the only way back into it was gone. The others
+   * are here for the same reason, found at the same time. */
+  $('askOpen').hidden = false;
+  $('askOpen').textContent = 'Ask about this PDF';
+  $('askSend').disabled = false;
+  $('askText').style.height = 'auto';
+}
+
+function openAsk() {
+  if (!state.open) return;
+  state.chat = state.chat || { turns: [], asking: false, noteId: null };
+  $('askPanel').hidden = false;
+  $('askOpen').hidden = true;
+  $('askText').focus();
+}
+
+/* Closing hides it and keeps the thread.
+ *
+ * She can shut the panel to read a paragraph again and open it where she left
+ * off, which is the whole reason this lives on the reading page. Leaving the
+ * item is what ends a conversation — `openItem` and `closeReader` both clear
+ * it — and that is the one thing `Keep as a thought` is for.
+ */
+function closeAsk() {
+  $('askPanel').hidden = true;
+  $('askOpen').hidden = false;
+  $('askOpen').textContent = (state.chat?.turns.length)
+    ? 'Back to the conversation' : 'Ask about this PDF';
+}
+
+function renderChat() {
+  const turns = state.chat?.turns || [];
+  $('askThread').innerHTML = turns.map((t) => `
+    <div class="askTurn ${t.role === 'user' ? 'mine' : 'theirs'}" dir="${baseDir(t.text)}">${esc(t.text)}</div>`).join('');
+  // Worth keeping once there is something to keep: a question with no answer
+  // under it is not a conversation.
+  const answered = turns.some((t) => t.role === 'assistant');
+  $('askKeep').hidden = !answered;
+  $('askKeep').textContent = state.chat?.noteId ? 'Update the kept thought' : 'Keep as a thought';
+}
+
+/** Her question, the paper, and everything said so far. */
+async function askAbout() {
+  const item = state.open;
+  const chat = state.chat;
+  if (!item || !chat || chat.asking) return;
+
+  const question = $('askText').value.trim();
+  if (!question) return;
+  if (chat.turns.length >= MAX_TURNS) {
+    say($('askState'), 'This conversation is as long as it goes \u2014 open it again for a fresh one.', true);
+    return;
+  }
+
+  // Hers goes up straight away. The answer takes a few seconds and the question
+  // should not sit in the field looking unsent for them.
+  chat.turns.push({ role: 'user', text: question });
+  $('askText').value = '';
+  autoGrow($('askText'));
+  chat.asking = true;
+  $('askSend').disabled = true;
+  renderChat();
+  say($('askState'), 'Reading it\u2026');
+
+  let out = null;
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch('/api/ask', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session?.access_token || ''}`,
+      },
+      body: JSON.stringify({
+        path: item.storage_path,
+        // Her own two pieces of context, sent as they are. The summary of a PDF
+        // is its `body` — that is where `Summarise this PDF` put it.
+        summary: item.body || '',
+        why: item.why || '',
+        turns: chat.turns,
+      }),
+    });
+    out = await r.json();
+  } catch {
+    out = { fault: true, reason: 'it could not be reached' };
+  }
+
+  chat.asking = false;
+  $('askSend').disabled = false;
+
+  if (!out || out.fault || !out.text) {
+    /* A question that was not answered goes back in the field.
+     *
+     * It is hers and she typed it; leaving it in the thread above an error
+     * would mean retyping it, and sending the thread again with an unanswered
+     * question at the end of it would be refused by `api/ask.js` anyway. */
+    chat.turns.pop();
+    $('askText').value = question;
+    autoGrow($('askText'));
+    renderChat();
+    say($('askState'), `Not answered \u2014 ${out?.reason || 'it could not run'}.`, true);
+    return;
+  }
+
+  chat.turns.push({ role: 'assistant', text: out.text });
+  renderChat();
+  say($('askState'), '');
+  $('askThread').lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/* Keeping it, as she asked: *"perhaps even save a transcript of the
+ * conversation with the same view."*
+ *
+ * **One conversation is one note, and keeping it again rewrites that note**
+ * rather than adding a second copy of everything said before. The row carries
+ * `source = 'ai'`, which is the only thing in the notes table that is not hers
+ * and the reason the column exists.
+ */
+async function keepTranscript() {
+  const chat = state.chat;
+  if (!state.open || !chat || !chat.turns.length) return;
+
+  const body = chat.turns
+    .map((t) => `${WHO_SAID[t.role]}: ${t.text}`)
+    .join('\n\n');
+
+  $('askKeep').disabled = true;
+  let error = null;
+  if (chat.noteId) {
+    ({ error } = await db.from('notes').update({ body }).eq('id', chat.noteId));
+  } else {
+    const id = crypto.randomUUID();
+    ({ error } = await db.from('notes')
+      .insert({ id, item_id: state.open.id, body, source: 'ai' }));
+    if (!error) chat.noteId = id;
+  }
+  $('askKeep').disabled = false;
+
+  if (error) {
+    say($('askState'), 'Not kept \u2014 it could not be saved.', true);
+    return;
+  }
+  say($('askState'), 'Kept, under Later thoughts.');
+  renderChat();
+  await renderNotes();
 }
 
 /** Start something of her own. */
@@ -3053,6 +3265,21 @@ function wire() {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
   $('summarise').addEventListener('click', askForSummary);
+
+  /* Asking about the open PDF. The offer, the send, keeping it, and the way
+     out — and nothing here runs until one of them is clicked. */
+  $('askOpen').addEventListener('click', openAsk);
+  $('askSend').addEventListener('click', askAbout);
+  $('askKeep').addEventListener('click', keepTranscript);
+  $('askClose').addEventListener('click', closeAsk);
+  $('askText').addEventListener('input', () => autoGrow($('askText')));
+  /* Enter sends, Shift+Enter makes a line.
+     A question is almost always one line and this is the one field in the app
+     where waiting for a button press would feel wrong. Shift is the way to a
+     second line, which is the convention everywhere else that does this. */
+  $('askText').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askAbout(); }
+  });
 
   /* The two marks. `mousedown` is where the press is stopped, not `click`:
      pressing a button blurs the field, and a blurred textarea has no selection

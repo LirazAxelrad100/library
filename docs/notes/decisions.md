@@ -55,6 +55,85 @@ pages' `[[links]]`, so the pages and the link graph were tied together.
 not one of them was between two of her own saves. Phase 5 starts from her
 highlights and her writing, not from a link graph.
 
+### Asking about a PDF you have already summarised (built 2026-12-26, never run)
+
+Her words: *"i've now uploaded a pdf and got a good summerise of it, however, i
+still would like to explore issues in the same text and context, i have
+questions i would like to clarify. i want to be able to continue the
+conversation without changing context."*
+
+**This is the pull query the rule above was written for**, arriving a week
+early and about one document rather than a search. It is the first thing in the
+app that is a *conversation* rather than a single answer, and it passes the
+test the exception above sets: the offer is a grey line on the reading page
+that does nothing until she clicks it.
+
+It also answers a question she asked on 2026-12-19 and nobody answered then:
+*"not sure if the best approach would be to add ai chat there or send myself to
+actaully read the article."* The reading page got the link to the paper that
+day — `openItem` has the note. **The chat half is this.** Both, in the end: the
+paper is still one click away above the conversation.
+
+**The shape, agreed with her:**
+
+- A quiet **Ask about this PDF** on the reading page. Nothing runs until she
+  clicks it, exactly like *Summarise this PDF* on the write screen.
+- The conversation opens **in the same view**. The title, her summary and her
+  reason stay above it; she never leaves the page. That is the whole request —
+  *"without changing context"* is about her attention as much as the model's.
+- `api/ask.js`, a sibling of `api/summarise.js`: it fetches the PDF with **her
+  own token**, same as the summary does, and sends the paper plus her summary
+  plus her reason plus the conversation so far.
+- **Sonnet, not Opus.** The summary is the product and earns Opus; a follow-up
+  question about a document already summarised is an easier job.
+- `cache_control: { type: 'ephemeral' }` on the document block. The PDF is
+  re-sent every turn — that is what "the same context" costs — and a cached
+  read is a tenth of the price. **Without it the fifth question costs what the
+  first did**, and the feature is not worth having.
+
+**Her three decisions, 2026-12-26:**
+
+1. **The transcript is saved as a "Later thought."** Offered its own table kept
+   apart from her writing, she chose the notes list. **So `notes` gets a
+   `source` column** — null means hers, `'ai'` marks a transcript. The column
+   is not decoration: phase 5 is meant to read her notes *as hers*, and
+   without it a transcript is indistinguishable from something she typed. It is
+   the small `AI` in the margin she settled on 2026-12-15, in a second place.
+2. **PDFs now, clipped articles later.** The panel will take a web clipping
+   with almost no extra work; only the context sent changes.
+3. **She is writing it**, with the steps rather than the code.
+
+**Built the same day, and not yet run by anyone.** `api/ask.js`, the panel
+under the body in the reader, `notes.source`, and 21 tests that stub the
+network — so the suite still costs nothing and still needs no key. What is not
+done: `schema.sql` has the column but **Supabase does not until she runs it**,
+and nothing is pushed. **None of it can be tried locally** — `dev.js` loads no
+key, so `api/ask.js` returns *no key set on the server* on `127.0.0.1` forever,
+exactly as the categoriser does.
+
+**Three things worth knowing before changing it:**
+
+- **The thread lives in `state.chat` and nowhere else.** Leaving the item throws
+  it away, which is what *Keep as a thought* exists to prevent. Closing the
+  panel does not — she can shut it, read a paragraph again, and open it where
+  she left off, which is the whole reason this is on the reading page rather
+  than a screen of its own.
+- **One conversation is one note.** Keeping it twice rewrites the same row
+  instead of storing everything said before a second time; `state.chat.noteId`
+  is how it knows.
+- **A question that was not answered goes back in the field.** It is hers and
+  she typed it. Leaving it in the thread above a red line would mean retyping
+  it, and `api/ask.js` would refuse the thread anyway — it requires a question
+  at the end, not an unanswered one.
+
+**The first bug, found before she ever saw it:** `openAsk` hides the offer, and
+nothing put it back, so a second PDF opened after a conversation on the first
+showed no way in at all. `showAsk` now resets every control the item before it
+could have changed. Written down because the shape of it will recur: **a panel
+that hides its own way in has to be reset by whatever opens the next item**,
+and `openItem` is the only thing that knows an item changed.
+
+
 ## Key decisions
 
 **Who wrote a page is a tag, not a column.** A `made_by` column, an importer rule

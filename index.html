@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 
@@ -219,6 +219,33 @@
 
     <div id="rdBody" class="body" dir="auto"></div>
 
+    <!-- Asking about the PDF she is looking at.
+         Under the text and above her later thoughts, which is where it belongs:
+         a question comes after reading and before the thought it leads to.
+         `#askOpen` is one grey line and is the whole of this until she clicks
+         it — the reading page may not start anything that costs money, and
+         `docs/notes/decisions.md` is why. The panel does not exist on anything
+         but a PDF with a file in storage. -->
+    <section class="ask" id="askBox" hidden>
+      <button class="askOpen" id="askOpen" type="button">Ask about this PDF</button>
+      <div class="askPanel" id="askPanel" hidden>
+        <div id="askThread" class="askThread"></div>
+        <p class="state" id="askState" role="status"></p>
+        <div class="row">
+          <textarea id="askText" rows="2" dir="auto"
+                    placeholder="What do you want to know?"></textarea>
+          <button id="askSend" type="button">Ask</button>
+        </div>
+        <div class="askFoot">
+          <!-- Keeping it is hers to decide and is never automatic: most of
+               these conversations are worth having and not worth storing. -->
+          <button class="quiet" id="askKeep" type="button" hidden>Keep as a thought</button>
+          <span class="spacer"></span>
+          <button class="quiet" id="askClose" type="button">Close</button>
+        </div>
+      </div>
+    </section>
+
     <!-- A thought about the whole item, written later. It sits under the text
          because that is when it is had, and it stays quiet until it is wanted:
          the heading shows only when there are some, and the field opens from a
@@ -251,6 +278,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=2"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

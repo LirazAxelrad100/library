@@ -1,6 +1,7 @@
 {
   "functions": {
     "api/extract.js": { "maxDuration": 30 },
-    "api/summarise.js": { "maxDuration": 60 }
+    "api/summarise.js": { "maxDuration": 60 },
+    "api/ask.js": { "maxDuration": 60 }
   }
 }

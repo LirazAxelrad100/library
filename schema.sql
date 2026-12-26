@@ -81,6 +81,18 @@ create table if not exists notes (
 );
 create index if not exists notes_item on notes (item_id, created_at);
 
+-- `source` says who wrote the note, and it is almost always nobody: a note with
+-- no source is hers, which is every note that existed before 2026-12-26. Only
+-- `'ai'` is set, and only on a kept transcript of a conversation about a PDF.
+--
+-- It is here because she chose to keep those transcripts in the notes list
+-- rather than apart from it, and the notes list is where her own thoughts live.
+-- Phase 5 is meant to read her notes *as hers* — her words about a thing are
+-- the groundwork for any connection it proposes — and without this column a
+-- transcript is indistinguishable from something she typed. The small `AI` in
+-- the margin, settled 2026-12-15 for the time line, in a second place.
+alter table notes add column if not exists source text;
+
 -- ---------------------------------------------------------------------------
 -- highlights — the parts of an item that mattered
 -- ---------------------------------------------------------------------------
@@ -220,8 +232,22 @@ insert into storage.buckets (id, name, public)
 values ('originals', 'originals', false)
 on conflict (id) do nothing;
 
+-- These two had no `drop` in front of them until 2026-12-26, and `own files
+-- delete` below did. So the file's claim to be safe to re-run was still false
+-- six weeks after it was supposedly made true: the 2026-12-15 pass fixed the
+-- six policies on her own tables and missed the two on `storage.objects`,
+-- which are in a different section and were read as different kinds of thing.
+-- They are not. **Any `create policy` in this file needs a `drop` above it.**
+--
+-- How it surfaced, and the part worth remembering: re-running the file to add
+-- one column to `notes` failed here, at line ~235, and **the column was not
+-- added** — the editor runs the whole script as one transaction, so an error
+-- anywhere undoes everything before it. There is no such thing as a partial
+-- run of this file.
+drop policy if exists "own files read" on storage.objects;
 create policy "own files read"   on storage.objects for select to authenticated
   using (bucket_id = 'originals' and owner = auth.uid());
+drop policy if exists "own files write" on storage.objects;
 create policy "own files write"  on storage.objects for insert to authenticated
   with check (bucket_id = 'originals' and owner = auth.uid());
 drop policy if exists "own files delete" on storage.objects;

@@ -431,3 +431,49 @@ anything; a clipped article ignores a tap and carries no line numbers; Back
 from a note lands on the list; Back from a PDF reopens it on the reading page;
 the pencil still opens at the first character. 146 tests. **Not on her phone** —
 a tap there is a finger, and iOS draws its own callout over a selection.
+
+## A conversation about the open PDF (2026-12-26)
+
+The reading page gained its first thing that answers back. The design, her three
+decisions and the bug it has already had are in `docs/notes/decisions.md` under
+"Asking about a PDF you have already summarised"; what belongs here is where it
+sits and why.
+
+**Under the body, above *Later thoughts*.** A question comes after reading and
+before the thought it leads to, so it goes between them. It is a `<section>`
+with the same top rule as the notes block, which makes the bottom of a reading
+page three things in order: the paper, the questions about it, the thoughts
+after it.
+
+**The offer is `.wSummarise` wearing a different id.** Same grey italic serif,
+same no-border, same hover. The two expensive things in this app now look like
+each other and like nothing else in it, which is the only signal she has for
+*this one costs money and waits to be asked*. Keep them matching.
+
+**Her question and the answer are told apart by weight and a rule, not colour.**
+Hers is `--ink` and semi-bold with a 2px border on the inline start; the answer
+is `--ink-soft` and plain. Two tinted bubbles would have made a chat window out
+of a reading page, and the reading page is the product.
+
+**Each turn gets its own direction.** `baseDir` per turn, not on the thread — a
+Hebrew question about an English paper is the ordinary case here, and both have
+to sit against their own margin. `dir="auto"` would have been wrong for the same
+first-strong reason it is always wrong; `docs/notes/text-and-direction.md`.
+
+**Enter sends, Shift+Enter makes a line.** The one field in the app that works
+this way. A question is almost always one line and waiting for a button press
+would feel wrong in a conversation; everywhere else she writes, Enter is a
+newline, because everywhere else she is writing rather than asking.
+
+### A note's line breaks were being thrown away
+
+Found while building this, and older than it. A note is written in a textarea
+and shown in an `li`, and `.notes li` had no `white-space`, so **every line
+break she typed in a later thought arrived as a space.** A thought in three
+paragraphs rendered as one. Nobody noticed because nobody had written a long
+one — a kept transcript is nothing *but* line breaks, which is how it surfaced.
+
+`white-space: pre-wrap` on `.notes li` fixes it, and it fixes it **for
+everything already stored**: the breaks were always in the database, only the
+rendering lost them. So notes she wrote days ago may suddenly look different,
+and that is them looking right for the first time.

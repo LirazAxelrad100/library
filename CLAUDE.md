@@ -68,14 +68,14 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1 |
-| Tests | **146**, passing |
+| Tests | **167**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back leaves to the list** unless the item holds a file |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
-| AI in the app | **Two calls.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. Nothing else |
+| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26, **never run**. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the add panel and its three kind tabs, the
@@ -85,7 +85,7 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
 lived, and the soft delete.
 
-**Never tested, still:** the **swipe-to-delete** built 2026-12-17. ~~File
+**Never tested, still:** **the PDF conversation** built 2026-12-26 — `api/ask.js` has never been called by anything but its tests, and it cannot be: the local server has no key. **It needs the live site, and it needs `notes.source` to exist in Supabase before *Keep as a thought* can work.** And the **swipe-to-delete** built 2026-12-17. ~~File
 upload~~ — **a PDF went through it 2026-12-19**, and it worked; what she saw
 was a red error produced by the app uploading it twice. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
 so when this file still claimed otherwise. 375px in a browser is still not
@@ -189,6 +189,27 @@ constantly in local development, which is accurate and will get annoying.
 the file's own claim to be safe to re-run was false — a second run would have
 stopped at *policy already exists*. Fixed 2026-12-15. It does mean the dialog
 below appears for the whole file.
+
+**~~Fixed 2026-12-15~~ — it was fixed for six of the nine, and the claim above
+was wrong until 2026-12-26.** The two storage policies, `own files read` and
+`own files write`, never got a `drop`: they live in the *File storage* section
+rather than with her own tables and were read as a different kind of thing.
+They are not. Re-running the file to add one column failed at them —
+*`ERROR: 42710: policy "own files read" for table "objects" already exists`* —
+and it will fail at any new `create policy` written without one. **All nine are
+guarded now**, and the count is the check: `grep -c '^create policy'` and
+`grep -c 'drop policy if exists'` must match.
+
+**An error anywhere undoes the whole file.** The editor runs the script as one
+transaction, so when the run above stopped at line ~235 the column added at
+line 94 was rolled back with it — `notes.source` did not exist afterwards,
+though two thirds of the file had "run". **There is no partial run of this
+file**, which is the good news: it is all or nothing, so a failed run leaves
+nothing half-applied to work out. Check the thing you were adding actually
+arrived — PostgREST will say, with no password needed:
+`curl -s "$SUPABASE_URL/rest/v1/<table>?select=<column>&limit=1" -H "apikey: <publishable key>"`
+answers `[]` when the column is there and `42703 column does not exist` when it
+is not.
 
 **Supabase shows a confirmation dialog for anything it reads as destructive**
 ("Potential issue detected"), and the script does **not** run until you click
@@ -412,6 +433,21 @@ read the five points at the top of this file before proposing anything.
    went with them, which proved none joined two of her own saves. The
    groundwork that is left is better anyway: her highlights, each able to carry
    a note, and her reasons. Proposals only, always.
+
+7. **Ask about a PDF — built 2026-12-26, and never run.** A conversation with
+   the model on the reading page, about the PDF she is looking at. Her words:
+   *"i want to be able to continue the conversation without changing context."*
+   **Read "Asking about a PDF you have already summarised" in
+   `docs/notes/decisions.md` before changing any of it** — the shape, the
+   caching that makes it affordable, and her three decisions are there.
+   What exists: `api/ask.js` (Sonnet, the PDF cached between turns), the panel
+   under the body in the reader, `notes.source` for a kept transcript, and 21
+   tests. **Two things are still hers to do:** run `schema.sql` in Supabase so
+   `notes.source` exists, and push. Then the first real conversation is hers —
+   the local server has no key, so nothing of this can be tried on `127.0.0.1`.
+   **Still open, and only use will answer it:** whether Sonnet is enough here,
+   and whether a clipped article should get the same panel (her decision was
+   PDFs first, the rest after).
 
 **Open questions she has not settled, and should not be settled for her:**
 
