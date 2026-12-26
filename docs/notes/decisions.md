@@ -55,7 +55,7 @@ pages' `[[links]]`, so the pages and the link graph were tied together.
 not one of them was between two of her own saves. Phase 5 starts from her
 highlights and her writing, not from a link graph.
 
-### Asking about a PDF you have already summarised (built 2026-12-26, never run)
+### Asking about a PDF you have already summarised (built and working, 2026-12-26)
 
 Her words: *"i've now uploaded a pdf and got a good summerise of it, however, i
 still would like to explore issues in the same text and context, i have
@@ -103,7 +103,14 @@ paper is still one click away above the conversation.
    with almost no extra work; only the context sent changes.
 3. **She is writing it**, with the steps rather than the code.
 
-**Built the same day, and not yet run by anyone.** `api/ask.js`, the panel
+**Built, shipped and confirmed by her the same day** — *"ok, it works."* The
+first conversation with a paper happened on the live site on 2026-12-26, signed
+in, hours after she asked for it. **One control is not separately confirmed:
+*Keep as a thought***, which is the only thing here that writes to
+`notes.source`, so it is the only thing that could still be broken by the
+column.
+
+What was built: `api/ask.js`, the panel
 under the body in the reader, `notes.source`, and 21 tests that stub the
 network — so the suite still costs nothing and still needs no key. What is not
 done: `schema.sql` has the column but **Supabase does not until she runs it**,

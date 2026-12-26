@@ -33,6 +33,11 @@ const state = {
   // nowhere else until she keeps it: leaving the item throws it away, which is
   // what `Keep as a thought` exists to prevent.
   chat: null,        // { turns: [{role, text}], asking: boolean } or null
+  // Both are redrawn from scratch whenever a highlight changes, so both have
+  // to be held: `bodyHtml` is the body exactly as `openItem` built it, the
+  // appended original and all, and `notes` is the rows the list is drawn from.
+  bodyHtml: '',
+  notes: [],
 };
 
 /* ------------------------------------------------- the browser's own copy
@@ -1202,23 +1207,38 @@ async function openItem(id) {
    * move as the `+` on a tag pill. */
   $('rdBody').classList.toggle('writable', isPlainNote(item) && canEdit(item));
 
+  /* Built once and kept, because every highlight redraws it.
+   *
+   * It used to be assigned here and then rebuilt by hand in three other places
+   * with `renderMarkdown(body)` — which was wrong twice over: it rendered one
+   * of her own plain notes as markdown, and it dropped the link to the original
+   * appended below, so highlighting the summary of a PDF took away the only way
+   * to open the paper until she reloaded. `paintReader` draws from this. */
   if (item.body) {
-    $('rdBody').innerHTML = renderBody(item);
-    setDir($('rdBody'), item.body);
-    if (original) $('rdBody').insertAdjacentHTML('beforeend', original);
+    state.bodyHtml = renderBody(item) + (original || '');
   } else if (original) {
-    $('rdBody').innerHTML = original;
+    state.bodyHtml = original;
   } else {
-    $('rdBody').innerHTML = '<p class="meta">No text was stored for this one. '
+    state.bodyHtml = '<p class="meta">No text was stored for this one. '
       + 'Reading PDFs and images comes in a later phase.</p>';
   }
+  $('rdBody').innerHTML = state.bodyHtml;
+  setDir($('rdBody'), item.body);
 
   // A conversation belongs to one document, so opening another ends it. Nothing
   // of it is written down unless she kept it, and that is on purpose.
   state.chat = null;
   showAsk(item);
 
-  await Promise.all([renderNotes(), renderLinks(), renderHighlights()]);
+  /* The notes before the highlights, and not beside them.
+   *
+   * `paintReader` draws a mark into the note it was taken from, so the note has
+   * to exist first. In a `Promise.all` the two finish in whatever order the
+   * network decides, and on the slow half of those orders every mark inside a
+   * note silently did not draw. */
+  state.notes = [];
+  await renderNotes();
+  await Promise.all([renderLinks(), renderHighlights()]);
   readerActions(true);
   $('reader').hidden = false;
   $('list').hidden = true;
@@ -1466,13 +1486,28 @@ function closeReader() {
 async function renderNotes() {
   const { data } = await db.from('notes').select('*')
     .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
-  const rows = data || [];
-  /* `source` is null on everything she has typed, so the mark draws on a kept
+  state.notes = data || [];
+  paintReader();
+}
+
+/* The notes list from `state.notes`. Drawing is separate from fetching because
+ * a note is redrawn every time a highlight inside it changes, and refetching
+ * the list to move one mark would be a network round trip for nothing. */
+function drawNotes() {
+  const rows = state.notes;
+  /* Two spans that are not decoration.
+   *
+   * `.noteText` is the markable root — a highlight taken from a note is found
+   * again inside this span, so the date and the `AI` beside it stay outside
+   * any quote. `data-note` on the `li` is how a mark knows which note it
+   * belongs to when it is drawn back.
+   *
+   * `source` is null on everything she has typed, so `AI` draws on a kept
    * transcript and nowhere else. It is here because she chose to keep those in
    * this list rather than apart from it, and a list of her own thoughts must
    * not quietly contain something she did not think. */
   $('rdNotes').innerHTML = rows.map((n) => `
-    <li dir="${baseDir(n.body)}">${n.source === 'ai' ? '<span class="who">AI</span>' : ''}${esc(n.body)}<span class="when">${esc(when(n.created_at))}</span></li>`).join('');
+    <li data-note="${esc(n.id)}" dir="${baseDir(n.body)}">${n.source === 'ai' ? '<span class="who">AI</span>' : ''}<span class="noteText">${esc(n.body)}</span><span class="when">${esc(when(n.created_at))}</span></li>`).join('');
   $('rdNotesHead').hidden = rows.length === 0;
   $('noteRow').hidden = true;
   $('noteOpen').hidden = false;
@@ -1497,8 +1532,8 @@ const CONTEXT = 40;
 /* The body as one run of plain text, with a note of where each text node
  * starts in it. This is the map between what she selected on screen and what
  * is written down. */
-function bodyText() {
-  const walker = document.createTreeWalker($('rdBody'), NodeFilter.SHOW_TEXT);
+function textMap(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
   let text = '';
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -1507,6 +1542,11 @@ function bodyText() {
   }
   return { text, nodes };
 }
+
+/* It took a root from 2026-12-26. Until then there was one markable thing on
+ * the page and this function knew which it was; now there are several, and
+ * which one a quote belongs to is written down in `highlights.note_id`. */
+function bodyText() { return textMap($('rdBody')); }
 
 function offsetIn(map, node, offset) {
   const found = map.nodes.find((n) => n.node === node);
@@ -1525,15 +1565,36 @@ function pointAt(map, at, atEnd) {
   return last ? { node: last.node, offset: last.len } : null;
 }
 
-/* The selection, if there is one and it is inside the body. */
-function selectionInBody() {
+/* Which markable text a node sits in, if any.
+ *
+ * Two kinds, and the difference is the whole of `note_id`: the item's own text,
+ * which is what could be marked until 2026-12-26, and a single note's words.
+ * A note's `.noteText` span is the root rather than its `<li>`, so the date
+ * under it and the `AI` beside it cannot be selected into a quote — they are
+ * machinery, and a highlight that swallowed them would never match again.
+ */
+function markableRoot(node) {
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  if (!el) return null;
+  if ($('rdBody').contains(el)) return { root: $('rdBody'), noteId: null };
+  const text = el.closest ? el.closest('.noteText') : null;
+  if (text && $('rdNotes').contains(text)) {
+    const li = text.closest('li[data-note]');
+    if (li) return { root: text, noteId: li.dataset.note };
+  }
+  return null;
+}
+
+/* The selection, if there is one and it is in something that can be marked. */
+function selectionInText() {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
   const range = sel.getRangeAt(0);
-  if (!$('rdBody').contains(range.commonAncestorContainer)) return null;
+  const where = markableRoot(range.commonAncestorContainer);
+  if (!where) return null;
   const quote = sel.toString().trim();
   if (quote.length < 2) return null;
-  return { range, quote };
+  return { range, quote, ...where };
 }
 
 /* What a note is for, asked the same way wherever it is asked. */
@@ -1639,8 +1700,34 @@ async function renderHighlights() {
   // The table may not exist yet. The reader is still a reader without it.
   if (error) { state.highlights = []; return; }
   state.highlights = data || [];
+  paintReader();
+}
+
+/* Everything that can carry a mark, rebuilt and then marked.
+ *
+ * **It rebuilds before it paints, so calling it twice draws the same page
+ * rather than marks on top of marks.** That is the whole reason it exists as
+ * one function: the body and the notes are fetched by different calls that
+ * finish in whatever order the network decides, and before this there were
+ * three places that each reset the body by hand and none that reset a note.
+ *
+ * The body comes from `state.bodyHtml` rather than from `renderBody` again,
+ * because `openItem` appends the link to the original after it — and the three
+ * old redraws dropped that link every time she highlighted something, leaving
+ * a PDF with no way to open the paper until she reloaded.
+ */
+function paintReader() {
+  if (!state.open) return;
+  $('rdBody').innerHTML = state.bodyHtml || '';
+  setDir($('rdBody'), state.open.body);
+  drawNotes();
+
   for (const row of state.highlights) {
-    const map = bodyText();                 // re-read: each mark changes the nodes
+    const root = row.note_id
+      ? $('rdNotes').querySelector(`li[data-note="${CSS.escape(row.note_id)}"] .noteText`)
+      : $('rdBody');
+    if (!root) continue;                    // its note is gone, or not drawn yet
+    const map = textMap(root);              // re-read: each mark changes the nodes
     const at = findQuote(map.text, row);
     if (at < 0) continue;                   // the text moved or changed; the row stays
     paint(map, at, at + row.quote.length, row);
@@ -1682,13 +1769,15 @@ function quoteForSelection(picked, map) {
  * are offered at once, and neither is required.
  */
 async function keepSelection(askNote) {
-  const picked = selectionInBody();
+  const picked = selectionInText();
   if (!picked || !state.open) return;
-  const map = bodyText();
+  // The map is of whatever she selected in — the item's text, or one note.
+  const map = textMap(picked.root);
 
   const row = {
     id: crypto.randomUUID(),
     item_id: state.open.id,
+    note_id: picked.noteId,
     ...quoteForSelection(picked, map),
   };
 
@@ -1705,7 +1794,6 @@ async function keepSelection(askNote) {
     if (note && note.trim()) await db.from('highlights').update({ note }).eq('id', row.id);
   }
 
-  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
   await renderHighlights();
 }
 
@@ -1716,7 +1804,6 @@ async function noteOnHighlight() {
   hideTip();
   if (note === null) return;
   await db.from('highlights').update({ note }).eq('id', row.id);
-  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
   await renderHighlights();
 }
 
@@ -1725,7 +1812,6 @@ async function dropHighlight() {
   if (!row) return;
   hideTip();
   await db.from('highlights').update({ deleted: true }).eq('id', row.id);
-  $('rdBody').innerHTML = renderMarkdown(state.open.body || '');
   await renderHighlights();
 }
 
@@ -2193,7 +2279,7 @@ function tapToEdit(e) {
   const item = state.open;
   if (!item || !isPlainNote(item) || !canEdit(item)) return;
   if (state.mark) return;                  // a highlight's tooltip is open
-  if (selectionInBody()) return;           // a drag: she is selecting, not tapping
+  if (selectionInText()) return;           // a drag: she is selecting, not tapping
   if (e.target.closest && e.target.closest('a, img, button')) return;
 
   openWriteFor(item, caretFromTap(e, item));
@@ -3312,7 +3398,7 @@ function wire() {
   // no mouseup to listen for.
   document.addEventListener('selectionchange', debounce(() => {
     if (!state.open || state.mark) return;
-    const picked = selectionInBody();
+    const picked = selectionInText();
     if (!picked) { if (!state.mark) $('hlTip').hidden = true; return; }
     showTip(picked.range.getBoundingClientRect(), { adding: true });
   }, 180));
@@ -3321,10 +3407,22 @@ function wire() {
   $('rdBody').addEventListener('click', (e) => {
     const mark = e.target.closest ? e.target.closest('mark.hl') : null;
     if (!mark) {
-      if (!selectionInBody()) hideTip();
+      if (!selectionInText()) hideTip();
       tapToEdit(e);
       return;
     }
+    const row = state.highlights.find((h) => h.id === mark.dataset.id);
+    if (!row) return;
+    state.mark = row;
+    showTip(mark.getBoundingClientRect(), { adding: false, note: row.note });
+  });
+
+  /* The same offer on a mark inside a note. Not folded into the body's handler
+     because that one also runs `tapToEdit`, and a tap on a note is not a way
+     into the write screen — her notes are edited nowhere yet. */
+  $('rdNotes').addEventListener('click', (e) => {
+    const mark = e.target.closest ? e.target.closest('mark.hl') : null;
+    if (!mark) { if (!selectionInText()) hideTip(); return; }
     const row = state.highlights.find((h) => h.id === mark.dataset.id);
     if (!row) return;
     state.mark = row;

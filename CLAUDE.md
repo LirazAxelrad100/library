@@ -67,15 +67,15 @@ password. There is no separate login for the library.
 | Hidden (`deleted = true`) | 3, all her own doing |
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
-| Highlights | 1 |
-| Tests | **167**, passing |
+| Highlights | 1. **From 2026-12-26 a note can carry them too** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
+| Tests | **171**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back leaves to the list** unless the item holds a file |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
-| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26, **never run**. Nothing else |
+| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26 and **confirmed by her on the live site the same day**. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the add panel and its three kind tabs, the
@@ -85,7 +85,7 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
 lived, and the soft delete.
 
-**Never tested, still:** **the PDF conversation** built 2026-12-26 — `api/ask.js` has never been called by anything but its tests, and it cannot be: the local server has no key. **It needs the live site, and it needs `notes.source` to exist in Supabase before *Keep as a thought* can work.** And the **swipe-to-delete** built 2026-12-17. ~~File
+**Never tested, still:** ~~**the PDF conversation**~~ — **she had the first one on the live site on 2026-12-26**, signed in, the day it was built: *"ok, it works."* **What is still unconfirmed is *Keep as a thought* specifically**, which is the one control that touches the new `notes.source` column; the conversation itself is proven. And the **swipe-to-delete** built 2026-12-17. ~~File
 upload~~ — **a PDF went through it 2026-12-19**, and it worked; what she saw
 was a red error produced by the app uploading it twice. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
 so when this file still claimed otherwise. 375px in a browser is still not
@@ -125,7 +125,9 @@ tagged two pasted paragraphs of her Substack correctly. The recogniser is live.
   — `israel` and `israel-gaza-war` were never the same subject, and nothing
   should merge tags on a guess.
 - **No way to see all highlights at once** either, for the same reason and with
-  the same answer: build it after twenty exist, not before.
+  the same answer: build it after twenty exist, not before. **When it is built
+  it has to show where each one came from**, now that a mark can be taken from
+  a note as well as from the piece itself.
 - **A highlight whose text has changed stops drawing.** By design — the row and
   its note stay — but nothing tells her it has happened. If re-extraction ever
   becomes common, an orphaned highlight needs somewhere to show itself.
@@ -270,6 +272,12 @@ now built into `schema.sql`:
 - **Do not invent a `created_at`.** A default that is right for a new item
   rewrites history on an old one — it nearly reset the saved date of every page
   she edits. Same note.
+- **A highlight knows which text it came from, and `paintReader` is the only
+  thing that draws the reader.** `note_id` null means the item's own words; set
+  means that note's. Rebuild before painting or marks stack on marks, draw the
+  body from `state.bodyHtml` or the link to the original is thrown away, and
+  await the notes *before* the highlights or a mark inside one lands on nothing.
+  All three were real. `docs/notes/reading-and-editing.md`.
 - **A tap edits, a drag highlights — keep them apart.** Tapping her own note
   opens it for writing; a selection in the body must always win, or selecting a
   sentence to highlight would open the piece for editing instead. Only her own
@@ -434,7 +442,7 @@ read the five points at the top of this file before proposing anything.
    groundwork that is left is better anyway: her highlights, each able to carry
    a note, and her reasons. Proposals only, always.
 
-7. **Ask about a PDF — built 2026-12-26, and never run.** A conversation with
+7. **Ask about a PDF — built and working, 2026-12-26.** A conversation with
    the model on the reading page, about the PDF she is looking at. Her words:
    *"i want to be able to continue the conversation without changing context."*
    **Read "Asking about a PDF you have already summarised" in
@@ -442,9 +450,11 @@ read the five points at the top of this file before proposing anything.
    caching that makes it affordable, and her three decisions are there.
    What exists: `api/ask.js` (Sonnet, the PDF cached between turns), the panel
    under the body in the reader, `notes.source` for a kept transcript, and 21
-   tests. **Two things are still hers to do:** run `schema.sql` in Supabase so
-   `notes.source` exists, and push. Then the first real conversation is hers —
-   the local server has no key, so nothing of this can be tried on `127.0.0.1`.
+   tests. **Live from 2026-12-26** (`64397ce`), schema run, and she confirmed
+   it on the live site the same day: *"ok, it works."* Nothing of it can be
+   tried on `127.0.0.1` — the local server has no key, as with the recogniser.
+   **Not separately confirmed: *Keep as a thought***, the one control that
+   writes to `notes.source`.
    **Still open, and only use will answer it:** whether Sonnet is enough here,
    and whether a clipped article should get the same panel (her decision was
    PDFs first, the rest after).

@@ -486,6 +486,10 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   vertical-align: 2px;
 }
 .notes li .when { display: block; color: var(--ink-faint); font-size: 12px; margin-top: 5px; }
+/* The words of the note, and the only part of it a highlight may be taken
+   from: the date under it and the `AI` beside it are machinery, and a quote
+   that swallowed either would never match the note's own text again. */
+.notes li .noteText { display: inline; }
 .notes .row { margin-top: 8px; }
 .notes .row button { align-self: stretch; }
 

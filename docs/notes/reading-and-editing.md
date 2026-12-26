@@ -477,3 +477,61 @@ one — a kept transcript is nothing *but* line breaks, which is how it surfaced
 everything already stored**: the breaks were always in the database, only the
 rendering lost them. So notes she wrote days ago may suddenly look different,
 and that is them looking right for the first time.
+
+## A note can be highlighted (2026-12-26)
+
+**Her use, hours after the conversation shipped:** she kept a transcript, came
+back to it, and tried to mark the line that answered her question —
+
+> You: what is "reproaches" in this context?
+> Claude: It means blaming or faulting himself…
+
+— and could not. Nothing was broken. **Highlighting had only ever looked inside
+`#rdBody`**, the item's own text, and a note is not in it. The conversation
+panel is not in it either. So the most interesting sentence on the page was the
+one sentence that could not be marked.
+
+Offered three ways out, she chose the widest: **a highlight now remembers which
+text it came from**, so a kept transcript *and* any later thought of her own can
+be marked.
+
+**`highlights.note_id`, null for the article.** Null on every highlight made
+before today, because the article was the only markable thing there was. The
+column is not bookkeeping: a highlight stores the words and goes looking for
+them again when the page draws, so without it a mark taken from a note would be
+hunted for in the article, never found, and silently stop drawing — **it would
+look like it had worked and then lose it**, which is worse than not offering it.
+
+**`.noteText` is the root, not the `<li>`.** The date under a note and the `AI`
+beside a transcript are machinery; a quote that swallowed either would never
+match the note's own text again.
+
+**`paintReader` is now the only thing that draws the reader.** It rebuilds the
+body and the notes from their stored text and then paints every mark on them,
+which makes it idempotent by construction — calling it twice draws the same
+page rather than marks on top of marks.
+
+### Two bugs it uncovered, both older than it
+
+**Highlighting a PDF's summary took away the link to the paper.** The three
+places that redrew after a highlight each did
+`$('rdBody').innerHTML = renderMarkdown(state.open.body)`, which rebuilds the
+body **without the original appended under it** — so the *Open the original*
+line vanished until she reloaded. That is the same loss `openItem` was fixed for
+on 2026-12-19, reintroduced from a different direction. `state.bodyHtml` now
+holds the body as `openItem` built it, link and all, and `paintReader` draws
+from that.
+
+**The same three lines rendered her own plain notes as markdown.** `openItem`
+chooses `renderPlain` or `renderMarkdown` by what the item is; the redraws
+always chose markdown. Highlighting a sentence in her own writing re-rendered it
+under the rules her writing is explicitly not subject to. Nobody had highlighted
+their own note yet, which is the only reason it had not been seen.
+
+### And one the change could have introduced
+
+`renderNotes` and `renderHighlights` ran beside each other in a `Promise.all`.
+A mark is drawn into the note it came from, so the note has to be on the page
+first — and in a `Promise.all` the two finish in whatever order the network
+decides. On the slow half of those orders every mark inside a note would
+silently not draw. The notes are awaited first now, and a test holds the order.

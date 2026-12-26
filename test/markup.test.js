@@ -204,7 +204,10 @@ test('tapping to edit gives way to a selection, and to her clippings', () => {
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   const fn = app.slice(app.indexOf('function tapToEdit'));
   const body = fn.slice(0, fn.indexOf('\n}'));
-  assert.ok(body.includes('selectionInBody()'), 'a drag has to stay a highlight');
+  // `selectionInBody` until 2026-12-26, when a note became markable too and the
+  // function had to say *which* text the selection was in. The guard is the
+  // same one: a drag anywhere markable is a highlight, not a way into editing.
+  assert.ok(body.includes('selectionInText()'), 'a drag has to stay a highlight');
   assert.ok(body.includes('isPlainNote(item)'), 'only her own writing opens on a tap');
   assert.ok(body.includes('state.mark'), "an open highlight's tooltip comes first");
 });
@@ -257,4 +260,62 @@ test('the page loads the scripts the app reads on load', () => {
     assert.match(html, new RegExp(`<script src="${file}`),
       `index.html does not load ${file}, which app.js reads as window.${global}`);
   }
+});
+
+/* Highlighting a note — her use, 2026-12-26.
+ *
+ * She kept a transcript of a conversation about a PDF, came back to it, and
+ * tried to mark the line that answered her question. She could not: the
+ * highlighter only ever looked inside the item's own text. These four guards
+ * are what makes a note markable, and each of them has a way of looking
+ * harmless to remove.
+ */
+test('a highlight remembers which text it was taken from', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('async function keepSelection'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.ok(body.includes('note_id: picked.noteId'),
+    'without this a mark from a note is hunted for in the article and never found');
+  assert.ok(body.includes('textMap(picked.root)'),
+    'the quote has to be cut from the text it was selected in');
+});
+
+test('a note offers its words to be marked, and nothing else of itself', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function markableRoot'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  assert.ok(body.includes(".closest('.noteText')"),
+    'the date and the AI mark must stay outside any quote');
+  const draw = app.slice(app.indexOf('function drawNotes'));
+  assert.ok(draw.slice(0, draw.indexOf('\n}')).includes('data-note='),
+    'a mark needs to know which note to draw itself back into');
+});
+
+/* The three hand-rolled redraws that `paintReader` replaced each did
+ * `renderMarkdown(state.open.body)`, which rendered one of her own plain notes
+ * as markdown and threw away the link to the original appended under it — so
+ * highlighting the summary of a PDF took away the only way to open the paper. */
+test('redrawing the reader keeps the link to the original', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('function paintReader'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  assert.ok(body.includes('state.bodyHtml'),
+    'the body is redrawn from what openItem built, original and all');
+  assert.ok(!body.includes('renderMarkdown('),
+    'rebuilding with renderMarkdown drops the original and mis-renders a plain note');
+});
+
+/* `paintReader` draws a mark into the note it came from, so the note has to be
+ * on the page first. Run beside each other in a `Promise.all`, the two finish
+ * in whatever order the network decides, and on half of those orders every
+ * mark inside a note silently did not draw. */
+test('the notes are on the page before the marks are painted', () => {
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const fn = app.slice(app.indexOf('async function openItem'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  const notes = body.indexOf('await renderNotes()');
+  const marks = body.indexOf('renderHighlights()');
+  assert.ok(notes > -1 && marks > notes, 'renderNotes has to be awaited first');
+  assert.ok(!/Promise\.all\(\[renderNotes/.test(body),
+    'they cannot race: a mark would land on a note that is not drawn yet');
 });

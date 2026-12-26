@@ -93,6 +93,23 @@ create index if not exists notes_item on notes (item_id, created_at);
 -- the margin, settled 2026-12-15 for the time line, in a second place.
 alter table notes add column if not exists source text;
 
+-- `note_id` says which text a highlight was taken out of, and it is null on
+-- every highlight made before 2026-12-26: null means the item's own text, which
+-- was the only thing that could be marked until then.
+--
+-- Her use, the day the PDF conversation shipped: she kept a transcript, came
+-- back to it, and tried to mark the line that answered her question. She could
+-- not — the highlighter only ever looked inside the item's body, and a note is
+-- not in it. A highlight stores the words rather than a position, and goes
+-- looking for them again when the page draws; without this column a mark taken
+-- from a note would be hunted for in the article, never found, and silently
+-- stop drawing. It would look like it had worked and then lose it.
+--
+-- `on delete cascade`: deleting a note takes its marks with it, as deleting an
+-- item already takes everything of its own.
+alter table highlights add column if not exists note_id text references notes(id) on delete cascade;
+create index if not exists highlights_note on highlights (note_id);
+
 -- ---------------------------------------------------------------------------
 -- highlights — the parts of an item that mattered
 -- ---------------------------------------------------------------------------
