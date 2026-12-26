@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 
@@ -43,6 +43,12 @@
     </button>
     <button class="iconBtn" id="addBtn" type="button" title="Save something" aria-label="Save something">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
+    </button>
+    <!-- With the other things done to a whole item. It was a grey line above
+         the text and she could not find it while looking for it (2026-12-26):
+         actions live up here or under the text, and nowhere else. -->
+    <button class="iconBtn" id="summarise" type="button" title="Summarise" aria-label="Summarise" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8z"/><path d="M19 16v5"/><path d="M16.5 18.5h5"/></svg>
     </button>
     <button class="iconBtn" id="editBtn" type="button" title="Edit" aria-label="Edit" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10a2.1 2.1 0 00-3-3L5 16l-1 4z"/></svg>
@@ -205,9 +211,7 @@
 
     </header>
 
-    <!-- On a PDF with no text yet, and on a long article with no summary yet.
-         One line, and nothing runs until she clicks it. -->
-    <button class="askOpen rdSummarise" id="summarise" type="button" hidden>Summarise this PDF</button>
+    <!-- What the Summarise icon at the top has to say: reading, or why not. -->
     <p class="state" id="summariseState" role="status"></p>
 
     <!-- An article's summary: beside the text, never in it, and marked AI. -->
@@ -281,6 +285,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=2"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>

@@ -375,3 +375,10 @@ test('nothing summarises by itself', () => {
   const calls = app.match(/(?<!function )\b(summariseArticle|askForSummary)\(/g) || [];
   assert.equal(calls.length, 2, 'only the button may start it');
 });
+
+test('Summarise is with the icons at the top, and leaves with them', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const bar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>'));
+  assert.ok(bar.includes('id="summarise"'), 'she looked for it and could not find it anywhere else');
+  assert.ok(bodyOf('readerActions').includes("$('summarise').hidden = true"));
+});

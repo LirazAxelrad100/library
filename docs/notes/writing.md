@@ -507,4 +507,16 @@ double click asking once, leaving and returning, Hebrew and English paragraphs,
 a highlight surviving a reopen, delete, and a fault. **Not checked:** the real
 model, her account and the phone.
 
+**Her first use, the same day**, on the live site with the real model: *"the
+summery is good, but perhaps a bit long"*, and about the button: *"i totally
+missed it and i was looking for it... we have icons on top and options in text
+at the bottom, i think we need to use either one of those and not add a new
+location."* So:
+
+- **It is an icon at the top**, beside the pencil, for articles and PDFs. It
+  acts on the whole item, as Edit and Delete do, and a summary is wanted
+  before reading, so the bottom of the page was the wrong end.
+- **An article's summary is 120 words at most** (`SHORT` in `api/summarise.js`).
+  A PDF keeps the longer one, because there the summary is the only text.
+
 **Left for later:** asking questions about an article, as a PDF has.

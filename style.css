@@ -482,9 +482,7 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
 /* ----------------------------------------------- asking about a PDF
 
    The offer is one grey serif line and nothing else, because the reading page
-   may not start anything expensive on its own: it is the same control as
-   `Summarise this PDF` above it, in the same voice, so that the two
-   expensive things in this app look like each other and like nothing else.
+   may not start anything expensive on its own.
    `docs/notes/decisions.md` — it waits to be asked. */
 .ask { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
 .askOpen {
@@ -493,8 +491,6 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   font-size: 18px; line-height: 1.7; font-style: italic;
   color: var(--ink-faint); cursor: pointer;
 }
-.rdSummarise { display: block; margin-top: 24px; }
-.rdSummarise[hidden] { display: none; }
 /* Boxed like a note, so it reads as something about the article and not as its
    first paragraphs. */
 .rdSummary {

@@ -62,6 +62,21 @@ Rules:
 - If the document is unreadable — a scan with no text layer, a broken file —
   say exactly that in one line and nothing else.`;
 
+/* An article's summary sits above the article, so it only has to say what is in
+ * there. The first ones used the guide above and she found them good but long:
+ * *"i would be happy with a shorter more compact and precise summery."* A PDF
+ * keeps the longer one, because there the summary is the text. */
+const SHORT = `
+
+This one must be short, and these limits replace the shape described above:
+- One sentence saying what it is and its main claim.
+- Then three to five short paragraphs of one sentence each: the points that
+  matter most, the most important first, with the concrete names, numbers and
+  conclusions rather than a description of the topic.
+- 120 words at the very most in all, and fewer for a short text. No closing line about the author.
+- Every sentence must say something specific. Leave out examples, background
+  and anything repeated.`;
+
 async function whoIsIt(auth) {
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: SUPABASE_ANON_KEY, authorization: auth },
@@ -83,7 +98,7 @@ function articleFrom({ title, text }) {
   if (!words) return { reason: 'there is no text to read' };
   if (words.length > MAX_CHARS) return { reason: 'the text is too long to read in one go' };
   const name = String(title || '').trim().slice(0, 300);
-  return { block: { type: 'text', text: `<document title=${JSON.stringify(name)}>\n${words}\n</document>` } };
+  return { block: { type: 'text', text: `<document title=${JSON.stringify(name)}>\n${words}\n</document>` }, guide: GUIDE + SHORT };
 }
 
 /** A PDF: read out of storage, as her. */
@@ -149,7 +164,7 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: MAX_TOKENS,
-        system: GUIDE,
+        system: read.guide || GUIDE,
         messages: [{
           role: 'user',
           // The document goes before the question: the API reads a request in

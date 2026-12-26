@@ -1955,6 +1955,7 @@ function readerActions(on) {
   $('addBtn').hidden = on;
   $('editBtn').hidden = !on;
   $('deleteBtn').hidden = !on;
+  if (!on) $('summarise').hidden = true;   // `showSummarise` decides when it shows
 }
 
 function hideTopActions() { $('findBtn').hidden = true; $('addBtn').hidden = true; }
@@ -2027,7 +2028,9 @@ function showSummarise() {
   const pdf = Boolean(item) && item.kind === 'pdf' && Boolean(item.storage_path)
     && !String(item.body || '').trim();
   const article = canSummariseText(item) && state.summary === null;
-  $('summarise').textContent = article ? 'Summarise this article' : 'Summarise this PDF';
+  const name = article ? 'Summarise this article' : 'Summarise this PDF';
+  $('summarise').title = name;
+  $('summarise').setAttribute('aria-label', name);
   $('summarise').hidden = !((pdf || article) && !summarising.has(item.id));
 }
 
