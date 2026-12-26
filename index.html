@@ -214,7 +214,7 @@
     <!-- What the Summarise icon at the top has to say: reading, or why not. -->
     <p class="state" id="summariseState" role="status"></p>
 
-    <!-- An article's summary: beside the text, never in it, and marked AI. -->
+    <!-- The summary: beside the text, never in it, and marked AI. -->
     <section class="rdSummary" id="rdSummary" aria-label="AI summary" hidden>
       <div class="rdSummaryHead">
         <span class="who">AI</span> <span>Summary</span>
@@ -226,13 +226,13 @@
 
     <div id="rdBody" class="body" dir="auto"></div>
 
-    <!-- Asking about the PDF she is looking at.
+    <!-- Asking about what she is reading, article or PDF.
          Under the text and above her later thoughts, which is where it belongs:
          a question comes after reading and before the thought it leads to.
          `#askOpen` is one grey line and is the whole of this until she clicks
          it — the reading page may not start anything that costs money, and
-         `docs/notes/decisions.md` is why. The panel does not exist on anything
-         but a PDF with a file in storage. -->
+         `docs/notes/decisions.md` is why. It is offered wherever Summarise
+         is: `sourceOf` in app.js decides. -->
     <section class="ask" id="askBox" hidden>
       <button class="askOpen" id="askOpen" type="button">Ask about this PDF</button>
       <div class="askPanel" id="askPanel" hidden>
@@ -285,6 +285,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=2"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>

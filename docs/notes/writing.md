@@ -519,4 +519,31 @@ location."* So:
 - **An article's summary is 120 words at most** (`SHORT` in `api/summarise.js`).
   A PDF keeps the longer one, because there the summary is the only text.
 
-**Left for later:** asking questions about an article, as a PDF has.
+## An article and a PDF are the same thing (2026-12-26)
+
+Her question: *"why would we have a different, in terms of features and ui,
+between a captured article or uploaded pdf?"* There was no reason, only the
+order things were built in. Her decision: *"Make them the same."*
+
+- **One summary box.** A PDF's summary used to fill the item's body, where
+  nothing said it was not hers. It now goes in the same box as an article's.
+  **PDF summaries written before this stay in the body**, untouched, because she
+  may have edited or marked them; the star is offered there too.
+- **One length, 200 to 250 words.** With no limit it was *"a bit long"*, at 120
+  words *"a bit to short... something in the middle"*. This overtakes the 120
+  words above, and the longer summary a PDF had.
+- **One Ask**, now on articles too, sent as text and cached like the PDF.
+- **`sourceOf`** in `app.js` decides what can be read, for both features;
+  **`lib/source.js`** turns it into what the model is given, for both endpoints.
+- **Search reads summaries** (`foundBySummary`), or moving a PDF's summary out
+  of the body would have made the PDF impossible to find by its contents.
+- **Found on the way:** `api/ask.js` counted its own answers against the limit
+  for her questions, so any answer over 2,000 characters ended the
+  conversation with *"that question is too long"*. Fixed, with a test.
+
+**What is still different, and real:** a PDF's own text is not stored, so the
+paper itself cannot be highlighted. A bigger job, to be decided by itself.
+
+**Checked** in a browser with a fake database and fake answers: summary, Ask
+and search on both, and an old PDF summary left alone. **Not checked:** the
+real model at the new length, and a real question about an article.

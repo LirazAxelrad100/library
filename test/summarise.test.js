@@ -238,7 +238,7 @@ test('an article is read from its text, and no file is fetched', async () => {
   assert.ok(!content[0].text.includes('pic.png'), 'picture addresses are not worth paying for');
   assert.equal(content[1].text, 'Summarise this document.');
   const { system } = JSON.parse(sent.find((c) => c.url.includes('anthropic')).init.body);
-  assert.match(system, /120 words/, 'an article gets the short summary');
+  assert.match(system, /200 to 250 words/);
 });
 
 test('an empty or enormous text never reaches the model', async () => {

@@ -100,7 +100,8 @@ paper is still one click away above the conversation.
    without it a transcript is indistinguishable from something she typed. It is
    the small `AI` in the margin she settled on 2026-12-15, in a second place.
 2. **PDFs now, clipped articles later.** The panel will take a web clipping
-   with almost no extra work; only the context sent changes.
+   with almost no extra work; only the context sent changes. *Done the same
+   day; `docs/notes/writing.md`, last section.*
 3. **She is writing it**, with the steps rather than the code.
 
 **Built, shipped and confirmed by her the same day** — *"ok, it works."* The

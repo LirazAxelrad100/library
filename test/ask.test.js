@@ -360,3 +360,32 @@ test('a Hebrew file name is fetched at the right address', async () => {
   const call = sent.find((c) => c.url.includes('/storage/'));
   assert.ok(call.url.endsWith(`/originals/${USER}/${encodeURIComponent('המאמר שלי.pdf')}`));
 });
+
+// ------------------------------------------------------ an article, not a file
+
+test('an article is asked about from its text, cached, with no file fetched', async () => {
+  process.env.LIBRARY_AI_KEY = 'test-key';
+  const sent = [];
+  stubFetch({ user: okUser, model: okModel }, sent);
+  const res = fakeRes();
+  await handler(req({ body: { title: 'On attention', text: 'The words.', turns: ONE_QUESTION } }), res);
+  assert.equal(res.body.text, 'It says so on page four.');
+  assert.ok(!sent.some((c) => c.url.includes('/storage/')));
+  const [doc, question] = modelBody(sent).messages[0].content;
+  assert.ok(doc.text.includes('The words.') && doc.text.includes('On attention'));
+  assert.deepEqual(doc.cache_control, { type: 'ephemeral' });
+  assert.equal(question.text, 'What does it say about attention?');
+});
+
+test('a long answer does not end the conversation', async () => {
+  process.env.LIBRARY_AI_KEY = 'test-key';
+  const sent = [];
+  stubFetch({ user: okUser, file: okFile, model: okModel }, sent);
+  const res = fakeRes();
+  await handler(req({ body: { path: MINE, turns: [
+    { role: 'user', text: 'What is it?' },
+    { role: 'assistant', text: 'x'.repeat(5000) },
+    { role: 'user', text: 'And then?' },
+  ] } }), res);
+  assert.equal(res.body.text, 'It says so on page four.');
+});

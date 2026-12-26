@@ -350,16 +350,9 @@ test('a late tag goes to its own item, not to whatever the field holds now', () 
     'a tag still landing would be missing from the field, and saveTags would delete it');
 });
 
-test('a summary is checked against the text as it is when it arrives', () => {
-  const ask = bodyOf('askForSummary');
-  assert.ok(ask.indexOf('await bodyNow(') > ask.indexOf('await fetchSummary('),
-    'her words may have been written while it was reading');
-  assert.ok(ask.indexOf('await bodyNow(') < ask.indexOf('changeItem('), 'checked before, not after');
-});
-
-/* An article already has a text, so its summary lives beside it (2026-12-26). */
-test("an article's summary never touches the article", () => {
-  const fn = bodyOf('summariseArticle');
+/* A summary lives beside the text, for an article and a PDF alike (2026-12-26). */
+test('a summary never touches the text', () => {
+  const fn = bodyOf('summarise');
   assert.ok(!fn.includes('changeItem('), 'the text of the article must stay as it was saved');
   assert.ok(fn.includes('source: SUMMARY'), 'it has to be marked as not hers');
   assert.ok(bodyOf('renderNotes').includes('n.source !== SUMMARY'),
@@ -372,8 +365,8 @@ test('a summary can be highlighted, and a mark finds its way back to it', () => 
 });
 
 test('nothing summarises by itself', () => {
-  const calls = app.match(/(?<!function )\b(summariseArticle|askForSummary)\(/g) || [];
-  assert.equal(calls.length, 2, 'only the button may start it');
+  const calls = app.match(/(?<!function )(?<![\w.'])summarise\(\)/g) || [];
+  assert.equal(calls.length, 1, 'only the button may start it');
 });
 
 test('Summarise is with the icons at the top, and leaves with them', () => {
@@ -381,4 +374,16 @@ test('Summarise is with the icons at the top, and leaves with them', () => {
   const bar = html.slice(html.indexOf('<header class="topbar">'), html.indexOf('</header>'));
   assert.ok(bar.includes('id="summarise"'), 'she looked for it and could not find it anywhere else');
   assert.ok(bodyOf('readerActions').includes("$('summarise').hidden = true"));
+});
+
+/* Her question: "why would we have a different, in terms of features and ui,
+ * between a captured article or uploaded pdf?" (2026-12-26) */
+test('an article and a PDF are offered the same things', () => {
+  for (const name of ['showSummarise', 'summarise', 'showAsk', 'askAbout']) {
+    assert.ok(bodyOf(name).includes('sourceOf('), `${name} decides for itself what can be read`);
+  }
+});
+
+test('a PDF can still be found by what its summary says', () => {
+  assert.ok(bodyOf('loadItems').includes('foundBySummary('));
 });

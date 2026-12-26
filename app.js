@@ -38,7 +38,7 @@ const state = {
   // appended original and all, and `notes` is the rows the list is drawn from.
   bodyHtml: '',
   notes: [],
-  // The AI's summary of an article: its row, null when there is none, and
+  // The AI's summary of the open item: its row, null when there is none, and
   // undefined until that is known, so nothing is offered too early.
   summary: undefined,
 };
@@ -724,7 +724,9 @@ async function loadItems() {
 
   // Only the whole stream is worth keeping; a search result is a slice of it.
   if (!state.query) store.remember(data || []);
-  state.items = store.view(data || []);
+  const found = data || [];
+  if (state.query) found.push(...await foundBySummary(state.query, found));
+  state.items = store.view(found);
 
   // Tags, for the suggestion row and the entries.
   const ids = state.items.map((it) => it.id);
@@ -737,6 +739,21 @@ async function loadItems() {
     }
   }
   renderList();
+}
+
+/* Items whose summary answers the search, that nothing else about them did.
+ *
+ * A PDF has no text of its own here, so its summary is the only thing that can
+ * find it by what it says. `search_items` reads `items` alone. */
+async function foundBySummary(query, already) {
+  const { data: rows } = await db.from('notes').select('item_id')
+    .eq('source', SUMMARY).eq('deleted', false)
+    .textSearch('body', query, { type: 'websearch', config: 'simple' });
+  const have = new Set(already.map((it) => it.id));
+  const ids = [...new Set((rows || []).map((r) => r.item_id))].filter((id) => !have.has(id));
+  if (!ids.length) return [];
+  const { data } = await db.from('items').select(CARD_COLUMNS).in('id', ids).eq('deleted', false);
+  return data || [];
 }
 
 /* Every tag she has used, most-used first.
@@ -1522,10 +1539,11 @@ async function renderNotes() {
   showSummarise();
 }
 
-/* The AI's summary of an article, above the text and apart from it.
+/* The AI's summary, above the text and apart from it, for an article and a PDF
+ * alike. A PDF's used to fill the item's empty body, where nothing said it was
+ * not hers; those written before 2026-12-26 are still there.
  *
- * A PDF's summary fills the item's empty body. An article already has a body,
- * and nothing may be put over it, so this is a row in `notes` marked
+ * Nothing may be put over the text, so this is a row in `notes` marked
  * `source: 'summary'`: it can be highlighted like any note (`note_id`), it is
  * deleted with its item, and it is never mistaken for something she thought. */
 const SUMMARY = 'summary';
@@ -2001,37 +2019,39 @@ function showWriteFields() {
   $('wText').placeholder = captured ? '' : 'Write.';
 }
 
-/* The offer to summarise, on the reading page.
+/* What the model can be given of an item, or null when there is nothing worth
+ * giving.
  *
- * It was on the write screen until 2026-12-26, on the empty text field. It
- * moved when a captured PDF started opening here instead: the summary, the
- * highlighting and the questions are now all in the one place.
+ * **An article and a PDF are the same thing here** — her question, 2026-12-26:
+ * *"why would we have a different, in terms of features and ui, between a
+ * captured article or uploaded pdf?"* This is the one place that knows which is
+ * which: a PDF is sent as its file, an article as its text. Summarise and Ask
+ * are both offered on exactly what this returns something for.
  *
- * **Three conditions, and all of them matter.** A PDF, because an image has
- * nothing to read. In storage, because that is what gets read. And no text
- * yet: this fills the item's body, and nothing may ever be put over words that
- * are already there. It never runs by itself \u2014 `docs/notes/decisions.md`.
+ * An article has to be somebody else's writing and long enough for either to
+ * save her anything. Neither ever runs by itself: `docs/notes/decisions.md`.
  */
-const summarising = new Set();      // ids being read now; she may leave and return
+const WORTH_READING = 1500;         // characters, about 250 words
 
-/* An article is offered one too, from 2026-12-26, when it is somebody else's
- * writing, long enough for a summary to save her anything, and has none yet. */
-const WORTH_SUMMARISING = 1500;     // characters, about 250 words
-
-function canSummariseText(item) {
-  return Boolean(item) && item.kind !== 'pdf' && item.kind !== 'image' && !isPlainNote(item)
-    && String(item.body || '').trim().length >= WORTH_SUMMARISING;
+function sourceOf(item) {
+  if (!item) return null;
+  if (item.kind === 'pdf') return item.storage_path ? { path: item.storage_path } : null;
+  if (item.kind === 'image' || isPlainNote(item)) return null;
+  const text = String(item.body || '');
+  return text.trim().length >= WORTH_READING ? { title: item.title || '', text } : null;
 }
+
+/** What to call it, to her. */
+const nameOf = (item) => (item?.kind === 'pdf' ? 'this PDF' : 'this article');
+
+const summarising = new Set();      // ids being read now; she may leave and return
 
 function showSummarise() {
   const item = state.open;
-  const pdf = Boolean(item) && item.kind === 'pdf' && Boolean(item.storage_path)
-    && !String(item.body || '').trim();
-  const article = canSummariseText(item) && state.summary === null;
-  const name = article ? 'Summarise this article' : 'Summarise this PDF';
+  const name = `Summarise ${nameOf(item)}`;
   $('summarise').title = name;
   $('summarise').setAttribute('aria-label', name);
-  $('summarise').hidden = !((pdf || article) && !summarising.has(item.id));
+  $('summarise').hidden = !(sourceOf(item) && state.summary === null && !summarising.has(item.id));
 }
 
 /** Ask the server. Always an answer, never a throw. */
@@ -2052,19 +2072,20 @@ async function fetchSummary(what) {
   }
 }
 
-/* An article's summary goes beside the text, so unlike the PDF's there are no
- * words of hers it could land on. It is kept even if she has left the page. */
-async function summariseArticle() {
+/* The summary goes beside the text and never into it, so there are no words of
+ * hers it could land on. It is kept even if she has left the page. */
+async function summarise() {
   const item = state.open;
-  if (!canSummariseText(item) || state.summary !== null || summarising.has(item.id)) return;
+  const what = sourceOf(item);
+  if (!what || state.summary !== null || summarising.has(item.id)) return;
 
-  const { id } = item;
+  const { id, title, kind } = item;
   const tell = (message, bad) => {
     if (state.open?.id === id) { say($('summariseState'), message, bad); showSummarise(); }
   };
   summarising.add(id);
   tell('Reading it\u2026');
-  const out = await fetchSummary({ title: item.title, text: item.body });
+  const out = await fetchSummary(what);
 
   let fault = '';
   if (!out || out.fault || !out.text) {
@@ -2077,74 +2098,16 @@ async function summariseArticle() {
   summarising.delete(id);
   if (!fault && state.open?.id === id) await renderNotes();
   tell(fault, Boolean(fault));
+
+  // An article was tagged by its text when it was saved. A PDF had none, so
+  // this is the first time there are words to tag it by.
+  if (!fault && kind === 'pdf') {
+    if (!(state.itemTags?.[id] || []).length) addTags(id, suggestTags(title, out.text));
+    recognise(title, out.text, { summary: true, id });
+  }
 }
 
-/* What the item's text is at this moment, not when the page was opened.
- * Null when the item is gone, or when it could not be checked. */
-async function bodyNow(id) {
-  const waiting = store.queue()[id];
-  if (waiting?.deleted) return null;
-  if (typeof waiting?.body === 'string') return waiting.body;
-  const { data } = await db.from('items').select('body').eq('id', id).maybeSingle();
-  return data ? (data.body || '') : null;
-}
-
-/** Read it, and put what comes back where the text goes. */
-async function askForSummary() {
-  const item = state.open;
-  if (!item || summarising.has(item.id) || !item.storage_path) return;
-  if (String(item.body || '').trim()) { showSummarise(); return; }
-
-  const { id, title } = item;
-  // She can walk away while it reads, so nothing is said on another item's page.
-  const tell = (message, bad) => {
-    if (state.open?.id === id) { say($('summariseState'), message, bad); showSummarise(); }
-  };
-  summarising.add(id);
-  tell('Reading it\u2026');
-
-  const out = await fetchSummary({ path: item.storage_path });
-  summarising.delete(id);
-
-  if (!out || out.fault || !out.text) {
-    tell(`Not summarised \u2014 ${out?.reason || 'it could not run'}.`, true);
-    return;
-  }
-
-  // The pencil was pressed meanwhile: the field is the text now, and it is
-  // filled only if she has left it empty.
-  if (state.write?.id === id) {
-    if ($('wText').value.trim()) return;
-    $('wText').value = out.text;
-    lastTextLength = out.text.length;
-    setDir($('wText'), out.text);
-    autoGrow($('wText'));
-    saveWrite();
-    revealTags();
-    offerTags(title, out.text, { summary: true });
-    return;
-  }
-
-  // Checked again now that the answer is here. Hers to overwrite, never ours.
-  const now = await bodyNow(id).catch(() => null);
-  if (now === null || now.trim() || state.write?.id === id) {
-    tell('Not summarised \u2014 the text here could not be replaced safely.', true);
-    return;
-  }
-
-  changeItem(id, { body: out.text });
-  if (state.open?.id === id) {
-    state.bodyHtml = bodyHtmlFor(state.open);
-    paintReader();
-    setDir($('rdBody'), out.text);
-  }
-  tell('');
-  // Something has read it, so there are words to tag it by at last.
-  if (!(state.itemTags?.[id] || []).length) addTags(id, suggestTags(title, out.text));
-  recognise(title, out.text, { summary: true, id });
-}
-
-/* ------------------------------------------- asking about an open PDF
+/* ------------------------------------------- asking about an open item
  *
  * Her words, 2026-12-26: *"i've now uploaded a pdf and got a good summerise of
  * it, however, i still would like to explore issues in the same text and
@@ -2173,18 +2136,13 @@ const MAX_TURNS = 20;
  * alternative — guessing her language from the thread — is worse. */
 const WHO_SAID = { user: 'You', assistant: 'Claude' };
 
-/* Two conditions, and both are about the file rather than the text.
+/* Offered on whatever Summarise is, article or PDF: see `sourceOf`.
  *
- * - **A PDF with something in storage.** There is nothing else to send. A
- *   clipped page already has its words on the screen and will get this later —
- *   her decision, 2026-12-26: PDFs now, the rest after.
- * - **Not a summary.** It is offered whether or not she has summarised it,
- *   because a question is sometimes the faster way in. The summary goes along
- *   as context when there is one, and its absence costs nothing.
+ * It is offered whether or not she has summarised it, because a question is sometimes the faster way in. The summary goes along as
+ * context when there is one, and its absence costs nothing.
  */
 function showAsk(item) {
-  const offer = Boolean(item) && item.kind === 'pdf' && Boolean(item.storage_path);
-  $('askBox').hidden = !offer;
+  $('askBox').hidden = !sourceOf(item);
   $('askPanel').hidden = true;
   $('askThread').innerHTML = '';
   $('askText').value = '';
@@ -2196,7 +2154,7 @@ function showAsk(item) {
    * all — the panel was shut and the only way back into it was gone. The others
    * are here for the same reason, found at the same time. */
   $('askOpen').hidden = false;
-  $('askOpen').textContent = 'Ask about this PDF';
+  $('askOpen').textContent = `Ask about ${nameOf(item)}`;
   $('askSend').disabled = false;
   $('askText').style.height = 'auto';
 }
@@ -2220,7 +2178,7 @@ function closeAsk() {
   $('askPanel').hidden = true;
   $('askOpen').hidden = false;
   $('askOpen').textContent = (state.chat?.turns.length)
-    ? 'Back to the conversation' : 'Ask about this PDF';
+    ? 'Back to the conversation' : `Ask about ${nameOf(state.open)}`;
 }
 
 function renderChat() {
@@ -2267,10 +2225,10 @@ async function askAbout() {
         authorization: `Bearer ${session?.access_token || ''}`,
       },
       body: JSON.stringify({
-        path: item.storage_path,
-        // Her own two pieces of context, sent as they are. The summary of a PDF
-        // is its `body` — that is where `Summarise this PDF` put it.
-        summary: item.body || '',
+        ...sourceOf(item),
+        // Two pieces of context, sent as they are. A PDF summarised before
+        // 2026-12-26 has its summary in the body, which is why that is read too.
+        summary: state.summary?.body || (item.kind === 'pdf' && item.body) || '',
         why: item.why || '',
         turns: chat.turns,
       }),
@@ -3554,8 +3512,7 @@ function wire() {
   $('wTitle').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
-  $('summarise').addEventListener('click', () => (
-    state.open?.kind === 'pdf' ? askForSummary() : summariseArticle()));
+  $('summarise').addEventListener('click', () => summarise());
   $('dropSummary').addEventListener('click', dropSummary);
 
   /* Asking about the open PDF. The offer, the send, keeping it, and the way

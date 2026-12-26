@@ -68,7 +68,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **183**, passing |
+| Tests | **186**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
 | Capturing | **A clipped page, a link or a file opens on the reading page** (2026-12-26), so she can highlight at once. **Confirmed by her on the live site the same day**, with a Substack note she clipped and highlighted. A Substack note is found by the number in its address (`docs/notes/extractor.md`). `docs/notes/writing.md` |
@@ -76,7 +76,7 @@ password. There is no separate login for the library.
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
-| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** the *Summarise* icon at the top of the reading page (2026-12-26). `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26 and **confirmed by her on the live site the same day**. Nothing else |
+| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF or an article, Opus, **only when she clicks** the *Summarise* icon at the top of the reading page (2026-12-26). `api/ask.js` answers questions about either on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26 and **confirmed by her on the live site the same day**. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the add panel and its three kind tabs, the
@@ -342,6 +342,9 @@ now built into `schema.sql`:
   for days: the tagger, the way back from the write screen, and the reading
   page, which showed a stored file only when there was no text and so hid the
   paper behind its own summary. `docs/notes/writing.md`.
+- **An article and a PDF get the same features and the same screen.**
+  `sourceOf` in `app.js` and `lib/source.js` are the only places that know which
+  is which. The one real difference: a PDF's own text is not stored.
 - **No new places for actions.** On the reading page they are the icons at the
   top or the lines under the text. A line above the text was missed by her while
   she was looking for it (2026-12-26).
@@ -350,10 +353,9 @@ now built into `schema.sql`:
   page and does nothing until she clicks it. Anything that reads
   a whole document, or costs real money, must be a thing she starts. Never an
   upload, never a save, never a page opening. `docs/notes/decisions.md`.
-- **Nothing writes over her words.** The summary checks there is no text three
-  times — drawing the offer, taking the click, and again when the answer
-  arrives — and is dropped rather than merged if she started writing
-  meanwhile. `docs/notes/writing.md`.
+- **Nothing writes over her words.** ~~The summary checks there is no text three
+  times.~~ From 2026-12-26 no summary is put in an item's text at all: it is a
+  row of its own, beside it. `docs/notes/writing.md`.
 - **Do not make her tag things by hand.** Offered five buttons to tap, her
   answer was *"no reason for me to do it manually."* Buttons are for fixing a
   wrong guess, never for doing the work.
@@ -460,17 +462,17 @@ read the five points at the top of this file before proposing anything.
    **All of it confirmed by her the same day**, including *Keep as a thought*
    and then marking a line inside the transcript it saved.
    **Still open, and only use will answer it:** whether Sonnet is enough here,
-   and whether a clipped article should get the same panel (her decision was
-   PDFs first, the rest after).
+   ~~and whether a clipped article should get the same panel~~ (it did, the same
+   day: *"make them the same"*).
 
-8. **Summarise an article — built 2026-12-26, live, and used by her the same
-   day.** The summary was good but long, so it is now 120 words at most, and she
-   could not find the button, so it is an icon at the top. Both changes wait
-   for her verdict.
-   A row in `notes` with `source: 'summary'`, drawn in its own block above the
-   text and never in her list of thoughts. No schema change. Nothing of it can run on
-   `127.0.0.1`: the local server has no key. `docs/notes/writing.md`,
-   last section.
+8. ~~**Summarise an article.**~~ **Built 2026-12-26 and used by her the same
+   day.** Then her question, *"why would we have a different... between a
+   captured article or uploaded pdf?"*, made the two the same: one summary box,
+   one length (200 to 250 words), one Ask. `docs/notes/writing.md`, last
+   section. **Waiting for her:** the new length, a PDF's summary in the box,
+   and the first question about an article.
+9. **Highlighting inside a PDF.** Would need its text kept, not only the file.
+   Raised 2026-12-26 as a separate, bigger decision. Hers to make.
 
 **Open questions she has not settled, and should not be settled for her:**
 

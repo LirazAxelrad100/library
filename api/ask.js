@@ -1,5 +1,5 @@
-// Vercel serverless function: a question about a PDF she has saved, an answer
-// about that PDF, and the conversation so far kept in front of the model.
+// Vercel serverless function: a question about a PDF or an article she has
+// saved, an answer about it, and the conversation so far kept in front of the model.
 //
 // Her words, 2026-12-26: *"i've now uploaded a pdf and got a good summerise of
 // it, however, i still would like to explore issues in the same text and
@@ -39,11 +39,11 @@
 'use strict';
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY } = require('../lib/supabase.js');
+const source = require('../lib/source.js');
 
 const MODEL = 'claude-sonnet-5-6';
 const MAX_TOKENS = 1500;            // an answer, not an essay
 const TIMEOUT_MS = 55000;           // under the 60s in vercel.json
-const MAX_BYTES = 5 * 1024 * 1024;  // the upload's own ceiling, in config.js
 
 /* Why there is a ceiling on the conversation at all.
  *
@@ -119,7 +119,9 @@ function readTurns(raw) {
   for (const t of raw) {
     const text = String((t && t.text) || '').trim();
     if (!text) return { fault: 'one of the messages is empty' };
-    if (text.length > MAX_QUESTION) return { fault: 'that question is too long' };
+    // Hers only. An answer is longer than a question, and counting it stopped
+    // the conversation after any long one.
+    if (t.role !== 'assistant' && text.length > MAX_QUESTION) return { fault: 'that question is too long' };
     turns.push({ role: (t && t.role) === 'assistant' ? 'assistant' : 'user', text });
   }
   // The model is being asked something, so the last word has to be hers.
@@ -137,12 +139,8 @@ module.exports = async function handler(req, res) {
   if (!user) return res.status(401).json({ error: 'Sign in first.' });
 
   const body = req.body || {};
-  const path = String(body.path || '');
-  // Her own folder, and nothing clever. Row level security would refuse anyway;
-  // this refuses sooner and says so plainly.
-  if (!path || !path.startsWith(`${user.id}/`) || path.includes('..')) {
-    return res.status(400).json({ fault: true, reason: 'that file is not one of yours' });
-  }
+  const refused = source.check(body, user);
+  if (refused) return res.status(refused.status).json({ fault: true, reason: refused.reason });
 
   const read = readTurns(body.turns);
   if (read.fault) return res.status(400).json({ fault: true, reason: read.fault });
@@ -153,24 +151,8 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ fault: true, reason: 'no key set on the server' });
   }
 
-  // The path is one stored key, so each segment is encoded and the slashes are
-  // kept. A file name with a space or a Hebrew letter is ordinary here.
-  const encoded = path.split('/').map(encodeURIComponent).join('/');
-  const file = await fetch(`${SUPABASE_URL}/storage/v1/object/originals/${encoded}`, {
-    headers: { apikey: SUPABASE_ANON_KEY, authorization: auth },
-  });
-  if (!file.ok) {
-    return res.status(200).json({
-      fault: true,
-      reason: file.status === 404 ? 'the file is not in storage' : `storage answered ${file.status}`,
-    });
-  }
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (!bytes.length) return res.status(200).json({ fault: true, reason: 'the file is empty' });
-  if (bytes.length > MAX_BYTES) {
-    return res.status(200).json({ fault: true, reason: 'the file is too big to read' });
-  }
+  const given = await source.load(body, auth);
+  if (given.reason) return res.status(200).json({ fault: true, reason: given.reason });
 
   const context = preamble(
     String(body.summary || '').trim().slice(0, MAX_CONTEXT),
@@ -191,15 +173,7 @@ module.exports = async function handler(req, res) {
   const messages = [{
     role: 'user',
     content: [
-      {
-        type: 'document',
-        source: {
-          type: 'base64',
-          media_type: 'application/pdf',
-          data: bytes.toString('base64'),
-        },
-        cache_control: { type: 'ephemeral' },
-      },
+      { ...given.block, cache_control: { type: 'ephemeral' } },
       { type: 'text', text: context + turns[0].text },
     ],
   }];
