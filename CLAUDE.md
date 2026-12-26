@@ -67,7 +67,7 @@ password. There is no separate login for the library.
 | Hidden (`deleted = true`) | 3, all her own doing |
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
-| Highlights | 1. **From 2026-12-26 a note can carry them too** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
+| Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
 | Tests | **171**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back leaves to the list** unless the item holds a file |
@@ -85,7 +85,7 @@ the month-jump strip, the WIKI AI tab, the *Only mine* and *AI notes* chips,
 and — from 2026-12-17 — **Re-read** itself, **Archive** in all four places it
 lived, and the soft delete.
 
-**Never tested, still:** ~~**the PDF conversation**~~ — **she had the first one on the live site on 2026-12-26**, signed in, the day it was built: *"ok, it works."* **What is still unconfirmed is *Keep as a thought* specifically**, which is the one control that touches the new `notes.source` column; the conversation itself is proven. And the **swipe-to-delete** built 2026-12-17. ~~File
+**Never tested, still:** ~~**the PDF conversation**~~ — **all of it ran on the live site on 2026-12-26**, signed in, the day it was built: the conversation (*"ok, it works"*), *Keep as a thought*, and then a highlight taken from the kept transcript. Both new columns have carried real rows. And the **swipe-to-delete** built 2026-12-17. ~~File
 upload~~ — **a PDF went through it 2026-12-19**, and it worked; what she saw
 was a red error produced by the app uploading it twice. ~~The phone~~ — **she used it on her own iPhone on 2026-12-16** and said
 so when this file still claimed otherwise. 375px in a browser is still not
@@ -453,8 +453,8 @@ read the five points at the top of this file before proposing anything.
    tests. **Live from 2026-12-26** (`64397ce`), schema run, and she confirmed
    it on the live site the same day: *"ok, it works."* Nothing of it can be
    tried on `127.0.0.1` — the local server has no key, as with the recogniser.
-   **Not separately confirmed: *Keep as a thought***, the one control that
-   writes to `notes.source`.
+   **All of it confirmed by her the same day**, including *Keep as a thought*
+   and then marking a line inside the transcript it saved.
    **Still open, and only use will answer it:** whether Sonnet is enough here,
    and whether a clipped article should get the same panel (her decision was
    PDFs first, the rest after).

@@ -105,10 +105,10 @@ paper is still one click away above the conversation.
 
 **Built, shipped and confirmed by her the same day** — *"ok, it works."* The
 first conversation with a paper happened on the live site on 2026-12-26, signed
-in, hours after she asked for it. **One control is not separately confirmed:
-*Keep as a thought***, which is the only thing here that writes to
-`notes.source`, so it is the only thing that could still be broken by the
-column.
+in, hours after she asked for it. **Every part of it ran that day**, including
+*Keep as a thought* — and then the kept transcript was highlighted, which is
+what sent the next piece of work off (`docs/notes/reading-and-editing.md`, "A
+note can be highlighted").
 
 What was built: `api/ask.js`, the panel
 under the body in the reader, `notes.source`, and 21 tests that stub the

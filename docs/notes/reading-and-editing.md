@@ -535,3 +535,8 @@ A mark is drawn into the note it came from, so the note has to be on the page
 first — and in a `Promise.all` the two finish in whatever order the network
 decides. On the slow half of those orders every mark inside a note would
 silently not draw. The notes are awaited first now, and a test holds the order.
+
+**Confirmed by her on the live site, 2026-12-26**, the day it was built: she
+marked the line inside the kept transcript that had sent her looking for this in
+the first place. The feature's first use was the use it was built for, which is
+rare enough here to write down.
