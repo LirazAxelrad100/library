@@ -38,6 +38,9 @@ const state = {
   // appended original and all, and `notes` is the rows the list is drawn from.
   bodyHtml: '',
   notes: [],
+  // The AI's summary of an article: its row, null when there is none, and
+  // undefined until that is known, so nothing is offered too early.
+  summary: undefined,
 };
 
 /* ------------------------------------------------- the browser's own copy
@@ -1237,7 +1240,9 @@ async function openItem(id) {
   $('rdBody').innerHTML = state.bodyHtml;
   setDir($('rdBody'), item.body);
 
-  say($('summariseState'), '');
+  state.summary = undefined;
+  drawSummary();
+  say($('summariseState'), summarising.has(item.id) ? 'Reading it\u2026' : '');
   showSummarise();
 
   // A conversation belongs to one document, so opening another ends it. Nothing
@@ -1505,10 +1510,50 @@ function closeReader() {
  * no passage to select.
  */
 async function renderNotes() {
+  const { id } = state.open;
   const { data } = await db.from('notes').select('*')
-    .eq('item_id', state.open.id).eq('deleted', false).order('created_at');
-  state.notes = data || [];
+    .eq('item_id', id).eq('deleted', false).order('created_at');
+  if (state.open?.id !== id) return;       // she has opened something else
+  const rows = data || [];
+  // The summary is a note in the table and never one in her list.
+  state.notes = rows.filter((n) => n.source !== SUMMARY);
+  if (data) state.summary = rows.filter((n) => n.source === SUMMARY).pop() || null;
   paintReader();
+  showSummarise();
+}
+
+/* The AI's summary of an article, above the text and apart from it.
+ *
+ * A PDF's summary fills the item's empty body. An article already has a body,
+ * and nothing may be put over it, so this is a row in `notes` marked
+ * `source: 'summary'`: it can be highlighted like any note (`note_id`), it is
+ * deleted with its item, and it is never mistaken for something she thought. */
+const SUMMARY = 'summary';
+
+function drawSummary() {
+  const row = state.summary;
+  $('rdSummary').hidden = !row;
+  // Each paragraph on the side its own language belongs to.
+  $('rdSummaryText').innerHTML = !row ? '' : row.body.split(/\n+/).filter((p) => p.trim())
+    .map((p) => `<p dir="${baseDir(p)}">${esc(p)}</p>`).join('');
+}
+
+/* Really deleted, like everything here, and its marks go with it. */
+async function dropSummary() {
+  const row = state.summary;
+  if (!row || !state.open) return;
+  const marked = state.highlights.some((h) => h.note_id === row.id);
+  if (!confirm(marked
+    ? 'Delete this summary, and what you highlighted in it?'
+    : 'Delete this summary?')) return;
+  const { error } = await db.from('notes').delete().eq('id', row.id);
+  if (error) { say($('summariseState'), `Not deleted. ${error.message}`, true); return; }
+  if (state.summary?.id !== row.id) return;
+  hideTip();
+  state.summary = null;
+  state.highlights = state.highlights.filter((h) => h.note_id !== row.id);
+  paintReader();
+  showSummarise();
 }
 
 /* The notes list from `state.notes`. Drawing is separate from fetching because
@@ -1598,6 +1643,9 @@ function markableRoot(node) {
   const el = node.nodeType === 1 ? node : node.parentElement;
   if (!el) return null;
   if ($('rdBody').contains(el)) return { root: $('rdBody'), noteId: null };
+  if (state.summary && $('rdSummaryText').contains(el)) {
+    return { root: $('rdSummaryText'), noteId: state.summary.id };
+  }
   const text = el.closest ? el.closest('.noteText') : null;
   if (text && $('rdNotes').contains(text)) {
     const li = text.closest('li[data-note]');
@@ -1742,11 +1790,14 @@ function paintReader() {
   $('rdBody').innerHTML = state.bodyHtml || '';
   setDir($('rdBody'), state.open.body);
   drawNotes();
+  drawSummary();
 
   for (const row of state.highlights) {
-    const root = row.note_id
-      ? $('rdNotes').querySelector(`li[data-note="${CSS.escape(row.note_id)}"] .noteText`)
-      : $('rdBody');
+    let root = $('rdBody');
+    if (row.note_id && row.note_id === state.summary?.id) root = $('rdSummaryText');
+    else if (row.note_id) {
+      root = $('rdNotes').querySelector(`li[data-note="${CSS.escape(row.note_id)}"] .noteText`);
+    }
     if (!root) continue;                    // its note is gone, or not drawn yet
     const map = textMap(root);              // re-read: each mark changes the nodes
     const at = findQuote(map.text, row);
@@ -1949,7 +2000,7 @@ function showWriteFields() {
   $('wText').placeholder = captured ? '' : 'Write.';
 }
 
-/* The offer to read a PDF, on the reading page.
+/* The offer to summarise, on the reading page.
  *
  * It was on the write screen until 2026-12-26, on the empty text field. It
  * moved when a captured PDF started opening here instead: the summary, the
@@ -1962,10 +2013,67 @@ function showWriteFields() {
  */
 const summarising = new Set();      // ids being read now; she may leave and return
 
+/* An article is offered one too, from 2026-12-26, when it is somebody else's
+ * writing, long enough for a summary to save her anything, and has none yet. */
+const WORTH_SUMMARISING = 1500;     // characters, about 250 words
+
+function canSummariseText(item) {
+  return Boolean(item) && item.kind !== 'pdf' && item.kind !== 'image' && !isPlainNote(item)
+    && String(item.body || '').trim().length >= WORTH_SUMMARISING;
+}
+
 function showSummarise() {
   const item = state.open;
-  $('summarise').hidden = !(item && item.kind === 'pdf' && item.storage_path
-    && !String(item.body || '').trim() && !summarising.has(item.id));
+  const pdf = Boolean(item) && item.kind === 'pdf' && Boolean(item.storage_path)
+    && !String(item.body || '').trim();
+  const article = canSummariseText(item) && state.summary === null;
+  $('summarise').textContent = article ? 'Summarise this article' : 'Summarise this PDF';
+  $('summarise').hidden = !((pdf || article) && !summarising.has(item.id));
+}
+
+/** Ask the server. Always an answer, never a throw. */
+async function fetchSummary(what) {
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch('/api/summarise', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${session?.access_token || ''}`,
+      },
+      body: JSON.stringify(what),
+    });
+    return await r.json();
+  } catch {
+    return { fault: true, reason: 'it could not be reached' };
+  }
+}
+
+/* An article's summary goes beside the text, so unlike the PDF's there are no
+ * words of hers it could land on. It is kept even if she has left the page. */
+async function summariseArticle() {
+  const item = state.open;
+  if (!canSummariseText(item) || state.summary !== null || summarising.has(item.id)) return;
+
+  const { id } = item;
+  const tell = (message, bad) => {
+    if (state.open?.id === id) { say($('summariseState'), message, bad); showSummarise(); }
+  };
+  summarising.add(id);
+  tell('Reading it\u2026');
+  const out = await fetchSummary({ title: item.title, text: item.body });
+
+  let fault = '';
+  if (!out || out.fault || !out.text) {
+    fault = `Not summarised \u2014 ${out?.reason || 'it could not run'}.`;
+  } else {
+    const { error } = await db.from('notes')
+      .insert({ id: crypto.randomUUID(), item_id: id, body: out.text, source: SUMMARY });
+    if (error) fault = `The summary was not saved. ${error.message}`;
+  }
+  summarising.delete(id);
+  if (!fault && state.open?.id === id) await renderNotes();
+  tell(fault, Boolean(fault));
 }
 
 /* What the item's text is at this moment, not when the page was opened.
@@ -1992,21 +2100,7 @@ async function askForSummary() {
   summarising.add(id);
   tell('Reading it\u2026');
 
-  let out = null;
-  try {
-    const { data: { session } } = await db.auth.getSession();
-    const r = await fetch('/api/summarise', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${session?.access_token || ''}`,
-      },
-      body: JSON.stringify({ path: item.storage_path }),
-    });
-    out = await r.json();
-  } catch {
-    out = { fault: true, reason: 'it could not be reached' };
-  }
+  const out = await fetchSummary({ path: item.storage_path });
   summarising.delete(id);
 
   if (!out || out.fault || !out.text) {
@@ -3457,7 +3551,9 @@ function wire() {
   $('wTitle').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); $('wText').focus(); }
   });
-  $('summarise').addEventListener('click', askForSummary);
+  $('summarise').addEventListener('click', () => (
+    state.open?.kind === 'pdf' ? askForSummary() : summariseArticle()));
+  $('dropSummary').addEventListener('click', dropSummary);
 
   /* Asking about the open PDF. The offer, the send, keeping it, and the way
      out — and nothing here runs until one of them is clicked. */
@@ -3527,14 +3623,16 @@ function wire() {
   /* The same offer on a mark inside a note. Not folded into the body's handler
      because that one also runs `tapToEdit`, and a tap on a note is not a way
      into the write screen — her notes are edited nowhere yet. */
-  $('rdNotes').addEventListener('click', (e) => {
+  const onNoteMark = (e) => {
     const mark = e.target.closest ? e.target.closest('mark.hl') : null;
     if (!mark) { if (!selectionInText()) hideTip(); return; }
     const row = state.highlights.find((h) => h.id === mark.dataset.id);
     if (!row) return;
     state.mark = row;
     showTip(mark.getBoundingClientRect(), { adding: false, note: row.note });
-  });
+  };
+  $('rdNotes').addEventListener('click', onNoteMark);
+  $('rdSummaryText').addEventListener('click', onNoteMark);
 
   window.addEventListener('scroll', () => { if (state.mark) hideTip(); }, { passive: true });
 

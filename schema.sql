@@ -82,8 +82,10 @@ create table if not exists notes (
 create index if not exists notes_item on notes (item_id, created_at);
 
 -- `source` says who wrote the note, and it is almost always nobody: a note with
--- no source is hers, which is every note that existed before 2026-12-26. Only
--- `'ai'` is set, and only on a kept transcript of a conversation about a PDF.
+-- no source is hers, which is every note that existed before 2026-12-26.
+-- `'ai'` is a kept transcript of a conversation about a PDF, and `'summary'` is
+-- the AI's summary of an article, which draws above the text and not in her
+-- list. Anything that reads her notes *as hers* takes only the null ones.
 --
 -- It is here because she chose to keep those transcripts in the notes list
 -- rather than apart from it, and the notes list is where her own thoughts live.

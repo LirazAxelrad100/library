@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
 
@@ -205,10 +205,20 @@
 
     </header>
 
-    <!-- Where the text would be, on a PDF that has none yet. One line, and
-         nothing runs until she clicks it. -->
+    <!-- On a PDF with no text yet, and on a long article with no summary yet.
+         One line, and nothing runs until she clicks it. -->
     <button class="askOpen rdSummarise" id="summarise" type="button" hidden>Summarise this PDF</button>
     <p class="state" id="summariseState" role="status"></p>
+
+    <!-- An article's summary: beside the text, never in it, and marked AI. -->
+    <section class="rdSummary" id="rdSummary" aria-label="AI summary" hidden>
+      <div class="rdSummaryHead">
+        <span class="who">AI</span> <span>Summary</span>
+        <span class="spacer"></span>
+        <button class="quiet small" id="dropSummary" type="button">Delete</button>
+      </div>
+      <div id="rdSummaryText"></div>
+    </section>
 
     <div id="rdBody" class="body" dir="auto"></div>
 
@@ -271,6 +281,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=2"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>

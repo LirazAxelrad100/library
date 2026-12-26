@@ -220,3 +220,33 @@ test('a file name with a space and Hebrew is fetched at the right address', asyn
   assert.ok(call.url.endsWith(`/originals/${USER}/${encodeURIComponent('item-מאמר חדש.pdf')}`));
   assert.ok(!call.url.includes(' '), 'the address must not carry a raw space');
 });
+
+/* An article is sent as its own text, from the page she is reading. */
+test('an article is read from its text, and no file is fetched', async () => {
+  process.env.LIBRARY_AI_KEY = 'test-key';
+  const sent = [];
+  stubFetch({ user: okUser, model: okModel }, sent);
+  const res = fakeRes();
+  await handler(req({
+    body: { title: 'On attention', text: 'The words.\n\n![a chart][1]\n\n[1]: https://x.test/pic.png' },
+  }), res);
+  assert.equal(res.body.text, 'It is a paper about attention.');
+  assert.ok(!sent.some((c) => c.url.includes('/storage/')));
+
+  const { content } = JSON.parse(sent.find((c) => c.url.includes('anthropic')).init.body).messages[0];
+  assert.ok(content[0].text.includes('The words.') && content[0].text.includes('On attention'));
+  assert.ok(!content[0].text.includes('pic.png'), 'picture addresses are not worth paying for');
+  assert.equal(content[1].text, 'Summarise this document.');
+});
+
+test('an empty or enormous text never reaches the model', async () => {
+  process.env.LIBRARY_AI_KEY = 'test-key';
+  for (const text of ['  ', 'x'.repeat(300001)]) {
+    const sent = [];
+    stubFetch({ user: okUser }, sent);
+    const res = fakeRes();
+    await handler(req({ body: { text } }), res);
+    assert.equal(res.body.fault, true);
+    assert.ok(!sent.some((c) => c.url.includes('anthropic')));
+  }
+});

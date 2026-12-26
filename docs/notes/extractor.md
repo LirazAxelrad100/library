@@ -406,5 +406,5 @@ is not there (a selection of hers), the ordinary search carries on. A note
 found this way may be short without the "very little text" warning.
 
 Checked on the real page, as a signed-out browser has it and as the server
-fetches it. **Not checked:** her own signed-in page, and a note that quotes
-another note or a post.
+fetches it. **Confirmed by her the same day**, signed in, on the live site: the
+right note was saved. **Not checked:** a note that quotes another note or a post.

@@ -352,7 +352,26 @@ test('a late tag goes to its own item, not to whatever the field holds now', () 
 
 test('a summary is checked against the text as it is when it arrives', () => {
   const ask = bodyOf('askForSummary');
-  assert.ok(ask.indexOf('await bodyNow(') > ask.indexOf("fetch('/api/summarise'"),
+  assert.ok(ask.indexOf('await bodyNow(') > ask.indexOf('await fetchSummary('),
     'her words may have been written while it was reading');
   assert.ok(ask.indexOf('await bodyNow(') < ask.indexOf('changeItem('), 'checked before, not after');
+});
+
+/* An article already has a text, so its summary lives beside it (2026-12-26). */
+test("an article's summary never touches the article", () => {
+  const fn = bodyOf('summariseArticle');
+  assert.ok(!fn.includes('changeItem('), 'the text of the article must stay as it was saved');
+  assert.ok(fn.includes('source: SUMMARY'), 'it has to be marked as not hers');
+  assert.ok(bodyOf('renderNotes').includes('n.source !== SUMMARY'),
+    'it must not appear in the list of her own thoughts');
+});
+
+test('a summary can be highlighted, and a mark finds its way back to it', () => {
+  assert.ok(bodyOf('markableRoot').includes("$('rdSummaryText')"));
+  assert.ok(bodyOf('paintReader').includes("$('rdSummaryText')"));
+});
+
+test('nothing summarises by itself', () => {
+  const calls = app.match(/(?<!function )\b(summariseArticle|askForSummary)\(/g) || [];
+  assert.equal(calls.length, 2, 'only the button may start it');
 });

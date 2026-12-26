@@ -1,4 +1,5 @@
-// Vercel serverless function: a PDF she has saved in, a summary of it out.
+// Vercel serverless function: a PDF or an article she has saved in, a summary
+// of it out. A PDF arrives as a storage path, an article as its own text.
 //
 // Her words, 2026-12-19: *"when a file is upload, i want the option to as for
 // ai summery of the file content, and i want that summery to appear in the text
@@ -37,6 +38,7 @@ const MODEL = 'claude-opus-5-5';
 const MAX_TOKENS = 2000;            // a summary, not a retelling
 const TIMEOUT_MS = 55000;           // under the 60s in vercel.json
 const MAX_BYTES = 5 * 1024 * 1024;  // the upload's own ceiling, in config.js
+const MAX_CHARS = 300000;           // an article, not a book: about 50,000 words
 
 const GUIDE = `You are summarising a document a person has saved to her personal
 library, so that months from now she can tell what it was and whether she wants
@@ -69,25 +71,29 @@ async function whoIsIt(auth) {
   return user && user.id ? user : null;
 }
 
-module.exports = async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+/* An article: the text she already has, sent from the page she is reading.
+ *
+ * The addresses of its pictures sit at the foot of the body (`withImageRefs`
+ * in `api/extract.js`). They are long, they say nothing, and they cost money. */
+function articleFrom({ title, text }) {
+  const words = text
+    .replace(/^\[\d+\]: \S+$/gm, '')
+    .replace(/!\[([^\]]*)\]\[\d+\]/g, '$1')
+    .trim();
+  if (!words) return { reason: 'there is no text to read' };
+  if (words.length > MAX_CHARS) return { reason: 'the text is too long to read in one go' };
+  const name = String(title || '').trim().slice(0, 300);
+  return { block: { type: 'text', text: `<document title=${JSON.stringify(name)}>\n${words}\n</document>` } };
+}
 
-  const auth = req.headers.authorization || '';
-  if (!auth.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
-  const user = await whoIsIt(auth);
-  if (!user) return res.status(401).json({ error: 'Sign in first.' });
-
-  const path = String((req.body || {}).path || '');
+/** A PDF: read out of storage, as her. */
+async function pdfFrom(sent, user, auth) {
+  const path = String(sent.path || '');
   // Her own folder, and nothing clever: no `..`, no absolute paths, no other
   // person's id. Row level security would refuse anyway; this refuses sooner
   // and says so plainly.
   if (!path || !path.startsWith(`${user.id}/`) || path.includes('..')) {
-    return res.status(400).json({ fault: true, reason: 'that file is not one of yours' });
-  }
-
-  const key = process.env.LIBRARY_AI_KEY;
-  if (!key) {
-    return res.status(200).json({ fault: true, reason: 'no key set on the server' });
+    return { status: 400, reason: 'that file is not one of yours' };
   }
 
   // The path is one stored key, so each segment is encoded and the slashes are
@@ -97,16 +103,37 @@ module.exports = async function handler(req, res) {
     headers: { apikey: SUPABASE_ANON_KEY, authorization: auth },
   });
   if (!file.ok) {
-    return res.status(200).json({
-      fault: true,
-      reason: file.status === 404 ? 'the file is not in storage' : `storage answered ${file.status}`,
-    });
+    return { reason: file.status === 404 ? 'the file is not in storage' : `storage answered ${file.status}` };
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  if (!bytes.length) return res.status(200).json({ fault: true, reason: 'the file is empty' });
-  if (bytes.length > MAX_BYTES) {
-    return res.status(200).json({ fault: true, reason: 'the file is too big to read' });
+  if (!bytes.length) return { reason: 'the file is empty' };
+  if (bytes.length > MAX_BYTES) return { reason: 'the file is too big to read' };
+  return {
+    block: {
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: bytes.toString('base64') },
+    },
+  };
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const auth = req.headers.authorization || '';
+  if (!auth.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
+  const user = await whoIsIt(auth);
+  if (!user) return res.status(401).json({ error: 'Sign in first.' });
+
+  const sent = req.body || {};
+  const read = typeof sent.text === 'string' ? articleFrom(sent) : await pdfFrom(sent, user, auth);
+  if (read.reason) {
+    return res.status(read.status || 200).json({ fault: true, reason: read.reason });
+  }
+
+  const key = process.env.LIBRARY_AI_KEY;
+  if (!key) {
+    return res.status(200).json({ fault: true, reason: 'no key set on the server' });
   }
 
   const stop = AbortSignal.timeout(TIMEOUT_MS);
@@ -128,14 +155,7 @@ module.exports = async function handler(req, res) {
           // The document goes before the question: the API reads a request in
           // order, and asking before showing is asking about nothing.
           content: [
-            {
-              type: 'document',
-              source: {
-                type: 'base64',
-                media_type: 'application/pdf',
-                data: bytes.toString('base64'),
-              },
-            },
+            read.block,
             { type: 'text', text: 'Summarise this document.' },
           ],
         }],

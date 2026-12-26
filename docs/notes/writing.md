@@ -481,6 +481,30 @@ PDF captured, the reason kept, a highlight made straight away, late tags,
 the summary, leaving early, and writing while a summary was being read.
 **Not checked:** the live site, the extension and the phone.
 
-**Next, agreed with her the same day:** *Summarise this article* on the reading
-page. In its own block above the text, never in `body`; marked as AI; Opus; only
-when she clicks. After she has tried this flow.
+## Summarise this article (2026-12-26)
+
+Her words: *"i've noticed with 2 articels i saved today that i would really
+want ai summery for them"*.
+
+A PDF has no text, so its summary fills the body. An article already has one,
+and nothing may be put over it. So the summary is **a row in `notes` with
+`source: 'summary'`**, drawn in a box above the text, marked AI.
+
+- **Why `notes`:** a highlight can already point at a note (`note_id`), and
+  deleting the item or the summary takes its marks along. No schema change.
+- **It is not in her list of thoughts.** `renderNotes` keeps it apart in
+  `state.summary`. Anything that reads her notes as hers takes only the rows
+  whose `source` is null.
+- **Offered** on captured text of 1,500 characters or more that has no summary
+  yet. Not on her own writing, and not on a short note. Only a click starts it.
+- **Kept even if she leaves** while it reads; it is there when she comes back.
+- Delete really deletes, after asking. Then the offer returns.
+- `api/summarise.js` takes the text itself (`text`) or a PDF's `path`; same
+  model, same instructions. Over 300,000 characters is refused, and says so.
+
+**Checked** in a browser with a fake database and a fake answer: the offer, a
+double click asking once, leaving and returning, Hebrew and English paragraphs,
+a highlight surviving a reopen, delete, and a fault. **Not checked:** the real
+model, her account and the phone.
+
+**Left for later:** asking questions about an article, as a PDF has.
