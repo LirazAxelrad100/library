@@ -390,3 +390,21 @@ in a meta tag or in JSON-LD — "Arundhati Roy" and "15.10.2026" exist only as
 text in the page header, outside the article. Reading them would mean guessing
 from position, which is the kind of guess this file keeps warning about. She
 can type an author in one move; a wrong one is worse than none.
+
+## A Substack note is found by its number (2026-12-26)
+
+She clipped `substack.com/@tessax/note/c-420426188` twice and got a different
+note both times. A note's page also holds **the feed, hidden, above the note**,
+and replies below it, all marked up the same way. Scoring takes the longest
+prose, and the right note is often not the longest.
+
+`noteOnPage` in `lib/readable.js` does not score. The address carries the
+note's number and the note's own date links to it, so that link finds the
+block. It runs **before** `clean`, keeps the note's own pictures and not the
+face beside the name, and takes the writer from the same block. When the link
+is not there (a selection of hers), the ordinary search carries on. A note
+found this way may be short without the "very little text" warning.
+
+Checked on the real page, as a signed-out browser has it and as the server
+fetches it. **Not checked:** her own signed-in page, and a note that quotes
+another note or a post.

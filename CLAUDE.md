@@ -68,7 +68,7 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **175**, passing |
+| Tests | **177**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
 | Capturing | **A clipped page, a link or a file opens on the reading page** (2026-12-26), so she can highlight at once. Built, **not yet tried by her on the live site**. `docs/notes/writing.md` |

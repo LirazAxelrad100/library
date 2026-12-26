@@ -316,9 +316,10 @@ function extract(html, url) {
   const tree = parse(html);
 
   const names = readable.siteNames(tree, url);
+  const note = readable.noteOnPage(tree, url);   // only on a Substack note's own page
   // The site is not a person. Substack's note pages list "Substack" as an
   // author beside the writer, and "John Cutler, Substack" is not who wrote it.
-  const author = readable.getAuthors(tree)
+  const author = (note && note.author) || readable.getAuthors(tree)
     .filter((name) => !names.some((site) => site.toLowerCase() === name.toLowerCase()))
     .join(', ');
   let title = readable.getTitle(tree, url);
@@ -327,7 +328,7 @@ function extract(html, url) {
   // says who, never what, and her question was exactly that: *"i am not sure
   // what is saved."* Dropping it falls through to the first words below, which
   // is what a note is about.
-  if (PROFILE_TITLE.test(title) || (author && title.toLowerCase() === author.toLowerCase())) {
+  if (note || PROFILE_TITLE.test(title) || (author && title.toLowerCase() === author.toLowerCase())) {
     title = '';
   }
   const description = readable.metaContent(tree, 'og:description', 'description', 'twitter:description');
@@ -336,8 +337,8 @@ function extract(html, url) {
   const fromHead = readable.getPublished(tree);
 
   // Clean first, then choose. See findContent's note on why that order matters.
-  readable.clean(tree);
-  const content = readable.findContent(tree);
+  if (!note) readable.clean(tree);
+  const content = note ? note.content : readable.findContent(tree);
   readable.dropRepeatedHeading(content, title);
   // Only then the fallback, and only inside the article: a <time> elsewhere on
   // the page belongs to something else. See publishedInContent.
@@ -352,6 +353,8 @@ function extract(html, url) {
     description,
     body: markdown,
     words: markdown.split(/\s+/).filter(Boolean).length,
+    // Found by its own number, so a short one is short, not missing.
+    exact: Boolean(note),
   };
 }
 
@@ -373,7 +376,7 @@ function troubleWith(out) {
       + 'could be read. Saving it from the browser extension will capture the real '
       + 'page once that is connected.';
   }
-  if (out.words < 25) {
+  if (out.words < 25 && !out.exact) {
     return 'Very little text was found \u2014 the page may need a sign-in, or may be '
       + 'built by JavaScript.';
   }

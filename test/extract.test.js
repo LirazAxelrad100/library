@@ -578,3 +578,35 @@ test('a named container that is the article still wins', () => {
   assert.ok(out.body.includes('Real sentences'), out.body.slice(0, 120));
   assert.ok(!out.body.includes('A sidebar'), 'the sidebar came with it');
 });
+
+/* 2026-12-26: she clipped one note twice and got somebody else's both times.
+ * Substack keeps the feed hidden in the same page, with replies below. */
+const noteBlock = (id, handle, name, text, extra = '') => `<div><div>
+  <a href="https://substack.com/@${handle}?utm_source=x"><img src="https://x.test/${handle}.jpg"></a>
+  <a href="https://substack.com/@${handle}">${name}</a>
+  <a href="/@${handle}/note/${id}">3d</a><button>Subscribe</button></div>
+  <div><div class="ProseMirror FeedProseMirror"><p>${text}</p></div></div>${extra}
+  <div><a href="/note/${id}/restacks">1 Restack</a></div></div>`;
+const NOTE_URL = 'https://substack.com/@tess/note/c-222';
+const notePage = (own) => `<html><head><title>Tess (@tess)</title></head><body>
+  <div role="region">${noteBlock('c-111', 'other', 'Other', 'A much longer note from the feed. '.repeat(30))}
+    ${noteBlock('c-222', 'tess', 'Tess', 'Lead with')}</div>
+  <main>${own}${noteBlock('c-333', 'fan', 'Fan', 'A long reply to it. '.repeat(30))}</main></body></html>`;
+
+test('a Substack note is the one in the address, not the longest on the page', () => {
+  const out = extract(notePage(noteBlock('c-222', 'tess', 'Tess', 'Lead with the answer, then the reasons.',
+    '<div><img src="https://x.test/chart.png"></div>')), NOTE_URL);
+  assert.ok(out.body.includes('Lead with the answer, then the reasons.'), out.body);
+  assert.ok(!/longer note|long reply|Restack|Subscribe|3d/.test(out.body), out.body);
+  assert.ok(out.body.includes('chart.png'), 'the note\'s own picture is kept');
+  assert.ok(!out.body.includes('tess.jpg'), 'the face beside the name is not');
+  assert.equal(out.author, 'Tess');
+  assert.ok(out.title.startsWith('Lead with the answer'), out.title);
+  assert.equal(troubleWith(out), '', 'a short note is not a failed page');
+});
+
+test('a selection on a note page is still what she selected', () => {
+  const out = extract(`<html><head><title>Tess (@tess)</title></head><body><article>
+    <p>${'Words she picked out of a reply. '.repeat(10)}</p></article></body></html>`, NOTE_URL);
+  assert.ok(out.body.includes('Words she picked'), out.body);
+});
