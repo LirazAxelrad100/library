@@ -68,14 +68,15 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **171**, passing |
+| Tests | **175**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
-| Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back leaves to the list** unless the item holds a file |
+| Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
+| Capturing | **A clipped page, a link or a file opens on the reading page** (2026-12-26), so she can highlight at once. Built, **not yet tried by her on the live site**. `docs/notes/writing.md` |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
 | On a phone | **Share sheet → a Shortcut → `?clip=<address>`**, built and **working on her iPhone 2026-12-17**, from **Chrome** — she does not use Safari. The address only, so the server fetches the page. `docs/notes/clipper.md` has the steps |
 | Deleting | **Real, and now visible.** The row goes, tags and highlights with it. No archive, no undo, and still no export. The entry left the screen only on reload until **2026-12-20**, when she found it on the live site and the phone |
-| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* in the empty text field. `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26 and **confirmed by her on the live site the same day**. Nothing else |
+| AI in the app | **Three calls, and two of them wait to be asked.** `api/categorise.js` tags at save time, by itself, cheap. `api/summarise.js` reads a PDF, Opus, **only when she clicks** *Summarise this PDF* on the reading page (moved there 2026-12-26). `api/ask.js` answers questions about a PDF on the reading page, Sonnet, **only once she opens the conversation and sends one** — built 2026-12-26 and **confirmed by her on the live site the same day**. Nothing else |
 | Saving | **Browser first** since 2026-12-16 — `store.js`. Confirmed by her, signed in and with the wifi off |
 
 **Gone, and not coming back:** the add panel and its three kind tabs, the
@@ -342,13 +343,13 @@ now built into `schema.sql`:
   page, which showed a stored file only when there was no text and so hid the
   paper behind its own summary. `docs/notes/writing.md`.
 - **AI here waits to be asked.** The rule is cheap at save time, expensive at
-  ask time — and the one expensive call, `api/summarise.js`, lives on the save
-  screen only because it does nothing until she clicks it. Anything that reads
+  ask time — and the one expensive call, `api/summarise.js`, is on the reading
+  page and does nothing until she clicks it. Anything that reads
   a whole document, or costs real money, must be a thing she starts. Never an
   upload, never a save, never a page opening. `docs/notes/decisions.md`.
-- **Nothing writes into `#wText` over her words.** The summary checks the field
-  is empty three times — drawing the offer, taking the click, and again when the
-  answer arrives — and is dropped rather than merged if she started writing
+- **Nothing writes over her words.** The summary checks there is no text three
+  times — drawing the offer, taking the click, and again when the answer
+  arrives — and is dropped rather than merged if she started writing
   meanwhile. `docs/notes/writing.md`.
 - **Do not make her tag things by hand.** Offered five buttons to tap, her
   answer was *"no reason for me to do it manually."* Buttons are for fixing a
@@ -458,6 +459,10 @@ read the five points at the top of this file before proposing anything.
    **Still open, and only use will answer it:** whether Sonnet is enough here,
    and whether a clipped article should get the same panel (her decision was
    PDFs first, the rest after).
+
+8. **Summarise an article — agreed 2026-12-26, not built.** She wanted it for
+   two articles she saved that day. Shape in `docs/notes/writing.md`, last
+   section. It waits until she has tried the new capture flow.
 
 **Open questions she has not settled, and should not be settled for her:**
 

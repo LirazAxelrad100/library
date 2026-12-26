@@ -444,3 +444,43 @@ on it shows the image again.
 summary*, and every bug was in *having* one. The write screen, the tagger and
 the reading page had each been written when a PDF could not have text, and none
 of them had been looked at again.
+
+
+## Captures open for reading, and Back is the time line (2026-12-26)
+
+Her report, in two parts that turned out to be one: *"my flow is reading
+something, capturing it way before i finished reading, and then in the tool i
+continue reading and i can't mark anything"*, and *"when i do back i am not
+really back, it just change to edit mode... mentally i am already in a
+different place, i am expecting to see the timeline."*
+
+A capture stayed on the write screen, which is a typing field and cannot hold a
+highlight. Going Back from a file then opened the reading page, which looks
+nearly the same, so it read as a change of mode rather than as leaving.
+
+- **`landOnReader`** opens a clipped page, a shared or pasted link, and a file
+  on the reading page once its row is on the server (`itemSent`). A highlight
+  points at the item, so the item has to be there first.
+- **Back from the write screen is always the time line.** This overtakes the
+  19 and 22 December rule that a file goes to the reading page.
+- **Three things stay on the write screen**: her own writing; plain text pasted
+  in; and a file added to something she has already started or saved.
+- **Summarise this PDF moved to the reading page** with everything else about
+  the PDF. It checks the item's text again when the answer arrives (`bodyNow`),
+  and if she opened the pencil meanwhile it fills only an empty field.
+- **Late tags go to the item, not the field** (`addTags`). The recogniser
+  answers a second or two later, when she is already reading. Before this, a
+  late answer was written into a field that could belong to another item.
+  `openWriteFor` waits for `tagsLanding`, because `saveTags` deletes whatever
+  the field does not say.
+- Clipping a page she already has, with work of hers in it, opens her copy for
+  reading too.
+
+**Checked** in a browser with a fake database, not her account: a page and a
+PDF captured, the reason kept, a highlight made straight away, late tags,
+the summary, leaving early, and writing while a summary was being read.
+**Not checked:** the live site, the extension and the phone.
+
+**Next, agreed with her the same day:** *Summarise this article* on the reading
+page. In its own block above the text, never in `body`; marked as AI; Opus; only
+when she clicks. After she has tried this flow.

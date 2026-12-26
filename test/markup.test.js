@@ -319,3 +319,40 @@ test('the notes are on the page before the marks are painted', () => {
   assert.ok(!/Promise\.all\(\[renderNotes/.test(body),
     'they cannot race: a mark would land on a note that is not drawn yet');
 });
+
+/* Captures open for reading, and Back is the time line (her report, 2026-12-26).
+ *
+ * She clips a page before she has finished reading it and carries on here, and
+ * the write screen is a typing field that cannot hold a highlight.
+ */
+const bodyOf = (name) => {
+  const fn = app.slice(app.indexOf(`function ${name}(`));
+  return fn.slice(0, fn.indexOf('\n}\n'));
+};
+
+test('a captured page or file opens on the reading page', () => {
+  assert.ok(bodyOf('readPageInto').includes('landOnReader('), 'a page stays on the write screen');
+  assert.ok(bodyOf('takeFile').includes('landOnReader('), 'a file stays on the write screen');
+  const land = bodyOf('landOnReader');
+  assert.ok(land.indexOf('await itemSent(') < land.indexOf('await openItem('),
+    'a highlight needs the item to be on the server first');
+});
+
+test('leaving the write screen never opens the reading page', () => {
+  assert.ok(!bodyOf('endWrite').includes('openItem('), 'Back must be the time line, for everything');
+});
+
+test('a late tag goes to its own item, not to whatever the field holds now', () => {
+  assert.ok(bodyOf('recognise').includes('state.write?.id !== id'),
+    'the answer arrives after she has moved on, and the field may be another item');
+  assert.ok(!bodyOf('addTags').includes('.delete()'), 'a late tag only ever adds');
+  assert.ok(bodyOf('openWriteFor').includes('await tagsLanding'),
+    'a tag still landing would be missing from the field, and saveTags would delete it');
+});
+
+test('a summary is checked against the text as it is when it arrives', () => {
+  const ask = bodyOf('askForSummary');
+  assert.ok(ask.indexOf('await bodyNow(') > ask.indexOf("fetch('/api/summarise'"),
+    'her words may have been written while it was reading');
+  assert.ok(ask.indexOf('await bodyNow(') < ask.indexOf('changeItem('), 'checked before, not after');
+});

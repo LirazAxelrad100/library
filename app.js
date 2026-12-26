@@ -139,6 +139,24 @@ async function flush() {
   }
 }
 
+/* Wait until an item's own row is on the server.
+ *
+ * Tags and highlights are rows that point at it, and the table refuses one
+ * that points at nothing. `flush` returns at once when another is already
+ * running, so awaiting it alone does not mean the row has gone. Five seconds,
+ * then the caller carries on: the writing is in the queue either way.
+ */
+async function itemSent(id) {
+  for (let i = 0; i < 20; i += 1) {
+    if (!store.queue()[id]) return true;
+    if (!navigator.onLine) return false;
+    await flush();
+    if (!store.queue()[id]) return true;
+    await new Promise((done) => { setTimeout(done, 250); });
+  }
+  return false;
+}
+
 /* One place where an item changes.
  *
  * Queues it and keeps the three copies of a row in step: the queue, the item
@@ -1214,16 +1232,13 @@ async function openItem(id) {
    * of her own plain notes as markdown, and it dropped the link to the original
    * appended below, so highlighting the summary of a PDF took away the only way
    * to open the paper until she reloaded. `paintReader` draws from this. */
-  if (item.body) {
-    state.bodyHtml = renderBody(item) + (original || '');
-  } else if (original) {
-    state.bodyHtml = original;
-  } else {
-    state.bodyHtml = '<p class="meta">No text was stored for this one. '
-      + 'Reading PDFs and images comes in a later phase.</p>';
-  }
+  state.original = original;
+  state.bodyHtml = bodyHtmlFor(item);
   $('rdBody').innerHTML = state.bodyHtml;
   setDir($('rdBody'), item.body);
+
+  say($('summariseState'), '');
+  showSummarise();
 
   // A conversation belongs to one document, so opening another ends it. Nothing
   // of it is written down unless she kept it, and that is on purpose.
@@ -1248,6 +1263,12 @@ async function openItem(id) {
   $('tagLine').hidden = true;
   closeFind({ clear: false });
   window.scrollTo(0, 0);
+}
+
+/** The text, and under it the way to the original when there is one. */
+function bodyHtmlFor(item) {
+  if (item.body) return renderBody(item) + (state.original || '');
+  return state.original || '<p class="meta">No text was stored for this one.</p>';
 }
 
 /* Re-read is gone, 2026-12-17.
@@ -1926,52 +1947,50 @@ function showWriteFields() {
   $('wLink').hidden = !url;
 
   $('wText').placeholder = captured ? '' : 'Write.';
-  showSummarise();
 }
 
-/* The offer to read a PDF, and the one expensive thing in this app.
+/* The offer to read a PDF, on the reading page.
  *
- * Her words, 2026-12-19: *"when a file is upload, i want the option to as for
- * ai summery of the file content, and i want that summery to appear in the text
- * field."* She first suggested an icon beside the others and then, a minute
- * later, something better: *"maybe write in the empty text field 'summerize'?"*
- * — which is the same move as the reason prompt on the reading page. The empty
- * place says what can go in it, and saying yes is one click in the place the
- * words will appear.
+ * It was on the write screen until 2026-12-26, on the empty text field. It
+ * moved when a captured PDF started opening here instead: the summary, the
+ * highlighting and the questions are now all in the one place.
  *
- * **Three conditions, and all of them matter.**
- *
- * - **A PDF.** An image has nothing to read and a note is already text. The
- *   button is not disabled for those, it is absent.
- * - **Uploaded.** It summarises what is in the bucket, not what is in the
- *   browser, so there is nothing to offer until the upload has finished.
- * - **An empty field.** This writes into the field she writes in, so it is
- *   never offered over anything she has written. Not a confirm dialog, not a
- *   merge: the offer simply is not there. The one thing this app may never do
- *   is overwrite her words, and a warning in a dialog is not a guard —
- *   `docs/notes/extractor.md` has the poem that taught us that.
- *
- * It never runs by itself. `docs/notes/decisions.md` — cheap at save time,
- * expensive at ask time, nothing in between — and this is the expensive one.
+ * **Three conditions, and all of them matter.** A PDF, because an image has
+ * nothing to read. In storage, because that is what gets read. And no text
+ * yet: this fills the item's body, and nothing may ever be put over words that
+ * are already there. It never runs by itself \u2014 `docs/notes/decisions.md`.
  */
+const summarising = new Set();      // ids being read now; she may leave and return
+
 function showSummarise() {
-  const w = state.write;
-  const offer = Boolean(w) && w.kind === 'pdf' && Boolean(w.storagePath)
-    && !$('wText').value.trim() && !w.summarising;
-  $('summarise').hidden = !offer;
+  const item = state.open;
+  $('summarise').hidden = !(item && item.kind === 'pdf' && item.storage_path
+    && !String(item.body || '').trim() && !summarising.has(item.id));
 }
 
-/** Read it, and put what comes back where she would have typed it. */
-async function askForSummary() {
-  const w = state.write;
-  if (!w || w.summarising || !w.storagePath) return;
-  // Checked again here, not only when the button was drawn: between the two she
-  // may have typed, and this is the moment that would overwrite it.
-  if ($('wText').value.trim()) { showSummarise(); return; }
+/* What the item's text is at this moment, not when the page was opened.
+ * Null when the item is gone, or when it could not be checked. */
+async function bodyNow(id) {
+  const waiting = store.queue()[id];
+  if (waiting?.deleted) return null;
+  if (typeof waiting?.body === 'string') return waiting.body;
+  const { data } = await db.from('items').select('body').eq('id', id).maybeSingle();
+  return data ? (data.body || '') : null;
+}
 
-  w.summarising = true;
-  showSummarise();
-  say($('summariseState'), 'Reading it\u2026');
+/** Read it, and put what comes back where the text goes. */
+async function askForSummary() {
+  const item = state.open;
+  if (!item || summarising.has(item.id) || !item.storage_path) return;
+  if (String(item.body || '').trim()) { showSummarise(); return; }
+
+  const { id, title } = item;
+  // She can walk away while it reads, so nothing is said on another item's page.
+  const tell = (message, bad) => {
+    if (state.open?.id === id) { say($('summariseState'), message, bad); showSummarise(); }
+  };
+  summarising.add(id);
+  tell('Reading it\u2026');
 
   let out = null;
   try {
@@ -1982,39 +2001,50 @@ async function askForSummary() {
         'content-type': 'application/json',
         authorization: `Bearer ${session?.access_token || ''}`,
       },
-      body: JSON.stringify({ path: w.storagePath }),
+      body: JSON.stringify({ path: item.storage_path }),
     });
     out = await r.json();
   } catch {
     out = { fault: true, reason: 'it could not be reached' };
   }
-
-  w.summarising = false;
+  summarising.delete(id);
 
   if (!out || out.fault || !out.text) {
-    say($('summariseState'), `Not summarised \u2014 ${out?.reason || 'it could not run'}.`, true);
-    showSummarise();
+    tell(`Not summarised \u2014 ${out?.reason || 'it could not run'}.`, true);
     return;
   }
 
-  // Still hers to overwrite, never ours: if she started typing while it read,
-  // the summary is dropped rather than put on top of her sentence.
-  if ($('wText').value.trim()) {
-    say($('summariseState'), 'Not summarised \u2014 you started writing, so it was left alone.', true);
-    showSummarise();
+  // The pencil was pressed meanwhile: the field is the text now, and it is
+  // filled only if she has left it empty.
+  if (state.write?.id === id) {
+    if ($('wText').value.trim()) return;
+    $('wText').value = out.text;
+    lastTextLength = out.text.length;
+    setDir($('wText'), out.text);
+    autoGrow($('wText'));
+    saveWrite();
+    revealTags();
+    offerTags(title, out.text, { summary: true });
     return;
   }
 
-  $('wText').value = out.text;
-  lastTextLength = out.text.length;
-  setDir($('wText'), out.text);     // a Hebrew PDF comes back in Hebrew
-  autoGrow($('wText'));
-  say($('summariseState'), '');
-  showSummarise();
-  saveWrite();
-  // A PDF could never be tagged, because nothing could read it. Now something
-  // has, so the recogniser has words to work with for the first time.
-  offerTags($('wTitle').value.trim(), out.text, { summary: true });
+  // Checked again now that the answer is here. Hers to overwrite, never ours.
+  const now = await bodyNow(id).catch(() => null);
+  if (now === null || now.trim() || state.write?.id === id) {
+    tell('Not summarised \u2014 the text here could not be replaced safely.', true);
+    return;
+  }
+
+  changeItem(id, { body: out.text });
+  if (state.open?.id === id) {
+    state.bodyHtml = bodyHtmlFor(state.open);
+    paintReader();
+    setDir($('rdBody'), out.text);
+  }
+  tell('');
+  // Something has read it, so there are words to tag it by at last.
+  if (!(state.itemTags?.[id] || []).length) addTags(id, suggestTags(title, out.text));
+  recognise(title, out.text, { summary: true, id });
 }
 
 /* ------------------------------------------- asking about an open PDF
@@ -2238,7 +2268,6 @@ function openWrite() {
   tagsFault('');
   $('file').value = '';
   say($('fileState'), '');
-  say($('summariseState'), '');
   $('writeWhen').textContent = '';   // nothing is saved yet, so nothing is said
   $('tagBox').hidden = true;         // nor is there anything to tag yet
   lastTextLength = 0;
@@ -2336,6 +2365,9 @@ function shownOffset(span, e) {
 /** Open something that already exists, to write into it. */
 async function openWriteFor(item, caret = 0) {
   if (!item) return;
+  // Tags still on their way in must be in the field before it opens: `saveTags`
+  // removes whatever the field does not say.
+  await tagsLanding;
   await loadBody(item);
   closeReader();
 
@@ -2362,7 +2394,6 @@ async function openWriteFor(item, caret = 0) {
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
   $('tags').value += $('tags').value ? ', ' : '';
   say($('fileState'), '');
-  say($('summariseState'), '');
   lastTextLength = $('wText').value.length;
 
   showWriteFields();
@@ -2534,7 +2565,7 @@ function arrivedFromOutside(text) {
   if (/^https?:\/\/\S+$/i.test(url) && !/\s/.test(url)) { readPageInto(url); return; }
 
   offerTags($('wTitle').value.trim(), text);
-  if (!w.asked) askWhy();
+  if (!w.asked) askWhy(w.id);
 }
 
 function onWriteInput() {
@@ -2546,9 +2577,6 @@ function onWriteInput() {
   lastTextLength = text.length;
 
   autoGrow($('wText'));
-  // The offer to read a PDF belongs to an empty field: it goes the moment she
-  // writes, and comes back if she clears what she wrote.
-  if (wasEmpty || !text.trim()) showSummarise();
   /* While a new piece is being written the direction follows what is actually
    * there, which first-strong cannot do: she often opens in English and the
    * piece turns out to be Hebrew. Something she opened for editing is left
@@ -2630,49 +2658,58 @@ async function endWrite() {
   saveWrite();
   if (w.started) await saveTags(w.id, $('tags').value);
 
-  /* Back to the reading page, when there is a reading page to go back to.
+  /* Back is the time line, for everything.
    *
-   * It always went to the stream, which is right for a thought just written and
-   * wrong for everything else. Her report, 2026-12-19, after summarising her
-   * first PDF: *"the highlight and add notes is not working (still in the
-   * editing mode)."* Both of those live on the reading page, and the write
-   * screen had no way to it — she had to go out to the stream and find the item
-   * again. Reading a summary and wanting to mark it is the obvious next thing
-   * to do with one, and it was two screens away.
-   *
-   * Only these two, deliberately: **something she opened with the pencil**,
-   * which is on the reading page, so Back is where she came from; and
-   * **anything holding a file**, which is a thing to read and never a thing she
-   * just wrote. A note she has this moment typed still goes back to the stream.
-   *
-   * **Narrowed to the file on 2026-12-22**, three days later, on her report:
-   * *"after i finish i click back and i stay on the same screen just not in
-   * edit mode. my expectation was to be moved back to the list view."* Both
-   * readings are right and they are about different moments — finishing a
-   * piece of her own writing is leaving, while finishing a summary of a paper
-   * she is about to mark is not — so the rule now follows **what the item is**
-   * rather than which door she came through.
-   *
-   * A file stays on the reading page, which is the case 19 December was about:
-   * the PDF whose summary she wanted to highlight. Everything else leaves.
-   * **The pencil no longer decides anything**, which also makes the new way in
-   * — tapping her own words — behave the same as the old one, instead of the
-   * way out depending on which of them she used.
+   * An item holding a file used to go to the reading page instead (2026-12-19,
+   * narrowed on the 22nd), because that was the only way to reach highlighting
+   * after a capture. Captures open there by themselves now, so the exception
+   * was left doing only harm. Her words, 2026-12-26: *"when i do back i am not
+   * really back... mentally i am already in a different place, i am expecting
+   * to see the timeline."*
    */
-  const read = w.started && Boolean(w.storagePath);
-
   state.write = null;
   $('writePanel').hidden = true;
   $('writeWhen').textContent = '';
-  if (!read) {
-    showTopActions();
-    $('list').hidden = false;
-    $('foot').hidden = false;
-  }
+  showTopActions();
+  $('list').hidden = false;
+  $('foot').hidden = false;
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
-  if (read) await openItem(w.id);
+}
+
+/* Something captured is something to read, so it opens on the reading page.
+ *
+ * It used to stay on the write screen, which is a typing field and cannot hold
+ * a highlight. Her words, 2026-12-26: *"my flow is reading something, capturing
+ * it way before i finished reading, and then in the tool i continue reading and
+ * i can't mark anything."*
+ *
+ * The row is on the server before the page opens, or the first highlight would
+ * point at an item that does not exist yet. If she presses Back meanwhile,
+ * `endWrite` has finished the job and there is nothing left to do here.
+ */
+async function landOnReader(message = '', bad = false) {
+  const w = state.write;
+  if (!w) return;
+  saveWrite();
+  if (!w.started) return;            // nothing came in, so there is nothing to read
+  await itemSent(w.id);
+  if (state.write !== w) return;
+
+  clearTimeout(writeSaveTimer);
+  clearTimeout(writeIdleTimer);
+  saveWrite();                       // anything typed while it was going up
+  const tags = $('tags').value.split(',').map((t) => t.trim()).filter(Boolean);
+  state.write = null;                // from here a late tag goes to the item itself
+  $('writePanel').hidden = true;
+  $('writeWhen').textContent = '';
+
+  await openItem(w.id);
+  if (message) say($('readState'), message, bad);
+  else if (w.tagFault) say($('readState'), `Not tagged \u2014 ${w.tagFault}.`);
+  if (!w.asked) askWhy(w.id);
+  addTags(w.id, tags);
 }
 
 /* Why she is keeping it — asked once, when something arrives from outside, and
@@ -2682,23 +2719,31 @@ async function endWrite() {
  * it is skippable because the rule of this project is that nothing is required.
  * Her own writing is never interrupted by it: she is already saying why.
  */
-function askWhy() {
-  const w = state.write;
-  if (!w) return;
-  w.asked = true;
+function askWhy(id) {
+  if (state.write?.id === id) state.write.asked = true;
+  state.asking = id;                 // the item may be open for reading or for writing
   $('whyAskText').value = '';
   $('whyAskTitle').textContent = 'Why are you saving this?';
   if (typeof $('whyAsk').showModal === 'function') $('whyAsk').showModal();
 }
 
 function keepWhy() {
-  const w = state.write;
+  const id = state.asking;
   const why = $('whyAskText').value.trim();
   $('whyAsk').close();
-  if (!w || !why) return;
-  saveWrite();                     // make sure the row exists before patching it
-  if (w.started) changeItem(w.id, { why });
-  $('wText').focus();
+  if (!id || !why) return;
+  const w = state.write?.id === id ? state.write : null;
+  if (w) {
+    saveWrite();                     // make sure the row exists before patching it
+    if (w.started) changeItem(id, { why });
+    $('wText').focus();
+    return;
+  }
+  changeItem(id, { why });
+  if (state.open?.id === id) {
+    $('rdWhy').value = why;
+    showWhy(why);
+  }
 }
 
 /* A page handed over by the clipper extension.
@@ -2755,13 +2800,15 @@ async function herWorkIsIn(item) {
 async function receive(url, html = '') {
   // The same page twice is not two items. Open the one she has instead, which
   // also shows her what she wrote about it the first time.
+  if (state.write) await endWrite();   // whatever she was writing is finished first
   const already = state.items.find((i) => i.source_url === url);
   if (already) {
-    await openWriteFor(already);
     if (await herWorkIsIn(already)) {
-      say($('writeWhen'), `saved ${when(already.created_at)} \u00b7 your copy kept`);
+      await openItem(already.id);
+      say($('readState'), `saved ${when(already.created_at)} \u00b7 your copy kept`);
       return;
     }
+    await openWriteFor(already);
     await readPageInto(url, html);
     return;
   }
@@ -2862,10 +2909,8 @@ async function readPageInto(url, html = '') {
 
     offerTags(out.title || '', out.body || '', { url, author: out.author || '' });
     w.reading = false;
-    saveWrite();
-    if (out.note) say($('writeWhen'), out.note, true);
-    if (!w.asked) askWhy();
-    } catch (err) {
+    await landOnReader(out.note || '', true);
+  } catch (err) {
     w.reading = false;
     say($('writeWhen'), err.message, true);
   }
@@ -2886,6 +2931,9 @@ async function takeFile(file) {
   if (!file || !state.write) return;
   const w = state.write;
   const mb = (file.size / 1048576).toFixed(1);
+  // A file added to something she is writing, or already has, is an attachment
+  // and must not take her out of it. A file on an empty screen is a capture.
+  const capture = w.isNew && !$('wText').value.trim();
 
   w.kind = kindOfFile(file);
   w.captured = true;
@@ -2913,8 +2961,15 @@ async function takeFile(file) {
 
   offerTags($('wTitle').value.trim(), $('wText').value);
   saveWrite();
+  const text = $('wText').value;
   await uploadPending();
-  if (!w.asked) askWhy();
+  if (state.write !== w) return;                 // she went back while it uploaded
+  // An upload that failed stays here, where the message about it is.
+  if (capture && w.storagePath && !w.file && $('wText').value === text) {
+    await landOnReader('Done, the file is attached.');
+    return;
+  }
+  if (!w.asked) askWhy(w.id);
 }
 
 /* The original itself, if it is small enough to be worth having on her phone.
@@ -2951,10 +3006,54 @@ async function uploadPending() {
   w.file = null;
   w.storagePath = path;
   changeItem(w.id, { storage_path: path });
-  showSummarise();                // a PDF can be read now that it is in the bucket
   // Her words, 2026-12-19. The line before this one was the file's name and
   // size, which says what was picked and not what became of it.
   say($('fileState'), 'Done, the file is attached.');
+}
+
+async function putTag(itemId, name) {
+  let { data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle();
+  let tagId = existing?.id;
+  if (!tagId) {
+    tagId = crypto.randomUUID();
+    const { error } = await db.from('tags').insert({ id: tagId, name });
+    if (error) {   // a race with another tab, or already there
+      ({ data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle());
+      tagId = existing?.id;
+    }
+  }
+  if (tagId) await db.from('item_tags').insert({ item_id: itemId, tag_id: tagId });
+}
+
+/* Tags for an item that is not on the write screen.
+ *
+ * The recogniser answers a second or two after a capture, and by then she is
+ * reading. So the tags go straight to the item and appear under its title. This
+ * **only ever adds**: `saveTags` below makes an item match the field, and here
+ * there is no field to match.
+ *
+ * One at a time, because two of these reloading the stream at once can finish
+ * in the wrong order and draw the older answer last.
+ */
+let tagsLanding = Promise.resolve();
+
+function addTags(itemId, names) {
+  tagsLanding = tagsLanding.then(async () => {
+    if (names.length) {
+      await itemSent(itemId);
+      const { data: joins } = await db.from('item_tags')
+        .select('tags(name)').eq('item_id', itemId);
+      const have = new Set((joins || []).map((r) => r.tags?.name?.toLowerCase()));
+      for (const name of names) {
+        if (!have.has(name.toLowerCase())) await putTag(itemId, name);
+      }
+    }
+    await Promise.all([loadItems(), loadTags()]);
+    if (!state.open) return;
+    $('empty').hidden = true;        // `renderList` speaks for a list she is not on
+    renderReaderTags(state.open);
+  }).catch((err) => console.error(err));
+  return tagsLanding;
 }
 
 /* The tags on an item become exactly what the field says — added *and*
@@ -2995,17 +3094,7 @@ async function saveTags(itemId, raw) {
   // Put into it.
   for (const [key, name] of wanted) {
     if (have.has(key)) continue;
-    let { data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle();
-    let tagId = existing?.id;
-    if (!tagId) {
-      tagId = crypto.randomUUID();
-      const { error } = await db.from('tags').insert({ id: tagId, name });
-      if (error) {   // a race with another tab, or already there
-        ({ data: existing } = await db.from('tags').select('id').eq('name', name).maybeSingle());
-        tagId = existing?.id;
-      }
-    }
-    if (tagId) await db.from('item_tags').insert({ item_id: itemId, tag_id: tagId });
+    await putTag(itemId, name);
   }
 }
 
@@ -3199,7 +3288,21 @@ function tagsFault(reason) {
   field.placeholder = reason ? `not tagged — ${reason}` : TAGS_PLACEHOLDER;
 }
 
+/* The same fault, wherever she is by the time it is known. An image or an
+ * unread PDF has no words to tag, which is not a fault worth a line. */
+function sayTagFault(id, reason, body) {
+  if (state.write?.id === id) {
+    tagsFault(reason);
+    if (String(body || '').trim()) state.write.tagFault = reason;
+    return;
+  }
+  if (state.open?.id !== id || !String(body || '').trim()) return;
+  if (!$('readState').textContent) say($('readState'), `Not tagged \u2014 ${reason}.`);
+}
+
 async function recognise(title, body, opts = {}) {
+  const w = state.write;
+  const id = opts.id || w?.id;
   const before = $('tags').value;
   try {
     const { data: session } = await db.auth.getSession();
@@ -3223,17 +3326,21 @@ async function recognise(title, body, opts = {}) {
     });
     if (!res.ok) {
       // 401 here is her session, not the key: the tagger wants her signed in.
-      tagsFault('the tagger could not be reached');
+      sayTagFault(id, 'the tagger could not be reached', body);
       return;
     }
     const out = await res.json();
-    if (out && out.fault) tagsFault(out.reason || 'it could not run');
+    if (out && out.fault) sayTagFault(id, out.reason || 'it could not run', body);
     const tags = out && out.tags;
     if (!Array.isArray(tags) || !tags.length) return;
 
+    // She has left the write screen, or the capture has opened for reading.
+    // The field may belong to another item by now, so it is not touched.
+    if (state.write?.id !== id) { addTags(id, tags); return; }
+
     // She may have typed while it was thinking. Her words win; this only adds.
     const field = $('tags');
-    if (field.value !== before && field.value.trim() && !before.trim()) return;
+    if (state.write === w && field.value !== before && field.value.trim() && !before.trim()) return;
 
     const have = field.value.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const add = tags.filter((t) => !have.includes(t.toLowerCase()));
@@ -3244,7 +3351,7 @@ async function recognise(title, body, opts = {}) {
   } catch {
     // The request itself fell over — offline, most likely. Worth saying, since
     // it is a fault rather than the model declining.
-    tagsFault('no connection to the tagger');
+    sayTagFault(id, 'no connection to the tagger', body);
   }
 }
 
@@ -3379,7 +3486,7 @@ function wire() {
   // here as well, so every attach ran twice. See `uploadPending`.
 
   $('whyAskKeep').addEventListener('click', keepWhy);
-  $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); $('wText').focus(); });
+  $('whyAskSkip').addEventListener('click', () => { $('whyAsk').close(); if (state.write) $('wText').focus(); });
   // Escape inside the dialog closes the dialog, never the writing behind it.
   $('whyAsk').addEventListener('cancel', (e) => { e.preventDefault(); $('whyAsk').close(); });
 
@@ -3558,6 +3665,7 @@ function wire() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if ($('whyAsk').open) return;      // the dialog's own Escape, not the page's
     if (state.write) { endWrite(); return; }
     if (state.open) { closeReader(); return; }
     if (state.finding) { closeFind(); renderList(); return; }

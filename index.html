@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -103,22 +103,12 @@
     </div>
 
     <!-- The middle of the screen, and where the cursor is. Serif, because this
-         is read and written rather than operated.
-
-         The offer to read a PDF sits ON the field's first line, not under it:
-         only on a PDF, only while the field is empty, and only when she asks,
-         because it is the one expensive thing in this app. Her idea, and a
-         better one than the icon she first suggested: "maybe write in the empty
-         text field 'summerize'?" -->
+         is read and written rather than operated. -->
     <!-- Two marks, and no more. Her writing is plain text and stays plain text
          (docs/notes/text-and-direction.md); these put **bold** and a • at the
          start of a line, which is what she asked for and nothing else. Her
          choice when the alternative was put to her: marks she can see while she
-         writes, over a field that looks bold as she types.
-
-         It sits above the field and outside .wTextWrap, because the offer to
-         read a PDF is drawn on the field's own first line and anything inside
-         that wrapper would push it down. -->
+         writes, over a field that looks bold as she types. -->
     <div class="wMarks" role="group" aria-label="Formatting">
       <button type="button" id="markBold" class="wMark" title="Bold (⌘B)" aria-label="Bold"><b>B</b></button>
       <button type="button" id="markBullet" class="wMark" title="Bullets (⇧⌘8)" aria-label="Bullets">
@@ -132,9 +122,7 @@
 
     <div class="wTextWrap">
       <textarea id="wText" class="wText" spellcheck="true" dir="auto"></textarea>
-      <button class="wSummarise" id="summarise" type="button" hidden>Summarise this PDF</button>
     </div>
-    <p class="state" id="summariseState" role="status"></p>
 
     <!-- Everything this screen says about saving, and it says nothing until
          something has been saved. The diary's caption, in the diary's place:
@@ -217,6 +205,11 @@
 
     </header>
 
+    <!-- Where the text would be, on a PDF that has none yet. One line, and
+         nothing runs until she clicks it. -->
+    <button class="askOpen rdSummarise" id="summarise" type="button" hidden>Summarise this PDF</button>
+    <p class="state" id="summariseState" role="status"></p>
+
     <div id="rdBody" class="body" dir="auto"></div>
 
     <!-- Asking about the PDF she is looking at.
@@ -278,6 +271,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=2"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
