@@ -540,3 +540,32 @@ silently not draw. The notes are awaited first now, and a test holds the order.
 marked the line inside the kept transcript that had sent her looking for this in
 the first place. The feature's first use was the use it was built for, which is
 rare enough here to write down.
+
+## No tooltip, then thrown into the editor (2026-12-27)
+
+Her report, on a post pasted from Facebook: some lines could be highlighted, on
+others no tooltip came, and touching the text to see why opened it for editing —
+where there was no highlighting at all. Reproduced with a mouse, two causes:
+
+- **A selection that ran past the text was refused.** Both ends had to be inside
+  the body, so dragging a little below the last line gave nothing.
+  `selectionInText` cuts the selection back to the text now.
+- **A highlight she had just opened blocked the next one.** `state.mark` stayed
+  set, so a new selection kept showing Note / Remove for the old one.
+
+Two more found on the way. A **triple click** ends on an element rather than in
+a text node, and its quote was stored in a form that could never be found again:
+saved, and never drawn. And the tap that puts a selection away also opened the
+editor; now it only puts it away (`tapDismisses`), and the next tap edits.
+
+**Highlighting in the edit screen**, her ask: the same tooltip, the same row in
+the table. A textarea can neither hold a mark nor say where its selection is, so
+`#wShade` sits behind it with the same words, transparent, and only the yellow
+shows. Two translations, both needed because the page does not show `**` or a
+link's address: `quoteFromField` finds the words as the page will show them (it
+puts an invisible character in the text, draws it, and looks where it came out),
+and `findShown` in `format.js` finds them again in the field.
+
+Tried in a browser with made-up rows, at desktop and phone width. **Not yet on
+the live site, and not on a real iPhone**, where iOS draws its own menu over a
+selection and may cover ours.

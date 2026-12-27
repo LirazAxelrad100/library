@@ -232,8 +232,73 @@
     return at;
   }
 
+  /* Where a highlight's words sit in the field she writes in.
+   *
+   * A quote is stored as it reads on the page, and the field holds what she
+   * typed: `**bold**`, a link with its address, a line break where the page has
+   * a new block. So the two are walked in step, stepping over what the page
+   * does not show. Only used to draw; nothing is written from it, so an answer
+   * of null costs a missing yellow line and never a word.
+   */
+  const NOT_SHOWN = /[\s*_`~>#|\u2022[\]!\\-]/;
+  const UNSEEN = [
+    /!\[[^\]\n]*\](?:\[\d+\]|\([^)\n]*\))/y,     // a picture
+    /\]\([^)\n]*\)/y,                              // the address of a link
+  ];
+
+  function stepOver(raw, i) {
+    for (const re of UNSEEN) {
+      re.lastIndex = i;
+      const m = re.exec(raw);
+      if (m) return m[0].length;
+    }
+    if (i === 0 || raw[i - 1] === '\n') {
+      const m = /^\d+\.\s+/.exec(raw.slice(i, i + 12));   // `1. ` opens a list item
+      if (m) return m[0].length;
+    }
+    return NOT_SHOWN.test(raw[i]) ? 1 : 0;
+  }
+
+  function matchFrom(raw, at, quote) {
+    let i = at;
+    let q = 0;
+    let end = at;
+    while (q < quote.length) {
+      if (/\s/.test(quote[q])) { q += 1; continue; }
+      if (i >= raw.length) return -1;
+      if (raw[i] === quote[q]) { i += 1; q += 1; end = i; continue; }
+      const skip = stepOver(raw, i);
+      if (!skip) return -1;
+      i += skip;
+    }
+    return end;
+  }
+
+  const bare = (s) => String(s || '').replace(/[\s*_`~>#|\u2022[\]!\\-]/g, '');
+
+  /** `{ from, to }` in the raw text, or null. Context settles a repeat. */
+  function findShown(raw, row) {
+    const quote = String(row.quote || '').trim();
+    if (!quote) return null;
+    const before = bare(row.prefix);
+    const after = bare(row.suffix);
+    let best = null;
+    let score = -1;
+    for (let at = raw.indexOf(quote[0]); at !== -1; at = raw.indexOf(quote[0], at + 1)) {
+      const to = matchFrom(raw, at, quote);
+      if (to === -1) continue;
+      const a = bare(raw.slice(Math.max(0, at - 80), at));
+      const b = bare(raw.slice(to, to + 80));
+      let here = 0;
+      for (let n = 1; n <= Math.min(a.length, before.length) && a.at(-n) === before.at(-n); n += 1) here += 1;
+      for (let n = 0; n < Math.min(b.length, after.length) && b[n] === after[n]; n += 1) here += 1;
+      if (here > score) { score = here; best = { from: at, to }; }
+    }
+    return best;
+  }
+
   const api = {
-    BULLET, lineRange, isBulleted, toggleBullets, continueBullet,
+    findShown, BULLET, lineRange, isBulleted, toggleBullets, continueBullet,
     wordAt, toggleBold, boldSpans, rawOffset, lineStart,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -306,6 +306,18 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   min-height: 40vh; max-height: 70dvh; overflow-y: auto;
 }
 .write .wText:focus { outline: none; }
+/* The highlights while she writes: the same words in the same place behind the
+   field, transparent, with only the yellow showing. `drawShade` keeps its size,
+   scroll and direction equal to the field's. */
+.wTextWrap { position: relative; }
+.write textarea.wText { position: relative; }
+.write .wShade {
+  position: absolute; top: 0; left: 0;
+  min-height: 0; max-height: none; overflow: hidden;
+  color: transparent; white-space: pre-wrap; overflow-wrap: break-word;
+  pointer-events: none; user-select: none; -webkit-user-select: none;
+}
+.write .wShade mark.hl { color: transparent; padding: 0; }
 .write .wText::placeholder { color: var(--ink-faint); }
 
 .writeFoot { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }

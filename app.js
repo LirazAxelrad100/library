@@ -1632,9 +1632,14 @@ function textMap(root) {
  * which one a quote belongs to is written down in `highlights.note_id`. */
 function bodyText() { return textMap($('rdBody')); }
 
-function offsetIn(map, node, offset) {
-  const found = map.nodes.find((n) => n.node === node);
-  return found ? found.at + offset : -1;
+/* Counted with a range rather than looked up among the text nodes, because a
+ * selection often ends on an element: a triple click ends at the start of the
+ * next line's. Those were saved with a quote that could never be found again. */
+function offsetIn(root, node, offset) {
+  const upTo = document.createRange();
+  upTo.selectNodeContents(root);
+  upTo.setEnd(node, offset);
+  return upTo.toString().length;
 }
 
 /* Back the other way: a place in the plain text → a place in the document. */
@@ -1672,16 +1677,32 @@ function markableRoot(node) {
   return null;
 }
 
-/* The selection, if there is one and it is in something that can be marked. */
+/* The selection, if there is one and it is in something that can be marked.
+ *
+ * **A selection that runs past the text is cut back to it, not refused.** It
+ * used to need both ends inside, so dragging a little below the last line, or
+ * triple-clicking it, gave no tooltip — and the tap she made next to see why
+ * opened the piece for editing. Her report, 2026-12-27. */
 function selectionInText() {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
-  const range = sel.getRangeAt(0);
-  const where = markableRoot(range.commonAncestorContainer);
-  if (!where) return null;
-  const quote = sel.toString().trim();
-  if (quote.length < 2) return null;
-  return { range, quote, ...where };
+  const whole = sel.getRangeAt(0);
+  const places = [markableRoot(whole.startContainer), markableRoot(whole.endContainer)];
+  if (whole.intersectsNode($('rdBody'))) places.push({ root: $('rdBody'), noteId: null });
+
+  for (const where of places) {
+    if (!where) continue;
+    const range = document.createRange();
+    range.selectNodeContents(where.root);
+    if (whole.compareBoundaryPoints(Range.START_TO_START, range) > 0) {
+      range.setStart(whole.startContainer, whole.startOffset);
+    }
+    if (whole.compareBoundaryPoints(Range.END_TO_END, range) < 0) {
+      range.setEnd(whole.endContainer, whole.endOffset);
+    }
+    if (range.toString().trim().length >= 2) return { range, ...where };
+  }
+  return null;
 }
 
 /* What a note is for, asked the same way wherever it is asked. */
@@ -1708,8 +1729,11 @@ function showTip(rect, { adding, note }) {
   const left = window.scrollX + rect.left + (rect.width / 2) - (tip.offsetWidth / 2);
   const above = window.scrollY + rect.top - tip.offsetHeight - 8;
   tip.style.left = `${Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8))}px`;
-  // Above the selection, unless that is off the top of the page.
-  tip.style.top = `${above < window.scrollY ? window.scrollY + rect.bottom + 8 : above}px`;
+  // Above the selection, unless that is off the top of the page; and never
+  // below the screen, which is where a selection taller than it would put it.
+  const lowest = window.scrollY + window.innerHeight - tip.offsetHeight - 8;
+  tip.style.top = `${above < window.scrollY
+    ? Math.min(window.scrollY + rect.bottom + 8, lowest) : above}px`;
 }
 
 function hideTip() {
@@ -1834,19 +1858,22 @@ function paintReader() {
  * highlight always finds its way home.
  */
 function quoteForSelection(picked, map) {
-  let from = offsetIn(map, picked.range.startContainer, picked.range.startOffset);
-  let to = offsetIn(map, picked.range.endContainer, picked.range.endOffset);
-  if (from < 0 || to <= from) {
-    return { quote: picked.quote, prefix: '', suffix: '' };   // an odd boundary
-  }
+  return quoteAt(map.text,
+    offsetIn(picked.root, picked.range.startContainer, picked.range.startOffset),
+    offsetIn(picked.root, picked.range.endContainer, picked.range.endOffset));
+}
+
+function quoteAt(text, start, end) {
+  let from = start;
+  let to = end;
   // Trim the edges, so a sloppy selection does not store its own whitespace.
-  while (from < to && /\s/.test(map.text[from])) from += 1;
-  while (to > from && /\s/.test(map.text[to - 1])) to -= 1;
+  while (from < to && /\s/.test(text[from])) from += 1;
+  while (to > from && /\s/.test(text[to - 1])) to -= 1;
 
   return {
-    quote: map.text.slice(from, to),
-    prefix: map.text.slice(Math.max(0, from - CONTEXT), from),
-    suffix: map.text.slice(to, to + CONTEXT),
+    quote: text.slice(from, to),
+    prefix: text.slice(Math.max(0, from - CONTEXT), from),
+    suffix: text.slice(to, to + CONTEXT),
   };
 }
 
@@ -1859,6 +1886,7 @@ function quoteForSelection(picked, map) {
  * are offered at once, and neither is required.
  */
 async function keepSelection(askNote) {
+  if (state.write) { await keepWritten(askNote); return; }
   const picked = selectionInText();
   if (!picked || !state.open) return;
   // The map is of whatever she selected in — the item's text, or one note.
@@ -1894,7 +1922,7 @@ async function noteOnHighlight() {
   hideTip();
   if (note === null) return;
   await db.from('highlights').update({ note }).eq('id', row.id);
-  await renderHighlights();
+  await redrawMarks();
 }
 
 async function dropHighlight() {
@@ -1902,7 +1930,175 @@ async function dropHighlight() {
   if (!row) return;
   hideTip();
   await db.from('highlights').update({ deleted: true }).eq('id', row.id);
-  await renderHighlights();
+  await redrawMarks();
+}
+
+/** Whichever screen she is on. */
+async function redrawMarks() {
+  if (state.write) await loadMarks(state.write);
+  else await renderHighlights();
+}
+
+/* ------------------------------------------- highlighting while she writes
+ *
+ * Her ask, 2026-12-27: *"in edit mode add the option to highlight."* The same
+ * tooltip over the same gesture, and the same row in the table, so a line
+ * marked here is marked on the reading page and the other way round.
+ *
+ * A textarea can neither hold a mark nor say where on screen its selection is.
+ * `#wShade` answers both: the same words, laid out the same way, behind it.
+ */
+
+/** The item's own highlights. Ones inside a note are not in this field. */
+async function loadMarks(w) {
+  const { data } = await db.from('highlights').select('*')
+    .eq('item_id', w.id).eq('deleted', false).order('created_at');
+  if (state.write !== w) return;
+  // One she has just made may still be on its way, and is not in the answer.
+  const here = new Set((data || []).map((row) => row.id));
+  w.marks = [...(data || []).filter((row) => !row.note_id),
+    ...(w.sending || []).filter((row) => !here.has(row.id))];
+  drawShade();
+}
+
+function drawShade() {
+  const w = state.write;
+  if (!w) return;
+  const field = $('wText');
+  const shade = $('wShade');
+  const text = field.value;
+
+  w.spans = (w.marks || [])
+    .map((row) => ({ row, ...fmt.findShown(text, row) }))
+    .filter((s) => s.to > s.from)
+    .sort((a, b) => a.from - b.from);
+
+  let html = '';
+  let at = 0;
+  for (const { row, from, to } of w.spans) {
+    if (to <= at) continue;                 // wholly inside the one before it
+    const start = Math.max(from, at);
+    html += esc(text.slice(at, start));
+    html += `<mark class="${row.note ? 'hl hasNote' : 'hl'}">${esc(text.slice(start, to))}</mark>`;
+    at = to;
+  }
+  // The last character gives a trailing line break its line, as the field does.
+  shade.innerHTML = `${html}${esc(text.slice(at))}\u200b`;
+
+  const like = getComputedStyle(field);
+  shade.style.direction = like.direction;
+  shade.style.unicodeBidi = like.unicodeBidi;
+  // In Hebrew the scrollbar is on the left, and the words start after it.
+  shade.style.left = `${field.clientLeft}px`;
+  shade.style.width = `${field.clientWidth}px`;
+  shade.style.height = `${field.clientHeight}px`;
+  shade.scrollTop = field.scrollTop;
+}
+
+/* Where a stretch of the field is on screen, cut to the part she can see. */
+function rectInField(from, to) {
+  drawShade();
+  const map = textMap($('wShade'));
+  const start = pointAt(map, from, false);
+  const end = pointAt(map, to, true);
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  const r = range.getBoundingClientRect();
+  const box = $('wText').getBoundingClientRect();
+  const top = Math.min(Math.max(r.top, box.top), box.bottom);
+  const bottom = Math.max(Math.min(r.bottom, box.bottom), top);
+  return { left: r.left, width: r.width, top, bottom };
+}
+
+function offerInField() {
+  const field = $('wText');
+  const { selectionStart: from, selectionEnd: to } = field;
+  const chosen = document.activeElement === field
+    && field.value.slice(from, to).trim().length >= 2;
+  if (!chosen) { if (!state.mark) hideTip(); return; }
+  state.mark = null;
+  showTip(rectInField(from, to), { adding: true });
+}
+
+/** A tap on a line already marked: its note, and the way to take it off. */
+function tapInField() {
+  const field = $('wText');
+  const at = field.selectionStart;
+  if (!state.write || at !== field.selectionEnd) return;
+  const hit = (state.write.spans || []).find((s) => at > s.from && at < s.to);
+  if (!hit) { hideTip(); return; }
+  state.mark = hit.row;
+  showTip(rectInField(hit.from, hit.to), { adding: false, note: hit.row.note });
+}
+
+/* The quote for a stretch of the field, as the reading page will show it.
+ *
+ * A highlight is found again by its words, and the page's words are not the
+ * field's: `**bold**` has lost its marks there. So a character she cannot type
+ * is put in at each end, the text is drawn as the page draws it, and where the
+ * character comes out is the place. If putting it there changed anything else —
+ * it landed inside a `**` or a link's address — it moves in by one and tries
+ * again.
+ */
+const PIN = '\uE000';
+
+function quoteFromField(text, start, end) {
+  const w = state.write;
+  const shown = (body) => {
+    const page = document.createElement('template');     // inert: loads no pictures
+    page.innerHTML = renderBody({ kind: w.kind, file_path: w.filePath, body });
+    return textMap(page.content).text;
+  };
+  const whole = shown(text);
+  const place = (from, step, stop) => {
+    for (let at = from, n = 0; at !== stop && n < 300; at += step, n += 1) {
+      const pinned = shown(text.slice(0, at) + PIN + text.slice(at));
+      const found = pinned.indexOf(PIN);
+      if (found !== -1 && pinned.replace(PIN, '') === whole) return found;
+    }
+    return -1;
+  };
+
+  let from = start;
+  let to = end;
+  while (from < to && /\s/.test(text[from])) from += 1;
+  while (to > from && /\s/.test(text[to - 1])) to -= 1;
+  const a = place(from, 1, to);
+  const b = place(to, -1, from);
+  return a === -1 || b <= a ? null : quoteAt(whole, a, b);
+}
+
+async function keepWritten(askNote) {
+  const w = state.write;
+  const field = $('wText');
+  const { selectionStart: from, selectionEnd: to } = field;
+  if (from === to) return;
+  const quoted = quoteFromField(field.value, from, to);
+  hideTip();
+  field.setSelectionRange(to, to);          // the caret stays where she was
+  if (!quoted || !quoted.quote) {
+    say($('writeWhen'), 'Not highlighted \u2014 select the words themselves.', true);
+    return;
+  }
+
+  // Yellow at once. The item's own row has to be on the server before this one
+  // can point at it, and for something just written it may not be there yet.
+  const row = { id: crypto.randomUUID(), item_id: w.id, note_id: null, note: '', ...quoted };
+  w.marks = [...(w.marks || []), row];
+  w.sending = [...(w.sending || []), row];
+  drawShade();
+  if (askNote) row.note = (prompt(NOTE_ASK, '') || '').trim();
+
+  saveWrite();
+  const sent = await itemSent(w.id);
+  const { error } = sent ? await db.from('highlights').insert(row)
+    : { error: { message: 'There is no connection. Your writing is kept.' } };
+  w.sending = w.sending.filter((m) => m !== row);
+  if (error) w.marks = w.marks.filter((m) => m.id !== row.id);
+  if (state.write !== w) return;
+  drawShade();
+  if (error) say($('writeWhen'), `Not highlighted. ${error.message}`, true);
 }
 
 // ----------------------------------------------------------- the add panel
@@ -1952,6 +2148,7 @@ const firstLine = (text) => String(text || '').trim().split('\n')[0].slice(0, 80
 function autoGrow(el) {
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
+  if (el.id === 'wText') drawShade();
 }
 
 /* The top bar belongs to the library, not to this screen. While she is writing,
@@ -1999,7 +2196,7 @@ function savedCaption() {
   if (!w || w.reading) return;     // the extractor is mid-sentence; let it finish
   const at = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   const kept = w.isNew ? '' : `saved ${when(w.createdAt)}`;
-  $('writeWhen').textContent = kept ? `${kept} \u00b7 edited ${at}` : `saved ${at}`;
+  say($('writeWhen'), kept ? `${kept} \u00b7 edited ${at}` : `saved ${at}`);
 }
 
 /* What the screen shows depends only on whether this thing came from somewhere
@@ -2359,10 +2556,16 @@ function openWrite() {
  * so a line on screen is not a line in the field. The pencil still opens
  * those, exactly as before.
  */
+/* Whether the press now under way began with something selected or the tooltip
+ * open. That tap puts it away and does nothing else: it used to clear the
+ * selection and open the editor in one go. The next tap edits. */
+let tapDismisses = false;
+
 function tapToEdit(e) {
   const item = state.open;
   if (!item || !isPlainNote(item) || !canEdit(item)) return;
   if (state.mark) return;                  // a highlight's tooltip is open
+  if (tapDismisses) return;                // she was closing something, not opening
   if (selectionInText()) return;           // a drag: she is selecting, not tapping
   if (e.target.closest && e.target.closest('a, img, button')) return;
 
@@ -2438,6 +2641,7 @@ async function openWriteFor(item, caret = 0) {
     sourceDate: item.source_date || null,
     file: null,
     storagePath: item.storage_path || '',
+    filePath: item.file_path || '',
     // `fromReader` was here until 2026-12-22 and decided where Back went. What
     // the item is decides that now, so the door she came through is no longer
     // written down: see `endWrite`.
@@ -2468,7 +2672,8 @@ async function openWriteFor(item, caret = 0) {
    */
   setDir($('wText'), item.body);
   setDir($('wTitle'), item.title);
-  $('writeWhen').textContent = whenLabel(item);
+  loadMarks(state.write);          // not waited for: the words come first
+  say($('writeWhen'), whenLabel(item));
   $('tagBox').hidden = !($('tags').value.trim() || item.body || item.title);
   $('writePanel').hidden = false;
   hideTopActions();
@@ -2626,6 +2831,7 @@ function arrivedFromOutside(text) {
 function onWriteInput() {
   const w = state.write;
   if (!w) return;
+  hideTip();
   const text = $('wText').value;
   const jump = text.length - lastTextLength;
   const wasEmpty = lastTextLength === 0;
@@ -2722,6 +2928,7 @@ async function endWrite() {
    * really back... mentally i am already in a different place, i am expecting
    * to see the timeline."*
    */
+  hideTip();
   state.write = null;
   $('writePanel').hidden = true;
   $('writeWhen').textContent = '';
@@ -3560,11 +3767,31 @@ function wire() {
   // A selection appears, changes or goes away — on a phone too, where there is
   // no mouseup to listen for.
   document.addEventListener('selectionchange', debounce(() => {
-    if (!state.open || state.mark) return;
+    if (state.write) { offerInField(); return; }
+    if (!state.open) return;
     const picked = selectionInText();
     if (!picked) { if (!state.mark) $('hlTip').hidden = true; return; }
+    // Words selected inside the highlight she has open are still that highlight.
+    // Anything else is a new selection, and the old one must not stand in its way.
+    if (state.mark && [picked.range.startContainer, picked.range.endContainer].every((n) => (
+      n.parentElement?.closest('mark.hl')?.dataset.id === state.mark.id))) return;
+    state.mark = null;
     showTip(picked.range.getBoundingClientRect(), { adding: true });
   }, 180));
+
+  // The same offer in the field she writes in. Not every browser tells the
+  // document about a selection inside a field, so the field is asked too.
+  $('wText').addEventListener('select', debounce(() => { if (state.write) offerInField(); }, 180));
+  $('wText').addEventListener('click', tapInField);
+  $('wText').addEventListener('scroll', () => {
+    hideTip();
+    $('wShade').scrollTop = $('wText').scrollTop;
+  }, { passive: true });
+  window.addEventListener('resize', drawShade);
+
+  document.addEventListener('pointerdown', () => {
+    tapDismisses = !$('hlTip').hidden || !window.getSelection().isCollapsed;
+  }, true);
 
   // Clicking a mark offers what can be done to it.
   $('rdBody').addEventListener('click', (e) => {

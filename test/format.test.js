@@ -301,3 +301,32 @@ test('a blank line still takes a line', () => {
   const text = 'one\n\nthree';
   assert.equal(text.slice(lineStart(text, 2)), 'three');
 });
+
+// ---- a highlight, found in the field she writes in (2026-12-27)
+
+const fmt = require('../format.js');
+
+const foundIn = (raw, row) => {
+  const at = fmt.findShown(raw, row);
+  return at && raw.slice(at.from, at.to);
+};
+
+test('a highlight is found in the field through what the page does not show', () => {
+  assert.equal(foundIn('a **bold** idea here', { quote: 'bold idea' }), 'bold** idea');
+  assert.equal(foundIn('one line\ntwo line', { quote: 'one linetwo line' }), 'one line\ntwo line');
+  assert.equal(foundIn('see [the page](https://x.y/z) now', { quote: 'the page now' }),
+    'the page](https://x.y/z) now');
+  assert.equal(foundIn('שלום\n• עולם', { quote: 'שלום• עולם' }), 'שלום\n• עולם');
+});
+
+test('a repeated line is told apart by what is around it', () => {
+  const raw = 'first yes end\nsecond yes stop';
+  const at = fmt.findShown(raw, { quote: 'yes', prefix: 'second ', suffix: ' stop' });
+  assert.equal(at.from, raw.lastIndexOf('yes'));
+});
+
+test('a highlight whose words are gone is not drawn somewhere else', () => {
+  assert.equal(fmt.findShown('nothing of it', { quote: 'the old words' }), null);
+  assert.equal(fmt.findShown('', { quote: 'x' }), null);
+  assert.equal(fmt.findShown('text', { quote: '' }), null);
+});

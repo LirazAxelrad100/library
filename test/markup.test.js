@@ -387,3 +387,18 @@ test('an article and a PDF are offered the same things', () => {
 test('a PDF can still be found by what its summary says', () => {
   assert.ok(bodyOf('loadItems').includes('foundBySummary('));
 });
+
+/* Selecting and getting nothing, then tapping and landing in the editor: her
+ * report, 2026-12-27. Two causes, and a third thing she asked for. */
+test('a new selection is never blocked by the highlight opened before it', () => {
+  const at = app.indexOf("document.addEventListener('selectionchange'");
+  const body = app.slice(at, app.indexOf('}, 180));', at));
+  assert.ok(!/state\.mark\) return;/.test(body.split('const picked')[0]),
+    'an open highlight must not stop the offer');
+  assert.ok(body.includes('offerInField()'), 'the write screen offers it too');
+});
+
+test('a tap that puts a selection away does not also open the editor', () => {
+  const fn = app.slice(app.indexOf('function tapToEdit'));
+  assert.ok(fn.slice(0, fn.indexOf('\n}')).includes('if (tapDismisses) return'));
+});

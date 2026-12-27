@@ -68,9 +68,10 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **186**, passing |
+| Tests | **191**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
+| Highlighting while editing | **Built 2026-12-27**: the same tooltip in the write screen, and existing highlights show there. The missing-tooltip bug on the reading page was fixed with it. Not yet confirmed by her on the live site or a phone. `docs/notes/reading-and-editing.md`, last section |
 | Capturing | **A clipped page, a link or a file opens on the reading page** (2026-12-26), so she can highlight at once. **Confirmed by her on the live site the same day**, with a Substack note she clipped and highlighted. A Substack note is found by the number in its address (`docs/notes/extractor.md`). `docs/notes/writing.md` |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
@@ -279,6 +280,9 @@ now built into `schema.sql`:
   body from `state.bodyHtml` or the link to the original is thrown away, and
   await the notes *before* the highlights or a mark inside one lands on nothing.
   All three were real. `docs/notes/reading-and-editing.md`.
+- **`#wShade` must stay laid out exactly like `#wText`.** It carries the
+  highlights behind the field; a font, padding or width changed on one and not
+  the other puts the yellow on the wrong words.
 - **A tap edits, a drag highlights — keep them apart.** Tapping her own note
   opens it for writing; a selection in the body must always win, or selecting a
   sentence to highlight would open the piece for editing instead. Only her own
