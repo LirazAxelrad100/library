@@ -637,7 +637,7 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   border: 0; background: none; border-radius: var(--radius);
   text-align: start; cursor: pointer;
 }
-.tlHead:hover, .tl.is-opening .tlHead { background: var(--card); }
+.tl.is-opening .tlHead { background: var(--card); }
 .tl.is-opening { opacity: .6; }
 
 .tlDate {
@@ -678,7 +678,14 @@ small.optional { color: var(--ink-faint); font-weight: 400; }
   display: flex; gap: 2px;
   opacity: 0; transition: opacity .12s;
 }
-.tl:hover .tlActs, .tlActs:focus-within { opacity: 1; }
+.tlActs:focus-within { opacity: 1; }
+/* Only for a real mouse. An iPhone plays a touch as a hover first, and when the
+   hover makes something appear it can stop there and never send the click: the
+   first touch on an entry did nothing (2026-12-28). */
+@media (hover: hover) {
+  .tl:hover .tlActs { opacity: 1; }
+  .tlHead:hover { background: var(--card); }
+}
 @media (hover: none) { .tlActs { opacity: .7; } }
 
 /* On a phone the entry needs its full width more than it needs a shortcut:

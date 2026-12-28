@@ -599,3 +599,13 @@ of item. The write screen did not change.
 
 **Confirmed by her on the live site the same day**, with the click that opens an
 item: *"it works on the live site, both worked, great."* iPhone not reported.
+
+## The first touch did nothing on the iPhone (2026-12-28)
+
+Her report, the day a click began opening the item. The likely cause: iOS plays
+a touch as a mouse hover first, and if the hover makes something appear it can
+stop there and hold the click back. `.tl:hover` made the bin appear. Hover
+styles on an entry are now inside `@media (hover: hover)`, so a phone never sees
+them. **Not reproduced**: there is no Xcode on this Mac, and a desktop browser
+at phone width does not do this. Her phone is the test. If it still happens,
+look next at the list being redrawn (`loadItems`) while a finger is down.

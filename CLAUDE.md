@@ -68,9 +68,9 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **194**, passing |
+| Tests | **195**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
-| Opening an item | **A click on the time line opens the reading page**, no preview (2026-12-28, her idea). Back returns to the same place in the list. **Confirmed by her on the live site the same day.** iPhone not reported |
+| Opening an item | **A click on the time line opens the reading page**, no preview (2026-12-28, her idea). Back returns to the same place in the list. **Confirmed by her on the live site the same day**, on the computer. On her iPhone the first touch did nothing; the likely cause (a hover style) is fixed, **not yet confirmed on the phone** |
 | Titles | **Click the title on the reading page to change it** (2026-12-28), every kind of item. On her own notes an untouched title follows the first line. **Confirmed by her on the live site the same day.** iPhone not reported. `docs/notes/reading-and-editing.md`, last section |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
 | Highlighting while editing | **Built 2026-12-27**: the same tooltip in the write screen, and existing highlights show there. The missing-tooltip bug on the reading page was fixed with it. **Confirmed by her on the live site the same day**, on the computer. **Not tested on her iPhone yet.** `docs/notes/reading-and-editing.md`, last section |

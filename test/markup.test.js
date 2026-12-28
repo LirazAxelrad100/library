@@ -418,3 +418,9 @@ test('a title she did not choose follows the first line', () => {
   assert.match(app, /followsText = !state\.write\.captured && item\.title === firstLine\(item\.body\)/);
   assert.match(app, /title: title \|\| firstLine\(text\) \|\| w\.oldTitle/);
 });
+
+test('a hover never reveals anything on an entry on a touch screen', () => {
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  const rest = css.replace(/@media \(hover: hover\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  assert.ok(!/\.tl(Head)?:hover/.test(rest), 'iOS would swallow the first touch');
+});
