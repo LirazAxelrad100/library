@@ -606,6 +606,6 @@ Her report, the day a click began opening the item. The likely cause: iOS plays
 a touch as a mouse hover first, and if the hover makes something appear it can
 stop there and hold the click back. `.tl:hover` made the bin appear. Hover
 styles on an entry are now inside `@media (hover: hover)`, so a phone never sees
-them. **Not reproduced**: there is no Xcode on this Mac, and a desktop browser
-at phone width does not do this. Her phone is the test. If it still happens,
-look next at the list being redrawn (`loadItems`) while a finger is down.
+them. **Confirmed by her on her iPhone the same day**: one touch opens the item.
+It could not be reproduced here: there is no Xcode on this Mac, and a desktop
+browser at phone width does not do this.
