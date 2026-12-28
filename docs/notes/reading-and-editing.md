@@ -60,7 +60,7 @@ everything. The right shape for it depends on what twenty of them look like.
 > **The preview is gone, 2026-12-28.** Clicking an entry opens the item on the
 > reading page. Her words: *"i am not sure i need the preview on the time line,
 > it does not add value. let's try clicking an item and moving to read mode full
-> item."* It is a try: `excerpt()` and `expandRow()` are in git if she wants
+> item."* It began as a try and she kept it the same day: `excerpt()` and `expandRow()` are in git if she wants
 > them back. Everything below about a row opening in place, 700 characters, and
 > the compact row is history. The reason under the title stays on the entry.
 >
@@ -597,4 +597,5 @@ of item. The write screen did not change.
   anything else to the title it had before she clicked.
 - **Emptying a note's text keeps its title**, so the change is still saved.
 
-Tried in a browser with made-up rows, not yet on the live site or an iPhone.
+**Confirmed by her on the live site the same day**, with the click that opens an
+item: *"it works on the live site, both worked, great."* iPhone not reported.
