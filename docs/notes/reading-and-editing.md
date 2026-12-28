@@ -57,6 +57,17 @@ everything. The right shape for it depends on what twenty of them look like.
 
 ## Time line (2026-12-15)
 
+> **The preview is gone, 2026-12-28.** Clicking an entry opens the item on the
+> reading page. Her words: *"i am not sure i need the preview on the time line,
+> it does not add value. let's try clicking an item and moving to read mode full
+> item."* It is a try: `excerpt()` and `expandRow()` are in git if she wants
+> them back. Everything below about a row opening in place, 700 characters, and
+> the compact row is history. The reason under the title stays on the entry.
+>
+> Two things came with it. **Back returns to the entry she left**, not to the
+> top (`keepPlace`, `backToList`), because every look now leaves the list. And
+> **a slow item cannot draw over a later click** (`movedOn` in `openItem`).
+
 A fifth tab beside Inbox / Kept / Archived / Everything: everything in one
 column, newest first, a row per item that opens in place — the diary's stream,
 not a wall of cards. Her words: *"a compact version of an item, data visible +
@@ -566,6 +577,24 @@ link's address: `quoteFromField` finds the words as the page will show them (it
 puts an invisible character in the text, draws it, and looks where it came out),
 and `findShown` in `format.js` finds them again in the field.
 
-Tried in a browser with made-up rows, at desktop and phone width. **Not yet on
-the live site, and not on a real iPhone**, where iOS draws its own menu over a
-selection and may cover ours.
+**Confirmed by her on the live site the same day**: *"it works."* On the
+computer only: **not tested on her iPhone yet**, where iOS draws its own menu
+over a selection and may cover ours.
+
+## Changing a title (2026-12-28)
+
+Her words: *"i can't edit the title, i am not sure how it's created, and i
+myself can't edit it."* She was right about her own notes: the title was the
+first line, and the write screen hides the field on purpose. So the title is
+edited **on the reading page, by clicking it**, like the reason, on every kind
+of item. The write screen did not change.
+
+- **An untouched title follows the first line.** It used to freeze the first
+  time a note was reopened. "Untouched" means the title still equals the first
+  line; nothing is stored for it. A note whose title froze before today looks
+  like one she named: clearing the title sets it right.
+- **It is never saved empty.** Her own note goes back to its first line,
+  anything else to the title it had before she clicked.
+- **Emptying a note's text keeps its title**, so the change is still saved.
+
+Tried in a browser with made-up rows, not yet on the live site or an iPhone.

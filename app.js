@@ -41,6 +41,7 @@ const state = {
   // The AI's summary of the open item: its row, null when there is none, and
   // undefined until that is known, so nothing is offered too early.
   summary: undefined,
+  listY: 0,          // how far down the time line she was: see `keepPlace`
 };
 
 /* ------------------------------------------------- the browser's own copy
@@ -574,71 +575,6 @@ function renderMarkdown(source) {
   return out.join('\n');
 }
 
-/* ---------------------------------------------------- the compact excerpt
- * The opening of an item, for the time line's expanded row.
- *
- * It is *markdown*, cut short and then rendered — not markdown with its
- * characters filed off. A note written as a list is a list; stripping the
- * bullets turned it into one grey run of lines that read as nothing, which is
- * the whole of what this view is for.
- *
- * The length is counted in what a reader can see. A page saved as a column of
- * links is almost entirely URL, so counting raw characters spent the budget on
- * addresses and the preview came back empty-looking.
- */
-const OPENING = 700;              // roughly a screen
-
-function plainLength(md) {
-  return md
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/[#>*_`|~-]/g, '')
-    .trim().length;
-}
-
-// Cutting a single long line, without ever cutting through a link: a half link
-// renders as its own broken syntax, which is exactly the mess this fixes.
-function cutTo(line, budget) {
-  const parts = line.split(/(!?\[[^\]]*\]\([^)]*\))/g);
-  let out = '';
-  let seen = 0;
-  for (const part of parts) {
-    if (!part) continue;
-    const whole = /^!?\[[^\]]*\]\([^)]*\)$/.test(part);
-    const len = whole ? plainLength(part) : part.length;
-    if (seen + len <= budget) { out += part; seen += len; continue; }
-    if (whole) break;
-    const slice = part.slice(0, budget - seen);
-    const space = slice.lastIndexOf(' ');
-    out += space > 20 ? slice.slice(0, space) : slice;
-    break;
-  }
-  return out;
-}
-
-function excerpt(body, budget = OPENING) {
-  const lines = String(body || '').split('\n');
-  const kept = [];
-  let seen = 0;
-  let cut = false;
-
-  for (const line of lines) {
-    const len = plainLength(line);
-    if (seen + len > budget) {
-      const room = budget - seen;
-      if (room > 80) kept.push(cutTo(line, room));
-      cut = true;
-      break;
-    }
-    kept.push(line);
-    seen += len;
-  }
-
-  const text = kept.join('\n').replace(/\s+$/, '');
-  return text && cut ? `${text}…` : text;
-}
-
 /* ----------------------------------------------- her own writing, as typed
  * A note she wrote is not a document format. She typed a poem, and markdown
  * folded its lines into a paragraph and read its punctuation as syntax — her
@@ -908,9 +844,10 @@ function setTag(name) {
  * two differ, the row says so: a 2019 essay saved last month is both, and
  * hiding either would be a quiet lie about which date this is.
  *
- * A row is one line until it is asked for more. The body is not in the list
- * query — a few hundred snapshots is megabytes nobody is reading — so opening
- * a row fetches that one item's text and keeps it.
+ * Clicking an entry opens the item on the reading page. It opened a preview in
+ * place until 2026-12-28; her words: *"it does not add value."* The body is not
+ * in the list query — a few hundred snapshots is megabytes nobody is reading —
+ * so `openItem` fetches that one item's text and keeps it.
  */
 function monthOf(iso) {
   const d = new Date(iso);
@@ -931,35 +868,6 @@ function dayWeek(iso) {
   return new Date(iso).toLocaleDateString(undefined, { weekday: 'short' });
 }
 
-async function expandRow(item, row, box) {
-  const open = box.hidden;
-  // One at a time: this is for reading down a list, not for opening twenty.
-  for (const other of document.querySelectorAll('.tlBody')) {
-    if (other !== box) { other.hidden = true; other.closest('.tl').classList.remove('is-open'); }
-  }
-  row.classList.toggle('is-open', open);
-  box.hidden = !open;
-  if (!open || box.dataset.filled) return;
-
-  await loadBody(item);
-  const tags = (state.itemTags?.[item.id] || []).filter(Boolean);
-  // Enough to judge something by without opening it, drawn the way it was
-  // written: a list stays a list, a heading stays a heading, a link is a link.
-  const opening = excerpt(item.body);
-
-  box.dataset.filled = '1';
-  box.innerHTML = `
-    ${item.why ? `<p class="tlWhy" dir="${baseDir(item.why)}">${esc(item.why)}</p>` : '<p class="tlWhy none">No reason written down.</p>'}
-    ${opening ? `<div class="tlText" dir="${baseDir(opening)}">${isPlainNote(item) ? renderPlain(opening) : renderMarkdown(opening)}</div>` : ''}
-    ${tags.length ? `<span class="tagRow">${tags.map((t) => `<span class="chip" data-tag="${esc(t)}" role="button" tabindex="0">${esc(t)}</span>`).join('')}</span>` : ''}
-    <button class="quiet tlOpen" type="button">Open</button>`;
-
-  box.querySelector('.tlOpen').addEventListener('click', () => openItem(item.id));
-  for (const chip of box.querySelectorAll('.chip')) {
-    chip.addEventListener('click', () => setTag(chip.dataset.tag));
-  }
-}
-
 const TRASH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
   + 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/>'
@@ -977,7 +885,7 @@ function deleteItem(item) {
     + 'It is removed from the database, with its tags and any highlights in '
     + 'it. There is no undo and no archive: this really is gone.')) return false;
   changeItem(item.id, { deleted: true });
-  if (state.open && state.open.id === item.id) closeReader();
+  if (state.open && state.open.id === item.id) backToList();
   renderList();
   flush();
   return true;
@@ -1096,15 +1004,15 @@ function renderTimeline(rows, list) {
       <span class="tlActs">
         <button class="iconBtn danger" type="button"
                 title="Delete" aria-label="Delete">${TRASH_ICON}</button>
-      </span>
-      <div class="tlBody" hidden></div>`;
+      </span>`;
 
-    const box = row.querySelector('.tlBody');
-    row.querySelector('.tlHead').addEventListener('click', () => {
+    row.querySelector('.tlHead').addEventListener('click', async () => {
       // An entry pulled aside is waiting for an answer, so the tap that lands
       // on it puts it back rather than opening the item underneath.
       if (row.classList.contains('is-open')) { closeSwipe(); return; }
-      expandRow(it, row, box);
+      // The text is fetched first, so the entry shows it heard the click.
+      row.classList.add('is-opening');
+      try { await openItem(it.id); } finally { row.classList.remove('is-opening'); }
     });
     swipeToReveal(row);
     row.querySelector('.tlActs button').addEventListener('click', (e) => {
@@ -1193,10 +1101,14 @@ async function openItem(id) {
     item = withQueued(data);
   }
   state.open = item;
+  /* Every wait below ends in this question. A second click, Back or + while the
+   * first item is still loading must win, or the slow one draws over it. */
+  const movedOn = () => state.open !== item;
   await loadBody(item);
+  if (movedOn()) return;
 
-  $('rdTitle').textContent = item.title || 'Untitled';
-  setDir($('rdTitle'), item.title);
+  titleOf = null;
+  showTitle(item.title);
   const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
   if (item.author) bits.push(item.author);
   if (item.source_date) bits.push(`written ${when(item.source_date)}`);
@@ -1228,6 +1140,7 @@ async function openItem(id) {
   let original = '';
   if (item.storage_path) {
     const { data } = await db.storage.from('originals').createSignedUrl(item.storage_path, 3600);
+    if (movedOn()) return;
     const url = data?.signedUrl;
     original = url
       ? (item.kind === 'image'
@@ -1275,7 +1188,10 @@ async function openItem(id) {
    * note silently did not draw. */
   state.notes = [];
   await renderNotes();
+  if (movedOn()) return;
   await Promise.all([renderLinks(), renderHighlights()]);
+  if (movedOn()) return;
+  keepPlace();
   readerActions(true);
   $('reader').hidden = false;
   $('list').hidden = true;
@@ -1417,6 +1333,62 @@ function showWhy(why, open = false) {
   $('rdWhy').hidden = !open;
 }
 
+/* The title, changed the way the reason is: click the words, type, click away.
+ *
+ * Her own notes had no way in at all. Their title is the first line of the text,
+ * and the write screen hides the field on purpose (*"title - no need"*), so the
+ * reading page is the one place that works for every kind of item. Her words,
+ * 2026-12-28: *"i can't edit the title, i am not sure how it's created."*
+ *
+ * `titleOf` is the item being renamed. Back hides the field while she is still
+ * in it, and by then `state.open` is already empty.
+ */
+let titleOf = null;
+let titleWas = '';        // before she clicked: deleting letter by letter saves each step
+
+function showTitle(title) {
+  $('rdTitle').textContent = title || 'Untitled';
+  setDir($('rdTitle'), title);
+  $('rdTitle').hidden = false;
+  $('rdTitleField').hidden = true;
+}
+
+function editTitle() {
+  if (!state.open || !window.getSelection().isCollapsed) return;   // a drag is copying
+  titleOf = state.open;
+  titleWas = titleOf.title || '';
+  const field = $('rdTitleField');
+  field.value = titleOf.title || '';
+  setDir(field, field.value);
+  $('rdTitle').hidden = true;
+  field.hidden = false;
+  autoGrow(field);
+  field.focus();
+}
+
+/* Saved as she types, like everything else. An emptied field is not saved as a
+ * blank: when she leaves it, her own note goes back to its first line, and
+ * anything else keeps the title it had. */
+function typeTitle() {
+  const field = $('rdTitleField');
+  autoGrow(field);
+  setDir(field, field.value);
+  const title = field.value.replace(/\s+/g, ' ').trim();
+  if (titleOf && title) changeItem(titleOf.id, { title });
+}
+
+function leaveTitle() {
+  const item = titleOf;
+  if (!item) return;
+  titleOf = null;
+  let title = $('rdTitleField').value.replace(/\s+/g, ' ').trim();
+  if (!title) {
+    title = (isPlainNote(item) && firstLine(item.body)) || titleWas;
+    changeItem(item.id, { title });
+  }
+  showTitle(title);
+}
+
 /* Into the field, from the line. */
 function editWhy() {
   $('rdWhyRead').hidden = true;
@@ -1501,6 +1473,22 @@ async function renderLinks() {
     box.appendChild(list);
   }
   wrap.hidden = false;
+}
+
+/* Where she was in the time line, so Back puts her there and not at the top.
+ *
+ * Every look at an item leaves the list now that there is no preview, so losing
+ * the place would cost her a scroll each time. Something that did not come from
+ * the list — a page just captured — goes back to the top, where it is. */
+function keepPlace() {
+  if (!$('list').hidden) state.listY = window.scrollY;
+  else if ($('reader').hidden) state.listY = 0;
+}
+
+/** Leaving the reading page for the time line, at the entry she left from. */
+function backToList() {
+  closeReader();
+  window.scrollTo(0, state.listY);
 }
 
 function closeReader() {
@@ -2627,6 +2615,7 @@ async function openWriteFor(item, caret = 0) {
   // removes whatever the field does not say.
   await tagsLanding;
   await loadBody(item);
+  keepPlace();
   closeReader();
 
   state.write = {
@@ -2637,6 +2626,7 @@ async function openWriteFor(item, caret = 0) {
     started: true,
     asked: true,                    // not asked again for something already kept
     createdAt: item.created_at,
+    oldTitle: item.title || '',     // what it is called if she empties the text
     sourceUrl: item.source_url || '',
     sourceDate: item.source_date || null,
     file: null,
@@ -2647,7 +2637,12 @@ async function openWriteFor(item, caret = 0) {
     // written down: see `endWrite`.
   };
 
-  $('wTitle').value = item.title || '';
+  /* A title that is only the first line is not one she chose, so it is left out
+   * of the hidden field and `saveWrite` takes it from the text again. It used to
+   * go in, and the title kept the old words after she had changed the line. One
+   * she typed herself differs from the first line, and stays. */
+  const followsText = !state.write.captured && item.title === firstLine(item.body);
+  $('wTitle').value = followsText ? '' : item.title || '';
   $('wAuthor').value = item.author || '';
   $('wText').value = item.body || '';
   $('tags').value = (state.itemTags?.[item.id] || []).join(', ');
@@ -2868,7 +2863,7 @@ function saveWrite() {
   const title = $('wTitle').value.trim();
   const author = $('wAuthor').value.trim();
 
-  if (!text.trim() && !title) {
+  if (!text.trim() && !title && !w.oldTitle) {
     if (w.started && w.isNew) {
       changeItem(w.id, { deleted: true });
       w.started = false;
@@ -2888,7 +2883,7 @@ function saveWrite() {
    */
   const fields = {
     body: text,
-    title: title || firstLine(text),
+    title: title || firstLine(text) || w.oldTitle,
     author: author || null,
     kind: w.kind,
     source_url: w.sourceUrl || null,
@@ -2935,6 +2930,7 @@ async function endWrite() {
   showTopActions();
   $('list').hidden = false;
   $('foot').hidden = false;
+  if (!w.isNew) window.scrollTo(0, state.listY);
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
@@ -3683,6 +3679,7 @@ function wire() {
     state.scope = 'all';
     closeFind({ clear: false });
     closeReader(); loadItems();
+    window.scrollTo(0, 0);
   });
 
   // The magnifier opens the search page; it is also how to close it again.
@@ -3691,7 +3688,7 @@ function wire() {
     openFind();
   });
   $('findClose').addEventListener('click', () => { closeFind(); renderList(); });
-  $('backBtn').addEventListener('click', closeReader);
+  $('backBtn').addEventListener('click', backToList);
 
   // Edit opens the write screen on this item. There is no editor in the reader.
   $('editBtn').addEventListener('click', () => openWriteFor(state.open));
@@ -3870,6 +3867,22 @@ function wire() {
     takeFile(file);
   });
 
+  $('rdTitle').addEventListener('click', editTitle);
+  $('rdTitle').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    editTitle();
+  });
+  $('rdTitleField').addEventListener('input', typeTitle);
+  $('rdTitleField').addEventListener('blur', leaveTitle);
+  // Enter and Escape finish the title. Escape must not also leave the page.
+  $('rdTitleField').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    leaveTitle();
+  });
+
   $('rdWhyRead').addEventListener('click', editWhy);
   // A line that can be typed into has to answer the keyboard as well as the
   // mouse, or it is only there for one of them.
@@ -3952,7 +3965,7 @@ function wire() {
     if (e.key !== 'Escape') return;
     if ($('whyAsk').open) return;      // the dialog's own Escape, not the page's
     if (state.write) { endWrite(); return; }
-    if (state.open) { closeReader(); return; }
+    if (state.open) { backToList(); return; }
     if (state.finding) { closeFind(); renderList(); return; }
     if (state.tag) setTag(state.tag);
   });

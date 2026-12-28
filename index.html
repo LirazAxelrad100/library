@@ -7,7 +7,7 @@
   <title>Library</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -189,7 +189,9 @@
     <p class="state" id="readState" role="status"></p>
 
     <header class="readerHead">
-      <h1 id="rdTitle" dir="auto"></h1>
+      <!-- Clicking the title turns it into a field, as the reason does. -->
+      <h1 id="rdTitle" dir="auto" tabindex="0" title="Click to edit"></h1>
+      <textarea id="rdTitleField" class="titleEdit" rows="1" aria-label="Title" hidden></textarea>
       <p class="meta" id="rdMeta"></p>
       <!-- What it has been called. Facts about the item, with the rest of the
            grey machinery and above her own reason, and absent when there are
@@ -288,6 +290,6 @@
 <script src="config.js?v=1"></script>
 <script src="store.js?v=1"></script>
 <script src="format.js?v=3"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

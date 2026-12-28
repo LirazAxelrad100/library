@@ -402,3 +402,19 @@ test('a tap that puts a selection away does not also open the editor', () => {
   const fn = app.slice(app.indexOf('function tapToEdit'));
   assert.ok(fn.slice(0, fn.indexOf('\n}')).includes('if (tapDismisses) return'));
 });
+
+test('a click on the time line opens the item, and Back keeps her place', () => {
+  assert.ok(!/tlBody|expandRow/.test(app), 'the preview is back');
+  assert.match(app, /classList\.add\('is-opening'\);\s*try \{ await openItem\(it\.id\)/);
+  assert.match(app, /\$\('backBtn'\)\.addEventListener\('click', backToList\)/);
+});
+
+test('the title is edited where it is read, and is never saved empty', () => {
+  assert.match(app, /\$\('rdTitle'\)\.addEventListener\('click', editTitle\)/);
+  assert.match(app, /if \(titleOf && title\) changeItem\(titleOf\.id, \{ title \}\)/);
+});
+
+test('a title she did not choose follows the first line', () => {
+  assert.match(app, /followsText = !state\.write\.captured && item\.title === firstLine\(item\.body\)/);
+  assert.match(app, /title: title \|\| firstLine\(text\) \|\| w\.oldTitle/);
+});

@@ -21,7 +21,7 @@ shown**, rather than shown empty:
 | | her writing | captured |
 |---|---|---|
 | date | grey, visible, not editable | same |
-| title | none — *"title - no need"* | its own field |
+| title | none — *"title - no need"*. Changed on the reading page since 2026-12-28 | its own field |
 | writer | none | its own small field |
 | link | none | shown under the writer |
 | why | never asked | asked once, closeable empty |

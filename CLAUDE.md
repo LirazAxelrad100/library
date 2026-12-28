@@ -68,10 +68,12 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **191**, passing |
+| Tests | **194**, passing |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
+| Opening an item | **A click on the time line opens the reading page**, no preview (2026-12-28, a try, her idea). Back returns to the same place in the list. Tried with made-up rows only, not yet by her on the live site |
+| Titles | **Click the title on the reading page to change it** (2026-12-28), every kind of item. On her own notes an untouched title follows the first line. Not yet tried by her on the live site. `docs/notes/reading-and-editing.md`, last section |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
-| Highlighting while editing | **Built 2026-12-27**: the same tooltip in the write screen, and existing highlights show there. The missing-tooltip bug on the reading page was fixed with it. Not yet confirmed by her on the live site or a phone. `docs/notes/reading-and-editing.md`, last section |
+| Highlighting while editing | **Built 2026-12-27**: the same tooltip in the write screen, and existing highlights show there. The missing-tooltip bug on the reading page was fixed with it. **Confirmed by her on the live site the same day**, on the computer. **Not tested on her iPhone yet.** `docs/notes/reading-and-editing.md`, last section |
 | Capturing | **A clipped page, a link or a file opens on the reading page** (2026-12-26), so she can highlight at once. **Confirmed by her on the live site the same day**, with a Substack note she clipped and highlighted. A Substack note is found by the number in its address (`docs/notes/extractor.md`). `docs/notes/writing.md` |
 | Formatting | **Two marks, from 2026-12-22**: `**bold**` and a `• ` bullet, a button and a shortcut each, on the one field that is both writing and editing. `format.js`. Her writing is still plain text — nothing else is rendered. **Confirmed by her on the live site**, signed in, the day it was built |
 | Clipping | **The Chrome extension works**, on other people's pages — Substack notes and articles, Yahoo Finance, pictures and all. First real use 2026-12-17 |
