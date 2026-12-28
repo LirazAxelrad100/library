@@ -829,6 +829,7 @@ async function askToRenameTag() {
 function setTag(name) {
   state.tag = state.tag === name ? null : name;   // clicking the same one clears it
   closeReader();
+  leaveInside();
   renderList();
 }
 
@@ -1201,6 +1202,7 @@ async function openItem(id) {
   $('tagLine').hidden = true;
   closeFind({ clear: false });
   window.scrollTo(0, 0);
+  enterInside();
 }
 
 /** The text, and under it the way to the original when there is one. */
@@ -1489,6 +1491,55 @@ function keepPlace() {
 function backToList() {
   closeReader();
   window.scrollTo(0, state.listY);
+  leaveInside();
+}
+
+/* The browser's own Back, and the swipe from the edge of a phone.
+ *
+ * The app is one page that hides and shows its parts, so the browser had never
+ * seen her go anywhere and its Back button stayed grey. Her words, 2026-12-28:
+ * *"the only way to do back is to scroll up and use the tool option."*
+ *
+ * So being inside an item, reading or writing, is **one** step in the browser's
+ * history, however she moves in there: Back from anything is the time line, the
+ * same as the app's own. Leaving by the app's Back takes that step out again, or
+ * the browser's button would stay lit with nothing behind it.
+ *
+ * `history.back()` answers later, not at once. `leaving` says the answer on its
+ * way is ours, so it can never close something she opened in the meantime.
+ */
+let leaving = false;
+history.scrollRestoration = 'manual';       // `listY` does this, and knows the list
+
+const insideId = () => state.write?.id || state.open?.id;
+
+function enterInside() {
+  if (leaving) return;                      // `onBrowserBack` puts the step back
+  const step = { inside: true, id: insideId() };
+  if (history.state?.inside) history.replaceState(step, '');
+  else history.pushState(step, '');
+}
+
+function leaveInside() {
+  if (leaving || !history.state?.inside) return;
+  leaving = true;
+  history.back();
+}
+
+async function onBrowserBack(e) {
+  if (leaving) {
+    leaving = false;
+    if (insideId()) enterInside();
+    return;
+  }
+  if (e.state?.inside) {                    // Forward: the item she just left
+    await openItem(e.state.id);
+    if (!insideId()) leaveInside();         // it has been deleted since
+    return;
+  }
+  if ($('whyAsk').open) $('whyAsk').close();
+  if (state.write) endWrite();
+  else if (state.open) backToList();
 }
 
 function closeReader() {
@@ -2520,6 +2571,7 @@ function openWrite() {
   $('empty').hidden = true;     // "Nothing saved yet." is not about this screen
   $('foot').hidden = true;
   autoGrow($('wText'));
+  enterInside();
   $('wText').focus();               // the cursor is in the text, as she asked
 }
 
@@ -2671,6 +2723,7 @@ async function openWriteFor(item, caret = 0) {
   say($('writeWhen'), whenLabel(item));
   $('tagBox').hidden = !($('tags').value.trim() || item.body || item.title);
   $('writePanel').hidden = false;
+  enterInside();
   hideTopActions();
   $('list').hidden = true;
   $('empty').hidden = true;     // "Nothing saved yet." is not about this screen
@@ -2931,6 +2984,7 @@ async function endWrite() {
   $('list').hidden = false;
   $('foot').hidden = false;
   if (!w.isNew) window.scrollTo(0, state.listY);
+  leaveInside();
 
   flush();
   await Promise.all([loadItems(), loadTags()]);
@@ -3679,6 +3733,7 @@ function wire() {
     state.scope = 'all';
     closeFind({ clear: false });
     closeReader(); loadItems();
+    leaveInside();
     window.scrollTo(0, 0);
   });
 
@@ -3958,6 +4013,8 @@ function wire() {
   });
   $('sync').addEventListener('click', () => { showSync(); flush(); });
 
+  window.addEventListener('popstate', onBrowserBack);
+
   // The clipper, when this tab was already open and waiting.
   window.addEventListener('library:clip', takeClip);
 
@@ -3976,6 +4033,7 @@ async function start() {
   const session = data?.session;
   if (!session) { $('gate').hidden = false; $('shell').hidden = true; return; }
   state.user = session.user;
+  leaveInside();             // a reload inside an item starts on the time line
   $('gate').hidden = true;
   $('shell').hidden = false;
 

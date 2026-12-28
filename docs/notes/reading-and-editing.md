@@ -609,3 +609,23 @@ styles on an entry are now inside `@media (hover: hover)`, so a phone never sees
 them. **Confirmed by her on her iPhone the same day**: one touch opens the item.
 It could not be reproduced here: there is no Xcode on this Mac, and a desktop
 browser at phone width does not do this.
+
+## The browser's own Back (2026-12-28)
+
+Her question: *"on both mobile and desktop the browser own back button appears
+disabled, so the only way to do back is to scroll up and use the tool option."*
+The app is one page that shows and hides its parts, so the browser never saw her
+move.
+
+**Being inside an item is one step in the history, reading or writing.** So Back
+from the edit screen is the time line, not the reading page: her rule of
+2026-12-26, that Back always leaves to the time line. Forward reopens the item.
+The app's own Back takes the step out again, or the browser's button would stay
+lit with nothing behind it. `enterInside`, `leaveInside`, `onBrowserBack`.
+
+`history.back()` answers later, so opening an item right after Back could have
+been closed by the late answer. `leaving` is the guard.
+
+**The search page is not a step.** Back from there leaves the library, as before.
+
+Tried in a browser with made-up rows. Not yet by her, and not on an iPhone.

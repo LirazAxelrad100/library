@@ -424,3 +424,16 @@ test('a hover never reveals anything on an entry on a touch screen', () => {
   const rest = css.replace(/@media \(hover: hover\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
   assert.ok(!/\.tl(Head)?:hover/.test(rest), 'iOS would swallow the first touch');
 });
+
+/* The browser's Back was grey because the app never told it she had moved. */
+test('every way into an item is a step the browser can go back from', () => {
+  assert.match(app, /addEventListener\('popstate', onBrowserBack\)/);
+  for (const name of ['async function openItem', 'function openWrite()', 'async function openWriteFor']) {
+    const fn = app.slice(app.indexOf(name));
+    assert.ok(fn.slice(0, fn.indexOf('\n}')).includes('enterInside()'), `${name} must take the step`);
+  }
+  for (const name of ['function backToList', 'async function endWrite', 'function setTag']) {
+    const fn = app.slice(app.indexOf(name));
+    assert.ok(fn.slice(0, fn.indexOf('\n}')).includes('leaveInside()'), `${name} must take it out again`);
+  }
+});
