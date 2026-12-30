@@ -140,6 +140,10 @@ Her question: *"maybe after editing it should show the last edit date?"*
 An item now reads `saved 4 Aug · edited today`. `updated_at` was already correct
 and shown nowhere, so an hour spent writing into a clipping left no trace.
 
+> **Overtaken 2026-12-30, her decision:** an edited item does move to the top,
+> and the one-day gap below is gone. `docs/notes/reading-and-editing.md`, last
+> section.
+
 **The order of the stream did not change.** Google Keep moves an edited note to
 the top and can afford to with twenty notes; with 126 it reshuffles the stream
 under her every time she touches something old, and she loses her place. Two

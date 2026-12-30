@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { makeStore, CARDS, QUEUE } = require('../store.js');
+const { makeStore, editedAt, placeOf, CARDS, QUEUE } = require('../store.js');
 
 /** localStorage, near enough: strings in, strings out, and a size limit. */
 function fakeStorage(limit = Infinity) {
@@ -33,7 +33,7 @@ function fakeStorage(limit = Infinity) {
 
 // A clock that moves, so `updated_at` ordering is not down to how fast the
 // machine is.
-function ticking(start = Date.parse('2026-12-16T09:00:00Z')) {
+function ticking(start = Date.parse('2027-01-05T09:00:00Z')) {
   let t = start;
   return () => new Date(t += 1000).toISOString();
 }
@@ -127,10 +127,11 @@ test('when the disk is full the cards go and her words stay', () => {
   assert.equal(store.unsent(), 1, 'the only copy of her words survived');
 });
 
-test('editing an old item does not move it to the top or restamp its date', () => {
+test('editing an old item moves it to the top and never restamps its saved date', () => {
   // The bug this file exists to stop coming back. `change` used to invent
   // `created_at` for any id it had not seen, so one edit to a page saved in
-  // August both reordered the stream and overwrote the real date in the table.
+  // August overwrote the real date in the table. Moving to the top is wanted
+  // since 2026-12-30; losing the date still is not.
   const store = makeStore(fakeStorage(), ticking());
   store.remember([
     { id: 'august', title: 'Saved in August', created_at: '2026-08-04T10:00:00Z' },
@@ -140,9 +141,30 @@ test('editing an old item does not move it to the top or restamp its date', () =
 
   const { row } = store.waiting()[0];
   assert.ok(!('created_at' in row), 'a patch must not carry a saved date at all');
-  assert.deepEqual(store.view().map((r) => r.id), ['recent', 'august'],
-    'the edited item stays where its real date puts it');
-  assert.equal(store.view()[1].created_at, '2026-08-04T10:00:00Z');
+  assert.deepEqual(store.view().map((r) => r.id), ['august', 'recent'],
+    'the edited item is the newest thing on the time line');
+  assert.equal(store.view()[0].created_at, '2026-08-04T10:00:00Z');
+});
+
+test('the import and the first save are not edits', () => {
+  const imported = { created_at: '2026-08-04T10:00:00Z', updated_at: '2026-12-14T19:10:00Z' };
+  assert.equal(editedAt(imported), '');
+  assert.equal(placeOf(imported), imported.created_at);
+
+  const reread = { ...imported, updated_at: '2026-12-16T08:00:00Z' };
+  assert.equal(editedAt(reread), '', 'the bulk re-read was a machine, not her');
+
+  const opened = { ...imported, updated_at: '2026-12-22T08:00:00Z' };
+  assert.equal(editedAt(opened), '', 'before the fix, only opening it left this stamp');
+
+  const fresh = { created_at: '2027-01-05T10:00:00Z', updated_at: '2027-01-05T10:00:02Z' };
+  assert.equal(editedAt(fresh), '', 'an autosave is still the saving');
+});
+
+test('an edit later the same day counts, whichever way the date is written', () => {
+  const row = { created_at: '2027-01-05T10:00:00.123+00:00', updated_at: '2027-01-05T14:30:00Z' };
+  assert.equal(editedAt(row), row.updated_at);
+  assert.equal(placeOf(row), row.updated_at);
 });
 
 test('an item written before the server has ever seen it sorts by its own time', () => {

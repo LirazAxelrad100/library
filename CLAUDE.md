@@ -57,7 +57,7 @@ Repo: https://github.com/LirazAxelrad100/library (public)
 Supabase: the **diary's** project, `adytbgjgsncylyxzonmk` — same account, same
 password. There is no separate login for the library.
 
-## What is true right now (2026-12-18)
+## What is true right now (2026-12-30)
 
 **The live numbers. Everything historical is in `docs/notes/`.**
 
@@ -68,10 +68,11 @@ password. There is no separate login for the library.
 | Connections | **0.** All 1,051 came from the AI's pages and went with them |
 | Tags | **8** that survived, plus her five standing categories in `app.js` |
 | Highlights | 1, plus the first one taken from a note on 2026-12-26. **From that day a note can carry them** — `highlights.note_id`, null for the item's own text. Her use: marking a line inside a kept AI transcript |
-| Tests | **196**, passing |
+| Tests | **200**, passing |
+| Order | **The last edit, or the saved date if never edited** (2026-12-30, her decision). An edited entry shows both dates. One rule, `placeOf` in `store.js`. Tried with made-up rows, not yet by her. `docs/notes/reading-and-editing.md`, last section |
 | Views | One stream, a search page with **one chip**, and **one write screen** for new saves and for editing. The reason is edited on the reading page by clicking it — **no Edit button** since 2026-12-18 |
 | Opening an item | **A click on the time line opens the reading page**, no preview (2026-12-28, her idea). Back returns to the same place in the list. **Confirmed by her on the live site the same day**, on the computer and on her iPhone. **Keep hover styles on an entry inside `@media (hover: hover)`**: without it the first touch on the iPhone did nothing |
-| Browser Back | **Works, and so does the phone's edge swipe** (2026-12-28): from any item, reading or writing, to the time line. Any new screen for an item must call `enterInside` and `leaveInside`. Tried with made-up rows, not yet by her. `docs/notes/reading-and-editing.md`, last section |
+| Browser Back | **Works, and so does the phone's edge swipe** (2026-12-28): from any item, reading or writing, to the time line. Any new screen for an item must call `enterInside` and `leaveInside`. Tried with made-up rows, not yet by her. `docs/notes/reading-and-editing.md` |
 | Titles | **Click the title on the reading page to change it** (2026-12-28), every kind of item. On her own notes an untouched title follows the first line. **Confirmed by her on the live site the same day.** iPhone not reported. `docs/notes/reading-and-editing.md`, last section |
 | Editing | **Tap her own note's text** to write in it, caret on the word tapped (2026-12-22). A drag still highlights. A clipping still needs the pencil. **Back always leaves to the time line** (2026-12-26) |
 | Highlighting while editing | **Built 2026-12-27**: the same tooltip in the write screen, and existing highlights show there. The missing-tooltip bug on the reading page was fixed with it. **Confirmed by her on the live site the same day**, on the computer. **Not tested on her iPhone yet.** `docs/notes/reading-and-editing.md`, last section |
@@ -274,6 +275,8 @@ now built into `schema.sql`:
   patch without `kind` is refused outright — this reached her and stalled two
   lines she had written. Update, then insert only if nothing was updated.
   `docs/notes/saving.md`.
+- **Never call `changeItem` when nothing changed.** It stamps `updated_at`, and
+  that moves the item to the top of the time line.
 - **Do not invent a `created_at`.** A default that is right for a new item
   rewrites history on an old one — it nearly reset the saved date of every page
   she edits. Same note.
@@ -406,10 +409,10 @@ read the five points at the top of this file before proposing anything.
    time line deliberately**: it depends on whether this turns out to be more
    for reading or for writing, and the capturing half does not exist yet.
    What is left of it is her own use of it.
-   **Still to check against the real rows:** whether the 121 imported clippings
-   carry their import moment in `updated_at`. "edited" is shown only when the
-   gap is a day or more, which is right if the import wrote the two columns
-   seconds apart and wrong if it wrote them a day apart.
+   ~~Still to check: whether the 121 imported clippings carry their import
+   moment in `updated_at`.~~ They do, and so did only opening an item, so
+   nothing before 2026-12-30 12:52 UTC counts as an edit. **Check on the live site that no old
+   clipping sits at the top by mistake.**
    Her words when she asked for it, 2026-12-15:
    *"next would be to make the write view (not save) look more modern, and
    focus on writing and or editing a text that was 'clipped'."* Two things, and

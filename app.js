@@ -57,6 +57,7 @@ const state = {
  */
 
 const store = window.LibraryStore.makeStore(window.localStorage);
+const { editedAt, placeOf, byPlace } = window.LibraryStore;
 const fmt = window.LibraryFormat;
 
 let flushing = false;
@@ -170,7 +171,13 @@ async function itemSent(id) {
  */
 function changeItem(id, fields) {
   const queued = store.change(id, fields);
-  if (state.open && state.open.id === id) Object.assign(state.open, fields);
+  // The edit time goes with the words, or the entry keeps its old place and its
+  // old label until a reload.
+  const changed = queued ? { ...fields, updated_at: queued.updated_at } : fields;
+  if (state.open && state.open.id === id) {
+    Object.assign(state.open, changed);
+    showMeta(state.open);
+  }
   /* A deleted row leaves the stream here, not on the next load.
    *
    * `state.items` is the stream's third copy of a row and nothing filtered
@@ -184,7 +191,7 @@ function changeItem(id, fields) {
     state.items = state.items.filter((it) => it.id !== id);
   } else {
     const card = state.items.find((it) => it.id === id);
-    if (card) Object.assign(card, fields);
+    if (card) Object.assign(card, changed);
   }
   showSync();
   later(1200);
@@ -259,40 +266,31 @@ function safeUrl(raw) {
 function when(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  const days = Math.round((Date.now() - d) / 86400000);
+  // Calendar days, not 24-hour blocks: last night is yesterday, this morning is
+  // today. Rounded because a day is 23 or 25 hours long twice a year.
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
   if (days === 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 30) return `${days} days ago`;
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/* Saved, and edited since — two facts about one item, and the second only when
- * it is true.
- *
- * Her question: *"maybe after editing it should show the last edit date?"* Yes
- * for the label, no for the order of the stream. `updated_at` was already
- * correct and shown nowhere, so an hour spent writing into a clipping left no
- * trace at all. But Google Keep moves an edited note to the top and can afford
- * to with twenty notes; with 126 that reshuffles the stream under her every
- * time she touches something old. So the stream stays ordered by when a thing
- * was saved, and the item says both.
- *
- * A day's gap is the test, because every imported clipping carries its import
- * moment in `updated_at`, and "edited 13 Dec" on all 121 of them would be true
- * and useless. **Check this against the real rows** — if an import wrote the two
- * columns a second apart, this is right; if it wrote them a day apart, the
- * threshold is wrong rather than the idea.
- */
-const EDIT_GAP_MS = 86400000;
-
-function editedSince(item) {
-  if (!item || !item.updated_at || !item.created_at) return false;
-  return new Date(item.updated_at) - new Date(item.created_at) >= EDIT_GAP_MS;
+function clock(iso) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
+/* Saved, and edited since — two facts about one item, and the second only when
+ * it is true. The saved date is never replaced by the edit.
+ *
+ * ~~The stream stays ordered by when a thing was saved.~~ Overtaken 2026-12-30,
+ * her decision: an edited item moves to the top. So this label is also what
+ * explains why an old thing is up there. `editedAt` in `store.js` decides both,
+ * so an entry can never move without saying why.
+ */
 function whenLabel(item) {
   const saved = `saved ${when(item.created_at)}`;
-  return editedSince(item) ? `${saved} \u00b7 edited ${when(item.updated_at)}` : saved;
+  const edited = editedAt(item);
+  return edited ? `${saved} \u00b7 edited ${when(edited)}, ${clock(edited)}` : saved;
 }
 
 function host(url) {
@@ -838,8 +836,10 @@ function setTag(name) {
 /* ------------------------------------------------------------- the timeline
  * Everything in one column, newest first, the way the diary reads.
  *
- * Sorted and grouped by `created_at` — when a thing entered the library. Every
- * item has one, and for the imported notes it is the vault's own date, not the
+ * Sorted and grouped by `placeOf`: the last edit, or when a thing entered the
+ * library if she has not edited it (2026-12-30, her decision). The month and the
+ * date in the margin follow the same date, and an edited entry carries both
+ * dates in its grey line. Every item has a `created_at`, and for the imported notes it is the vault's own date, not the
  * day of the import, so this runs back to 2026-08 rather than starting at a
  * flat wall of December. Where a page also carries a published date and the
  * two differ, the row says so: a 2019 essay saved last month is both, and
@@ -969,16 +969,17 @@ function swipeToReveal(row) {
 }
 
 function renderTimeline(rows, list) {
-  const sorted = [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const sorted = [...rows].sort(byPlace);
   let month = '';
 
   for (const it of sorted) {
-    if (monthOf(it.created_at) !== month) {
-      month = monthOf(it.created_at);
+    const place = placeOf(it);
+    if (monthOf(place) !== month) {
+      month = monthOf(place);
       const head = document.createElement('h2');
       head.className = 'tlMonth';
       head.id = `m-${month}`;
-      head.textContent = monthName(it.created_at);
+      head.textContent = monthName(place);
       list.appendChild(head);
     }
 
@@ -986,6 +987,7 @@ function renderTimeline(rows, list) {
     row.className = 'tl';
     const written = it.source_date && when(it.source_date) !== when(it.created_at)
       ? `written ${when(it.source_date)}` : '';
+    const edited = editedAt(it) ? whenLabel(it) : '';
     /* The why rides on the closed entry, set as prose. It is the field this
      * library is built around, and an entry that has one should not look like
      * an entry that does not — that difference is the map of what she has
@@ -993,13 +995,13 @@ function renderTimeline(rows, list) {
     row.innerHTML = `
       <button class="tlHead" type="button">
         <span class="tlDate">
-          <b>${esc(dayNum(it.created_at))}</b>${esc(dayWeek(it.created_at))}
+          <b>${esc(dayNum(place))}</b>${esc(dayWeek(place))}
           ${isAiNote(it) ? '<span class="ai">AI</span>' : ''}
         </span>
         <span class="tlMain">
           <span class="tlTitle" dir="${baseDir(it.title)}">${esc(it.title || 'Untitled')}</span>
           ${it.why ? `<span class="tlLine" dir="${baseDir(it.why)}">${esc(it.why)}</span>` : ''}
-          <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}</span>
+          <span class="tlMeta">${esc(provenance(it))}${written ? ` · ${esc(written)}` : ''}${edited ? ` · ${esc(edited)}` : ''}</span>
         </span>
       </button>
       <span class="tlActs">
@@ -1110,13 +1112,7 @@ async function openItem(id) {
 
   titleOf = null;
   showTitle(item.title);
-  const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
-  if (item.author) bits.push(item.author);
-  if (item.source_date) bits.push(`written ${when(item.source_date)}`);
-  bits.push(whenLabel(item));
-  const link = safeUrl(item.source_url);
-  $('rdMeta').innerHTML = esc(bits.join(' · '))
-    + (link ? ` · <a href="${link}" target="_blank" rel="noopener noreferrer">${esc(host(link))}</a>` : '');
+  showMeta(item);
 
   renderReaderTags(item);
   $('rdWhy').value = item.why || '';
@@ -1203,6 +1199,17 @@ async function openItem(id) {
   closeFind({ clear: false });
   window.scrollTo(0, 0);
   enterInside();
+}
+
+/** The grey line under the title. Redrawn on an edit, so its time is current. */
+function showMeta(item) {
+  const bits = [vaultFolder(item.file_path) || KIND_LABEL[item.kind] || item.kind];
+  if (item.author) bits.push(item.author);
+  if (item.source_date) bits.push(`written ${when(item.source_date)}`);
+  bits.push(whenLabel(item));
+  const link = safeUrl(item.source_url);
+  $('rdMeta').innerHTML = esc(bits.join(' · '))
+    + (link ? ` · <a href="${link}" target="_blank" rel="noopener noreferrer">${esc(host(link))}</a>` : '');
 }
 
 /** The text, and under it the way to the original when there is one. */
@@ -1386,7 +1393,7 @@ function leaveTitle() {
   let title = $('rdTitleField').value.replace(/\s+/g, ' ').trim();
   if (!title) {
     title = (isPlainNote(item) && firstLine(item.body)) || titleWas;
-    changeItem(item.id, { title });
+    if (title !== (item.title || '')) changeItem(item.id, { title });   // only a change is an edit
   }
   showTitle(title);
 }
@@ -2233,7 +2240,7 @@ function revealTags() { $('tagBox').hidden = false; }
 function savedCaption() {
   const w = state.write;
   if (!w || w.reading) return;     // the extractor is mid-sentence; let it finish
-  const at = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const at = clock(Date.now());
   const kept = w.isNew ? '' : `saved ${when(w.createdAt)}`;
   say($('writeWhen'), kept ? `${kept} \u00b7 edited ${at}` : `saved ${at}`);
 }
@@ -2701,6 +2708,7 @@ async function openWriteFor(item, caret = 0) {
   $('tags').value += $('tags').value ? ', ' : '';
   say($('fileState'), '');
   lastTextLength = $('wText').value.length;
+  state.write.saved = JSON.stringify(writeFields());   // as it opened: not an edit
 
   showWriteFields();
   renderTagHints();
@@ -2902,6 +2910,21 @@ function onWriteInput() {
   writeIdleTimer = setTimeout(endWrite, WRITE_IDLE_MS);
 }
 
+/** The row as the write screen has it now. */
+function writeFields() {
+  const w = state.write;
+  const text = $('wText').value;
+  const title = $('wTitle').value.trim();
+  return {
+    body: text,
+    title: title || firstLine(text) || w.oldTitle,
+    author: $('wAuthor').value.trim() || null,
+    kind: w.kind,
+    source_url: w.sourceUrl || null,
+    source_date: w.sourceDate || null,
+  };
+}
+
 /* The autosave. There is no other save.
  *
  * A piece with nothing in it is not an item: until something is written there is
@@ -2914,7 +2937,6 @@ function saveWrite() {
 
   const text = $('wText').value;
   const title = $('wTitle').value.trim();
-  const author = $('wAuthor').value.trim();
 
   if (!text.trim() && !title && !w.oldTitle) {
     if (w.started && w.isNew) {
@@ -2934,14 +2956,13 @@ function saveWrite() {
    * which is exactly what Re-read needs, so Re-read was not offered. Found by
    * her, 2026-12-16, on the first page she captured.
    */
-  const fields = {
-    body: text,
-    title: title || firstLine(text) || w.oldTitle,
-    author: author || null,
-    kind: w.kind,
-    source_url: w.sourceUrl || null,
-    source_date: w.sourceDate || null,
-  };
+  const fields = writeFields();
+
+  /* Nothing changed, so nothing is saved. Back always comes through here, and
+   * without this, opening a note and leaving it counted as an edit: it would
+   * move to the top of the time line for having been looked at. */
+  const now = JSON.stringify(fields);
+  if (w.started && w.saved === now) return;
 
   /* Only these belong to the first write. `created_at` is the moment she asked
    * to have stamped, and writing it again later would move it — `store.js` has
@@ -2951,7 +2972,7 @@ function saveWrite() {
     w.started = true;
   }
 
-  changeItem(w.id, fields);
+  if (changeItem(w.id, fields)) w.saved = now;
   savedCaption();
 }
 
@@ -2986,7 +3007,12 @@ async function endWrite() {
   if (!w.isNew) window.scrollTo(0, state.listY);
   leaveInside();
 
-  flush();
+  /* Drawn from this browser at once, so what she edited is already at the top.
+   * Then sent before the list is asked for again, or the answer can be older
+   * than the edit and put the entry back where it was. */
+  state.items = store.view(state.items);
+  renderList();
+  await flush();
   await Promise.all([loadItems(), loadTags()]);
 }
 

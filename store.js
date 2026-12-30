@@ -39,6 +39,42 @@
    * which would stall the whole queue behind one bad entry. */
   const NOT_OURS = ['fts', '_seq'];
 
+  /* When she last edited a row, or '' if she has not since saving it.
+   *
+   * `updated_at` alone does not say that, for three reasons:
+   *
+   * - **The import.** It kept the vault's own date in `created_at` and left its
+   *   own moment in `updated_at`, and the bulk re-read of 2026-12-16 stamped the
+   *   clippings again. All 121 would jump to the top at once.
+   * - **Looking.** Until 2026-12-30, opening an item to write in it and pressing
+   *   Back stamped it with nothing changed. Her rule: only a saved change is an
+   *   edit. Those stamps cannot be told from real ones, so nothing before
+   *   `HER_EDITS_FROM`, the day that was fixed, counts.
+   * - **The first save.** An autosave lands seconds after a thing is created,
+   *   and that is still saving it. Three minutes, then it is an edit.
+   */
+  const HER_EDITS_FROM = Date.parse('2026-12-30T12:52:00Z');
+  const FIRST_SAVE_MS = 3 * 60 * 1000;
+
+  function editedAt(row) {
+    if (!row || !row.updated_at || !row.created_at) return '';
+    const edited = Date.parse(row.updated_at);
+    if (!(edited >= HER_EDITS_FROM)) return '';
+    return edited - Date.parse(row.created_at) > FIRST_SAVE_MS ? row.updated_at : '';
+  }
+
+  /* The date that puts a row in its place on the time line: the last edit, or
+   * when it was saved. A row queued before the server has ever seen it may have
+   * no `created_at` yet, so `updated_at` stands in until it comes back. */
+  function placeOf(row) {
+    return editedAt(row) || row.created_at || row.updated_at || '';
+  }
+
+  /** Newest first, by `placeOf`. The one order the time line has. */
+  function byPlace(a, b) {
+    return (Date.parse(placeOf(b)) || 0) - (Date.parse(placeOf(a)) || 0);
+  }
+
   function parse(raw, fallback) {
     if (!raw) return fallback;
     try {
@@ -191,13 +227,7 @@
           if (!seen.has(row.id)) out.push(strip(row));
         }
 
-        /* Newest first, by when it was saved. A row queued before the server
-         * has ever seen it may have no `created_at` yet — the column's default
-         * fills that in — so `updated_at` stands in until it comes back. */
-        const at = (row) => String(row.created_at || row.updated_at || '');
-        return out
-          .filter((row) => !row.deleted)
-          .sort((a, b) => at(b).localeCompare(at(a)));
+        return out.filter((row) => !row.deleted).sort(byPlace);
       },
 
       /** Sign-out. Nothing of hers is left on a machine she has signed out of. */
@@ -215,7 +245,7 @@
     }
   }
 
-  const api = { makeStore, CARDS, QUEUE };
+  const api = { makeStore, editedAt, placeOf, byPlace, CARDS, QUEUE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LibraryStore = api;
 }(typeof globalThis !== 'undefined' ? globalThis : this));

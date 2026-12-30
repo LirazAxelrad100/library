@@ -437,3 +437,17 @@ test('every way into an item is a step the browser can go back from', () => {
     assert.ok(fn.slice(0, fn.indexOf('\n}')).includes('leaveInside()'), `${name} must take it out again`);
   }
 });
+
+/* Back saves on its way out. Once an edit moves an entry to the top, that save
+ * must not happen for a note she only opened and looked at. */
+test('opening something to write in it and leaving is not an edit', () => {
+  assert.match(bodyOf('openWriteFor'), /state\.write\.saved = JSON\.stringify\(writeFields\(\)\)/);
+  const save = bodyOf('saveWrite');
+  const skip = save.indexOf('w.started && w.saved === now) return');
+  assert.ok(skip > -1 && skip < save.indexOf('changeItem(w.id, fields)'), 'the check comes before the save');
+});
+
+test('an edit reaches the entry on the time line with its time', () => {
+  assert.match(bodyOf('changeItem'), /updated_at: queued\.updated_at/);
+  assert.match(bodyOf('renderTimeline'), /sort\(byPlace\)/);
+});

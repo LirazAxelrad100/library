@@ -77,6 +77,8 @@ option to expand (resembling the diary view)."*
 real ones and returns everything for `all` and `timeline`. Nothing was added to
 the `status` column, and nothing should be.
 
+> **Overtaken 2026-12-30:** an edited item moves to the top. Last section.
+
 **Sorted and grouped by `created_at`** — when a thing entered the library.
 Every item has one, and for the 232 imported notes it is the vault's own date
 rather than the day of the import, so the timeline runs back to August 2026
@@ -629,3 +631,33 @@ been closed by the late answer. `leaving` is the guard.
 **The search page is not a step.** Back from there leaves the library, as before.
 
 Tried in a browser with made-up rows. Not yet by her, and not on an iPhone.
+
+## An edit moves an item to the top (2026-12-30)
+
+Her decision: *"if i edited an item it moves to the top of the timeline AND get
+an indication inside the item that keeps the creation time and add the edit
+time."* It reverses the order kept since 2026-12-16 (`docs/notes/writing.md`,
+"Both dates").
+
+`editedAt`, `placeOf` and `byPlace` in `store.js` are the one rule. The order,
+the month heading, the date in the margin and the label all come from it, so an
+entry cannot move without saying why: `saved 4 Aug 2026 · edited today, 14:32`,
+on the time line and under the title in the item.
+
+- **What counts:** the text, title, author, reason, or an attached file. **Tags,
+  highlights and thoughts do not**: they are rows of their own and never touch
+  the item's `updated_at`.
+- **Nothing before 2026-12-30 12:52 UTC counts** (`HER_EDITS_FROM`). The import and
+  the bulk re-read stamped every clipping, and later so did only opening an item.
+  Her rule: *"only update the "edit" if a "save" was done."* The price: a real
+  edit from before that moment is not shown either. The dates are still stored.
+- **The first three minutes are still the saving**, not an edit.
+- **Looking is not editing.** Back always saves, so opening a note and leaving
+  stamped it as edited. `saveWrite` now skips when nothing changed (`w.saved`).
+  The same for clicking an empty title and leaving it.
+- `endWrite` draws from the browser first and sends before it reloads the list,
+  or an older answer could put the entry back in its old place.
+- `when()` counts calendar days now. It counted 24-hour blocks, so an edit from
+  last night could read "today".
+
+Tried in a browser with made-up rows. Not yet by her on the live site.
